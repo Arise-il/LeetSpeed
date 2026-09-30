@@ -1,6 +1,7 @@
-FROM node:22 AS builder
+FROM node:22 AS builder //this is the first stage of the multi-stage build, and we do all of that so we can have a smaller image ,and a smaller production.
 
-WORKDIR /app
+WORKDIR /app //setting the working directory to /app, so all the commands will be run in this directory.
+
 
 COPY package*.json ./
 
