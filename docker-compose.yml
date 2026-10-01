@@ -1,6 +1,8 @@
 services:
   nginx:
-    build: ./nginx
+    build: 
+      context: .
+      dockerfile: nginx/dockerfile
     networks:
       - app-network
 
@@ -30,5 +32,6 @@ volumes:
     postgres_data:
 
 networks:
-      - app-network
+    app-network:
+      driver: bridge
 # this is the docker compose 
