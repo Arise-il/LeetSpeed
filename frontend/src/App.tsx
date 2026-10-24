@@ -5,6 +5,7 @@ import MainLayout from "./layouts/MainLayout";
 import HomePage from "./pages/HomePage";
 import SignInPage from "./pages/SignInPage";
 import SignUpPage from "./pages/SignUpPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import PlacementTestsPage from "./pages/PlacementTestsPage";
 import LeaderboardPage from "./pages/LeaderboardPage";
 import About from "./pages/AboutPage";
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<SignInPage />} />
         <Route path="/register" element={<SignUpPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/placement-tests" element={<PlacementTestsPage />} />
 
         <Route path="/leaderboard" element={<LeaderboardPage />} />
