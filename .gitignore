@@ -60,3 +60,4 @@
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 /backend/app/report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+postgres-password.txt
