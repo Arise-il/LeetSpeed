@@ -1,4 +1,3 @@
-
 import {
     Injectable,
     ConflictException,
@@ -75,7 +74,7 @@ export class AuthService {
             },
             {
                 secret: process.env.JWT_ACCESS_SECRET!,
-                expiresIn: '15s',
+                expiresIn: '10m',
             },
         );
 
