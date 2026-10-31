@@ -54,6 +54,7 @@
       "sourceType": "github",
       "skillPath": "prisma-postgres-setup/SKILL.md",
       "computedHash": "814c8d36cda900aa201d5733b2b46de1dbcc693f671fa7c524ec65fd94cfe263"
+      "computedHash": "db538316e4731435eaf259dbc51ebc3766442fa2a5e07c238918e7fb92d9bb93"
     },
     "prisma-upgrade-v7": {
       "source": "prisma/skills",
