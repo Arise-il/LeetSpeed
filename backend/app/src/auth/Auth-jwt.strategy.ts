@@ -15,13 +15,32 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: secret,
+      algorithms: ['HS256'],
     });
   }
 
-  async validate(payload: { sub: number; email: string }) {
+  validate(payload: unknown) {
+    if (!payload || typeof payload !== 'object') return false;
+    const claims = payload as Record<string, unknown>;
+    if (
+      claims.type !== 'access' ||
+      typeof claims.sub !== 'number' ||
+      !Number.isSafeInteger(claims.sub) ||
+      claims.sub <= 0 ||
+      typeof claims.email !== 'string' ||
+      !claims.email ||
+      typeof claims.exp !== 'number' ||
+      !Number.isSafeInteger(claims.exp) ||
+      claims.exp <= 0
+    ) {
+      // A Passport failure lets a combined guard try the next strategy.
+      // Throwing would stop that chain, including when signing keys coincide.
+      return false;
+    }
+
     return {
-      userId: payload.sub,
-      email: payload.email,
+      userId: claims.sub,
+      email: claims.email,
     };
   }
 }
