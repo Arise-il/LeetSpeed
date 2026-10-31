@@ -1,12 +1,12 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { AppService } from './app.service.js';
-import { JwtGuard } from './auth/Auth-jwt.guard.js';
+import { UserOrAdminGuard } from './auth/user-or-admin.guard.js';
 
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
-  @UseGuards(JwtGuard)
+  @UseGuards(UserOrAdminGuard)
   @Get('users')
   getUsers() {
     return this.appService.getUsers();
