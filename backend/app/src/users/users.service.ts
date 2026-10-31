@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import * as argon2 from 'argon2';
 
 @Injectable()
 export class UsersService {
@@ -11,7 +12,11 @@ export class UsersService {
   async create(createUserDto: CreateUserDto) {
     try {
       return await this.prisma.user.create({
-        data: createUserDto,
+        data: {
+          email: createUserDto.email.trim().toLowerCase(),
+          name: createUserDto.name,
+          passwordHash: await argon2.hash(createUserDto.password),
+        },
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
