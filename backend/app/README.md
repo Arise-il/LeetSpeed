@@ -1,72 +1,111 @@
-# Users API
+# Backend
 
-A NestJS REST API backed by PostgreSQL and Prisma. It exposes a minimal `User`
-resource with `id`, unique `email`, and optional `name` fields.
+NestJS API with PostgreSQL, Prisma, Argon2 password hashing, and separate JWT
+credentials for users and administrators. These instructions describe the
+current development setup on this branch.
 
-## Prerequisites
+## Requirements
 
 - Node.js 24 or later
-- Docker with Docker Compose (for the local PostgreSQL database)
+- Docker and Docker Compose
+- OpenSSL (used only to generate local secrets)
 
-## Run locally
+## Safe local setup
 
-1. Install dependencies and start PostgreSQL:
+Run all commands from `backend/app`.
+
+1. Install the locked dependencies:
 
    ```bash
-   npm install
-   make up
+   npm ci
    ```
 
-2. Create a local `.env` file. `postgres-password.txt` contains the database
-   password used by Compose; do not commit `.env`.
+2. Create a local PostgreSQL password. The file is mounted read-only into the
+   database container and is ignored by Git:
 
-   ```dotenv
-   DATABASE_URL="postgresql://postgres:<password-from-postgres-password.txt>@localhost:5432/postgres"
+   ```bash
+   umask 077
+   openssl rand -hex 32 > postgres-password.txt
+   ```
+
+3. Create `.env` and use different random values for every JWT secret:
+
+   ```bash
+   POSTGRES_PASSWORD="$(cat postgres-password.txt)"
+   cat > .env <<EOF
+   DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/postgres"
    PORT=3000
+   JWT_ACCESS_SECRET="$(openssl rand -hex 32)"
+   JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
+   JWT_ADMIN_SECRET="$(openssl rand -hex 32)"
+   EOF
+   chmod 600 .env
+   unset POSTGRES_PASSWORD
    ```
 
-3. Apply the checked-in schema and start the API:
+   Never commit `.env`, `postgres-password.txt`, JWTs, passwords, or copied
+   secret values to the repository. Do not reuse production secrets locally.
+
+4. Start the database with the local-only Compose configuration. `compose.yaml`
+   binds PostgreSQL to `127.0.0.1`:
 
    ```bash
+   make up
+   make status
+   ```
+
+5. Generate the Prisma client and apply checked-in migrations:
+
+   ```bash
+   npx prisma generate --config prisma7.config.ts
    npx prisma migrate deploy --config prisma7.config.ts
+   ```
+
+6. Start the API:
+
+   ```bash
    npm run start:dev
    ```
 
-The API is available at `http://localhost:3000`.
+   The API listens at `http://127.0.0.1:3000` (or the value of `PORT`).
 
-## Endpoints
+`docker-compose.yml` is an older alternate configuration. It exposes services
+more broadly and expects a different set of variables; use `compose.yaml` for
+local development unless that file has been reviewed and updated.
 
-| Method | Path | Purpose |
+## Current routes
+
+| Method | Path | Authentication |
 | --- | --- | --- |
-| `POST` | `/users` | Create a user |
-| `GET` | `/users` | List users by ascending ID |
-| `GET` | `/users/:id` | Fetch one user |
-| `PATCH` | `/users/:id` | Update a user |
-| `DELETE` | `/users/:id` | Delete a user |
+| `POST` | `/auth/signup` | Public user signup |
+| `POST` | `/auth/signin` | Public user signin |
+| `POST` | `/auth/refresh` | User refresh token |
+| `GET` | `/auth/test` | User access JWT |
+| `GET` | `/users` | User or admin JWT |
+| `POST` | `/users` | Currently exposed by the users controller |
+| `GET` | `/users/:id` | Currently exposed by the users controller |
+| `PATCH` | `/users/:id` | Currently exposed by the users controller |
+| `DELETE` | `/users/:id` | Currently exposed by the users controller |
+| `POST` | `/admin/signin` | Public existing-admin signin |
+| `POST` | `/admin/refresh` | Admin refresh token |
+| `DELETE` | `/admin/deleteuser/:id` | Admin access JWT |
 
-For create and update, `email` must be a valid email address and `name`, when
-provided, must be a non-empty string.
+There is no admin-signup route. An administrator must be provisioned through a
+trusted process with an Argon2 password hash. Do not add credentials to this
+README or test with a real account.
+
+Example user signup:
 
 ```bash
-curl -X POST http://localhost:3000/users \
+curl -i -X POST http://127.0.0.1:3000/auth/signup \
   -H 'Content-Type: application/json' \
-  -d '{"email":"ada@example.com","name":"Ada"}'
+  -d '{"email":"local-user@example.com","password":"use-a-disposable-password"}'
 ```
 
-## Validation and error behaviour
-
-The project originally declared `class-validator` decorators on its DTOs but
-never registered Nest's `ValidationPipe`. Decorators alone do not validate an
-HTTP request, so malformed emails and unknown fields could be persisted. The
-application now enables a global pipe that validates incoming DTOs and rejects
-unknown fields with `400 Bad Request`.
-
-Route IDs now use `ParseIntPipe` rather than JavaScript's unary `+` conversion.
-This returns a clear `400` for values such as `/users/not-a-number` instead of
-passing `NaN` to Prisma. Missing users consistently return `404`, including
-updates and deletes. Duplicate emails return `409` for both creation and
-updates. These conversions make the API's client errors explicit rather than
-leaking database-level errors or producing `500` responses.
+The application enables global DTO validation, rejects unknown request fields,
+uses integer validation for route IDs, and returns explicit client errors such
+as `400`, `401`, `404`, and `409`. Passwords and refresh tokens are not returned
+by the API; refresh credentials are stored as verifiers rather than plaintext.
 
 ## Checks
 
@@ -74,18 +113,24 @@ leaking database-level errors or producing `500` responses.
 npm run lint
 npm test
 npm run build
+```
+
+Run the end-to-end suite only where binding a local HTTP port is allowed:
+
+```bash
 npm run test:e2e
 ```
 
-The end-to-end suite creates a real HTTP listener. In restricted execution
-environments that disallow listening on loopback ports, it can fail with
-`EPERM`; run it locally or in CI where localhost binding is permitted.
-
-## Database commands
+## Database lifecycle
 
 ```bash
-make status              # inspect the local PostgreSQL container
-make logs                # follow PostgreSQL logs
-make down                # stop the database and preserve its volume
-npx prisma generate --config prisma7.config.ts
+make status   # show the PostgreSQL container
+make logs     # follow PostgreSQL logs
+make down     # stop the container and keep its volume
+make clean    # stop the container and keep its volume
+make fclean   # destructive: remove containers, volume, and images
 ```
+
+Review migrations before applying them to a shared database. `migrate deploy`
+is appropriate for applying checked-in migrations; do not use a destructive
+reset against a database containing data you need.
