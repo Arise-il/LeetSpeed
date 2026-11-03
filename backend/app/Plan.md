@@ -143,7 +143,7 @@ Each step names its Notion task. Estimates are from Notion.
 - **Verify:** `docker compose up -d` and you can connect with `psql`.
 - **README:** add a "Database" section to the root README.
 
-#### Step 0.3 — prisma init, PrismaModule and PrismaService  · Notion: **Done** · 2h
+#### Step 0.3 — prisma init, PrismaModule and PrismaService  · Notion  · 2h
 **In plain words:** how the app talks to the database.
 - Install `prisma` and `@prisma/client`; `npx prisma init`; point it at `DATABASE_URL`.
 - `src/prisma/`: a **global** `PrismaModule` exporting `PrismaService` (extends `PrismaClient`, connects on module init, disconnects on shutdown).
@@ -449,7 +449,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 0 — Foundations**
 - [x] 0.1 Init repo and NestJS project *(Done in Notion; verify only)*
 - [x] 0.2 docker-compose with PostgreSQL and env files *(Done in Notion; verify only)*
-- [x] 0.3 prisma init, PrismaModule and PrismaService *(Done in Notion; verify only)*
+- [ ] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
 - [ ] 0.4 App conventions *(added)*
 - [ ] 0.5 Containerize the backend *(added)*
 

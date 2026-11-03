@@ -31,6 +31,21 @@
 $ npm install
 ```
 
+## Database
+
+Copy the sample environment settings once, then start PostgreSQL:
+
+```bash
+cp .env.example .env
+docker compose up -d db
+```
+
+The database is available at `localhost:5432` by default. It stores its data in the named `postgres_data` volume, so `docker compose down` keeps data and `docker compose down -v` removes it. Check its status with `docker compose ps` or connect with:
+
+```bash
+docker compose exec db psql -U postgres -d transcendence
+```
+
 ## Compile and run the project
 
 ```bash
