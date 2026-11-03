@@ -449,7 +449,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 0 — Foundations**
 - [x] 0.1 Init repo and NestJS project *(Done in Notion; verify only)*
 - [x] 0.2 docker-compose with PostgreSQL and env files *(Done in Notion; verify only)*
-- [ ] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
+- [x] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
 - [ ] 0.4 App conventions *(added)*
 - [ ] 0.5 Containerize the backend *(added)*
 
