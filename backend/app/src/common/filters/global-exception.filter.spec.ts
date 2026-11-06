@@ -1,7 +1,7 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
-import { AppException } from '../execptions/app.exception.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '../../generated/prisma/client.js';
+import { AppException } from '../app.exception.js';
 import { CatchEverythingFilter } from './global-exception.filter.js';
 
 describe('CatchEverythingFilter', () => {
@@ -28,7 +28,6 @@ describe('CatchEverythingFilter', () => {
 
   it('should handle AppException', () => {
     const { host, response } = createHost();
-
     const exception = new AppException(
       HttpStatus.CONFLICT,
       'CONFLICT',
@@ -62,7 +61,6 @@ describe('CatchEverythingFilter', () => {
 
   it('should handle standard HTTP exceptions', () => {
     const { host, response } = createHost();
-
     const exception = new HttpException(
       'Invalid request',
       HttpStatus.BAD_REQUEST,
@@ -81,13 +79,9 @@ describe('CatchEverythingFilter', () => {
 
   it('should handle Prisma P2002', () => {
     const { host, response } = createHost();
-
     const exception = new Prisma.PrismaClientKnownRequestError(
       'Unique constraint failed',
-      {
-        code: 'P2002',
-        clientVersion: 'test',
-      },
+      { code: 'P2002', clientVersion: 'test' },
     );
 
     filter.catch(exception, host);
@@ -103,7 +97,6 @@ describe('CatchEverythingFilter', () => {
 
   it('should handle Prisma P2025', () => {
     const { host, response } = createHost();
-
     const exception = new Prisma.PrismaClientKnownRequestError(
       'Record not found',
       {

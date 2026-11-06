@@ -6,8 +6,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { AppException } from '../execptions/app.exception.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { AppException } from '../app.exception.js';
 
 @Catch()
 export class CatchEverythingFilter implements ExceptionFilter {
@@ -38,13 +38,12 @@ export class CatchEverythingFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
       response
         .status(status)
         .json(
           this.error(
             this.codeForStatus(status),
-            this.message(exceptionResponse),
+            this.message(exception.getResponse()),
           ),
         );
       return;

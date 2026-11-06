@@ -10,7 +10,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
-import { CatchEverythingFilter } from '../src/filters/global-exception.filter.js';
+import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class ValidationDto {
