@@ -14,4 +14,3 @@ describe('PrismaService', () => {
     expect(disconnect).toHaveBeenCalledOnce();
   });
 });
-

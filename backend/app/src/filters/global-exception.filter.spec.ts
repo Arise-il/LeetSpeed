@@ -1,13 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import {
-  ArgumentsHost,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
 import { AppException } from '../execptions/app.exception.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { CatchEverythingFilter } from './global-exception.filter.js';
-
 
 describe('CatchEverythingFilter', () => {
   let filter: CatchEverythingFilter;
@@ -127,5 +122,4 @@ describe('CatchEverythingFilter', () => {
       },
     });
   });
-
 });

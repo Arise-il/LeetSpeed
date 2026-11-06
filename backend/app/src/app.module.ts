@@ -6,12 +6,11 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { HealthModule } from './health/health.module.js';
 import { configValidationSchema } from './config/config.validation.js';
 
-
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      validationSchema: configValidationSchema
+      validationSchema: configValidationSchema,
     }),
     PrismaModule,
     HealthModule,
@@ -19,4 +18,4 @@ import { configValidationSchema } from './config/config.validation.js';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

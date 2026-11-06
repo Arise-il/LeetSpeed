@@ -18,7 +18,9 @@ export class CatchEverythingFilter implements ExceptionFilter {
     if (prismaCode === 'P2002') {
       response
         .status(HttpStatus.CONFLICT)
-        .json(this.error('CONFLICT', 'A record with this value already exists.'));
+        .json(
+          this.error('CONFLICT', 'A record with this value already exists.'),
+        );
       return;
     }
 
@@ -39,13 +41,20 @@ export class CatchEverythingFilter implements ExceptionFilter {
       const exceptionResponse = exception.getResponse();
       response
         .status(status)
-        .json(this.error(this.codeForStatus(status), this.message(exceptionResponse)));
+        .json(
+          this.error(
+            this.codeForStatus(status),
+            this.message(exceptionResponse),
+          ),
+        );
       return;
     }
 
     response
       .status(HttpStatus.INTERNAL_SERVER_ERROR)
-      .json(this.error('INTERNAL_SERVER_ERROR', 'An unexpected error occurred.'));
+      .json(
+        this.error('INTERNAL_SERVER_ERROR', 'An unexpected error occurred.'),
+      );
   }
 
   private error(code: string, message: string) {

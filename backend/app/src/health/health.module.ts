@@ -4,6 +4,6 @@ import { HealthController } from './health.controller.js';
 
 @Module({
   providers: [HealthService],
-  controllers: [HealthController]
+  controllers: [HealthController],
 })
-export class HealthModule { }
+export class HealthModule {}

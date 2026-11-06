@@ -7,11 +7,10 @@ import {
   ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 
-
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly healthService: HealthService) { }
+  constructor(private readonly healthService: HealthService) {}
 
   @Get()
   @ApiOperation({ summary: 'Check application and database health' })
@@ -21,4 +20,3 @@ export class HealthController {
     return this.healthService.check();
   }
 }
-
