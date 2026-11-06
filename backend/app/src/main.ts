@@ -3,6 +3,7 @@ import { AppModule } from './app.module.js';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CatchEverythingFilter } from './filters/global-exception.filter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -18,6 +19,8 @@ async function bootstrap() {
       transform: true
     })
   );
+
+  app.useGlobalFilters(new CatchEverythingFilter())
 
   const config_doc = new DocumentBuilder()
     .setTitle('API transcendence')
