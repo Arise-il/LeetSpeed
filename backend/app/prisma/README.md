@@ -39,6 +39,26 @@ Each friendship has two explicit relations with `User`:
 
 The combination of `requesterId` and `addresseeId` is unique to prevent duplicate requests in the same direction.
 
+### Paragraph
+
+The `Paragraph` model stores reusable typing text. Each paragraph has a difficulty and language, and may optionally record the user who created it. Matches can reference a paragraph, while custom-text matches store their exact text directly instead.
+
+### Room
+
+The `Room` model is a persistent multiplayer lobby. It stores its owner, unique six-character room code, player limit, paragraph configuration, time limit, status, and an optional reference to the match currently running in the room.
+
+A room remains open after a match finishes so it can host later matches. Its historical matches are kept through the `matches` relation; `currentMatch` is only the match currently in progress.
+
+### RoomParticipant
+
+The `RoomParticipant` model records a user's membership in a room, including readiness and join/leave times. A user may have only one membership record per room.
+
+An **active participant** is a record whose `leftAt` is `NULL`. Setting `leftAt` preserves participation history instead of deleting it.
+
+### Match
+
+The `Match` model records one race played in a room. It stores the exact paragraph text used, duration, lifecycle status, optional source paragraph, start/end times, optional winner, and a future tournament reference. `paragraphId` is nullable because a custom room paragraph has no reusable `Paragraph` record.
+
 ## Migration Workflow
 
 Prisma Migrate manages database schema changes through migration files.

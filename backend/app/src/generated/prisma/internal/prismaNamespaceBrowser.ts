@@ -52,7 +52,11 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   User: 'User',
-  Friendship: 'Friendship'
+  Friendship: 'Friendship',
+  Paragraph: 'Paragraph',
+  Room: 'Room',
+  RoomParticipant: 'RoomParticipant',
+  Match: 'Match'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -99,6 +103,63 @@ export const FriendshipScalarFieldEnum = {
 } as const
 
 export type FriendshipScalarFieldEnum = (typeof FriendshipScalarFieldEnum)[keyof typeof FriendshipScalarFieldEnum]
+
+
+export const ParagraphScalarFieldEnum = {
+  id: 'id',
+  text: 'text',
+  difficulty: 'difficulty',
+  language: 'language',
+  createdById: 'createdById',
+  createdAt: 'createdAt'
+} as const
+
+export type ParagraphScalarFieldEnum = (typeof ParagraphScalarFieldEnum)[keyof typeof ParagraphScalarFieldEnum]
+
+
+export const RoomScalarFieldEnum = {
+  id: 'id',
+  roomCode: 'roomCode',
+  ownerId: 'ownerId',
+  maxPlayers: 'maxPlayers',
+  paragraphMode: 'paragraphMode',
+  difficulty: 'difficulty',
+  customParagraph: 'customParagraph',
+  maxTime: 'maxTime',
+  status: 'status',
+  createdAt: 'createdAt',
+  currentMatchId: 'currentMatchId'
+} as const
+
+export type RoomScalarFieldEnum = (typeof RoomScalarFieldEnum)[keyof typeof RoomScalarFieldEnum]
+
+
+export const RoomParticipantScalarFieldEnum = {
+  id: 'id',
+  roomId: 'roomId',
+  userId: 'userId',
+  isReady: 'isReady',
+  joinedAt: 'joinedAt',
+  leftAt: 'leftAt'
+} as const
+
+export type RoomParticipantScalarFieldEnum = (typeof RoomParticipantScalarFieldEnum)[keyof typeof RoomParticipantScalarFieldEnum]
+
+
+export const MatchScalarFieldEnum = {
+  id: 'id',
+  roomId: 'roomId',
+  paragraphId: 'paragraphId',
+  paragraphText: 'paragraphText',
+  maxTime: 'maxTime',
+  status: 'status',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  winnerId: 'winnerId',
+  tournamentId: 'tournamentId'
+} as const
+
+export type MatchScalarFieldEnum = (typeof MatchScalarFieldEnum)[keyof typeof MatchScalarFieldEnum]
 
 
 export const SortOrder = {

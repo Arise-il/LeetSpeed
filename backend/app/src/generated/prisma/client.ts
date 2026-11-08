@@ -51,3 +51,23 @@ export type User = Prisma.UserModel
  * 
  */
 export type Friendship = Prisma.FriendshipModel
+/**
+ * Model Paragraph
+ * 
+ */
+export type Paragraph = Prisma.ParagraphModel
+/**
+ * Model Room
+ * 
+ */
+export type Room = Prisma.RoomModel
+/**
+ * Model RoomParticipant
+ * 
+ */
+export type RoomParticipant = Prisma.RoomParticipantModel
+/**
+ * Model Match
+ * 
+ */
+export type Match = Prisma.MatchModel

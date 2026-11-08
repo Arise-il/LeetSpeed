@@ -39,8 +39,11 @@ model User {
   refreshTokenHash String?
   createdAt        DateTime      @default(now())
 
-  requestedFriends Friendship[] @relation("Requested")
-  receivedFriends  Friendship[] @relation("Received")
+  requestedFriends  Friendship[]      @relation("Requested")
+  receivedFriends   Friendship[]      @relation("Received")
+  createdParagraphs Paragraph[]       @relation("ParagraphCreator")
+  ownedRooms        Room[]            @relation("RoomOwner")
+  roomMemberships   RoomParticipant[]
 }
 
 model Friendship {
@@ -54,4 +57,94 @@ model Friendship {
   respondedAt DateTime?
 
   @@unique([requesterId, addresseeId])
+}
+
+enum ParagraphMode {
+  RANDOM
+  CUSTOM
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum RoomStatus {
+  WAITING
+  STARTING
+  RACING
+  CLOSED
+}
+
+enum MatchStatus {
+  STARTING
+  RACING
+  FINISHED
+  ABORTED
+}
+
+model Paragraph {
+  id          Int        @id @default(autoincrement())
+  text        String
+  difficulty  Difficulty
+  language    String
+  createdById Int?
+  createdAt   DateTime   @default(now())
+
+  createdBy User? @relation("ParagraphCreator", fields: [createdById], references: [id])
+
+  matches Match[]
+}
+
+model Room {
+  id              Int           @id @default(autoincrement())
+  roomCode        String        @unique
+  ownerId         Int
+  maxPlayers      Int
+  paragraphMode   ParagraphMode
+  difficulty      Difficulty?
+  customParagraph String?
+  maxTime         Int
+  status          RoomStatus
+  createdAt       DateTime      @default(now())
+
+  owner        User              @relation("RoomOwner", fields: [ownerId], references: [id])
+  participants RoomParticipant[]
+
+  currentMatchId Int? @unique
+
+  matches      Match[] @relation("RoomMatches")
+  currentMatch Match?  @relation("CurrentMatch", fields: [currentMatchId], references: [id])
+}
+
+model RoomParticipant {
+  id       Int       @id @default(autoincrement())
+  roomId   Int
+  userId   Int
+  isReady  Boolean   @default(false)
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  room Room @relation(fields: [roomId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([roomId, userId])
+}
+
+model Match {
+  id            Int         @id @default(autoincrement())
+  roomId        Int
+  paragraphId   Int?
+  paragraphText String
+  maxTime       Int
+  status        MatchStatus
+  startedAt     DateTime?
+  endedAt       DateTime?
+  winnerId      Int?
+  tournamentId  Int?
+
+  room           Room       @relation("RoomMatches", fields: [roomId], references: [id])
+  paragraph      Paragraph? @relation(fields: [paragraphId], references: [id])
+  currentForRoom Room?      @relation("CurrentMatch")
 }

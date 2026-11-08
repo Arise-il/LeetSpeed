@@ -455,7 +455,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 
 **Phase 1 — Schema**
 - [x] 1.1 Prisma models: User, Friendship + first migration
-- [ ] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
+- [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
 - [ ] 1.3 Prisma models: MatchParticipant, AIBot, Tournament, TournamentParticipant
 - [ ] 1.4 Raw SQL CHECK on MatchParticipant
 - [ ] 1.5 Seed script
