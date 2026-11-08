@@ -34,3 +34,40 @@ export const FriendshipStatus = {
 } as const
 
 export type FriendshipStatus = (typeof FriendshipStatus)[keyof typeof FriendshipStatus]
+
+
+export const ParagraphMode = {
+  RANDOM: 'RANDOM',
+  CUSTOM: 'CUSTOM'
+} as const
+
+export type ParagraphMode = (typeof ParagraphMode)[keyof typeof ParagraphMode]
+
+
+export const Difficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD'
+} as const
+
+export type Difficulty = (typeof Difficulty)[keyof typeof Difficulty]
+
+
+export const RoomStatus = {
+  WAITING: 'WAITING',
+  STARTING: 'STARTING',
+  RACING: 'RACING',
+  CLOSED: 'CLOSED'
+} as const
+
+export type RoomStatus = (typeof RoomStatus)[keyof typeof RoomStatus]
+
+
+export const MatchStatus = {
+  STARTING: 'STARTING',
+  RACING: 'RACING',
+  FINISHED: 'FINISHED',
+  ABORTED: 'ABORTED'
+} as const
+
+export type MatchStatus = (typeof MatchStatus)[keyof typeof MatchStatus]

@@ -10,4 +10,8 @@
  */
 export type * from './models/User.js'
 export type * from './models/Friendship.js'
+export type * from './models/Paragraph.js'
+export type * from './models/Room.js'
+export type * from './models/RoomParticipant.js'
+export type * from './models/Match.js'
 export type * from './commonInputTypes.js'

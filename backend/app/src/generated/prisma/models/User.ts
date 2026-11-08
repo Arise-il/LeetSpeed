@@ -278,6 +278,9 @@ export type UserWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   requestedFriends?: Prisma.FriendshipListRelationFilter
   receivedFriends?: Prisma.FriendshipListRelationFilter
+  createdParagraphs?: Prisma.ParagraphListRelationFilter
+  ownedRooms?: Prisma.RoomListRelationFilter
+  roomMemberships?: Prisma.RoomParticipantListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -295,6 +298,9 @@ export type UserOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   requestedFriends?: Prisma.FriendshipOrderByRelationAggregateInput
   receivedFriends?: Prisma.FriendshipOrderByRelationAggregateInput
+  createdParagraphs?: Prisma.ParagraphOrderByRelationAggregateInput
+  ownedRooms?: Prisma.RoomOrderByRelationAggregateInput
+  roomMemberships?: Prisma.RoomParticipantOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -315,6 +321,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   requestedFriends?: Prisma.FriendshipListRelationFilter
   receivedFriends?: Prisma.FriendshipListRelationFilter
+  createdParagraphs?: Prisma.ParagraphListRelationFilter
+  ownedRooms?: Prisma.RoomListRelationFilter
+  roomMemberships?: Prisma.RoomParticipantListRelationFilter
 }, "id" | "username" | "email" | "fortyTwoId">
 
 export type UserOrderByWithAggregationInput = {
@@ -369,6 +378,9 @@ export type UserCreateInput = {
   createdAt?: Date | string
   requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
   receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -386,6 +398,9 @@ export type UserUncheckedCreateInput = {
   createdAt?: Date | string
   requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
   receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -402,6 +417,9 @@ export type UserUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
   receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -419,6 +437,9 @@ export type UserUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
   receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -525,6 +546,11 @@ export type UserScalarRelationFilter = {
   isNot?: Prisma.UserWhereInput
 }
 
+export type UserNullableScalarRelationFilter = {
+  is?: Prisma.UserWhereInput | null
+  isNot?: Prisma.UserWhereInput | null
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -585,6 +611,50 @@ export type UserUpdateOneRequiredWithoutReceivedFriendsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutReceivedFriendsInput, Prisma.UserUpdateWithoutReceivedFriendsInput>, Prisma.UserUncheckedUpdateWithoutReceivedFriendsInput>
 }
 
+export type UserCreateNestedOneWithoutCreatedParagraphsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCreatedParagraphsInput, Prisma.UserUncheckedCreateWithoutCreatedParagraphsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCreatedParagraphsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneWithoutCreatedParagraphsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCreatedParagraphsInput, Prisma.UserUncheckedCreateWithoutCreatedParagraphsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCreatedParagraphsInput
+  upsert?: Prisma.UserUpsertWithoutCreatedParagraphsInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCreatedParagraphsInput, Prisma.UserUpdateWithoutCreatedParagraphsInput>, Prisma.UserUncheckedUpdateWithoutCreatedParagraphsInput>
+}
+
+export type UserCreateNestedOneWithoutOwnedRoomsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutOwnedRoomsInput, Prisma.UserUncheckedCreateWithoutOwnedRoomsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutOwnedRoomsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutOwnedRoomsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutOwnedRoomsInput, Prisma.UserUncheckedCreateWithoutOwnedRoomsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutOwnedRoomsInput
+  upsert?: Prisma.UserUpsertWithoutOwnedRoomsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutOwnedRoomsInput, Prisma.UserUpdateWithoutOwnedRoomsInput>, Prisma.UserUncheckedUpdateWithoutOwnedRoomsInput>
+}
+
+export type UserCreateNestedOneWithoutRoomMembershipsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRoomMembershipsInput, Prisma.UserUncheckedCreateWithoutRoomMembershipsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRoomMembershipsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutRoomMembershipsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRoomMembershipsInput, Prisma.UserUncheckedCreateWithoutRoomMembershipsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRoomMembershipsInput
+  upsert?: Prisma.UserUpsertWithoutRoomMembershipsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutRoomMembershipsInput, Prisma.UserUpdateWithoutRoomMembershipsInput>, Prisma.UserUncheckedUpdateWithoutRoomMembershipsInput>
+}
+
 export type UserCreateWithoutRequestedFriendsInput = {
   username: string
   email: string
@@ -598,6 +668,9 @@ export type UserCreateWithoutRequestedFriendsInput = {
   refreshTokenHash?: string | null
   createdAt?: Date | string
   receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutRequestedFriendsInput = {
@@ -614,6 +687,9 @@ export type UserUncheckedCreateWithoutRequestedFriendsInput = {
   refreshTokenHash?: string | null
   createdAt?: Date | string
   receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutRequestedFriendsInput = {
@@ -634,6 +710,9 @@ export type UserCreateWithoutReceivedFriendsInput = {
   refreshTokenHash?: string | null
   createdAt?: Date | string
   requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutReceivedFriendsInput = {
@@ -650,6 +729,9 @@ export type UserUncheckedCreateWithoutReceivedFriendsInput = {
   refreshTokenHash?: string | null
   createdAt?: Date | string
   requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutReceivedFriendsInput = {
@@ -681,6 +763,9 @@ export type UserUpdateWithoutRequestedFriendsInput = {
   refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRequestedFriendsInput = {
@@ -697,6 +782,9 @@ export type UserUncheckedUpdateWithoutRequestedFriendsInput = {
   refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutReceivedFriendsInput = {
@@ -723,6 +811,9 @@ export type UserUpdateWithoutReceivedFriendsInput = {
   refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutReceivedFriendsInput = {
@@ -739,6 +830,279 @@ export type UserUncheckedUpdateWithoutReceivedFriendsInput = {
   refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutCreatedParagraphsInput = {
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutCreatedParagraphsInput = {
+  id?: number
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutCreatedParagraphsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutCreatedParagraphsInput, Prisma.UserUncheckedCreateWithoutCreatedParagraphsInput>
+}
+
+export type UserUpsertWithoutCreatedParagraphsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutCreatedParagraphsInput, Prisma.UserUncheckedUpdateWithoutCreatedParagraphsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCreatedParagraphsInput, Prisma.UserUncheckedCreateWithoutCreatedParagraphsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutCreatedParagraphsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutCreatedParagraphsInput, Prisma.UserUncheckedUpdateWithoutCreatedParagraphsInput>
+}
+
+export type UserUpdateWithoutCreatedParagraphsInput = {
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutCreatedParagraphsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutOwnedRoomsInput = {
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutOwnedRoomsInput = {
+  id?: number
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutOwnedRoomsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutOwnedRoomsInput, Prisma.UserUncheckedCreateWithoutOwnedRoomsInput>
+}
+
+export type UserUpsertWithoutOwnedRoomsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutOwnedRoomsInput, Prisma.UserUncheckedUpdateWithoutOwnedRoomsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutOwnedRoomsInput, Prisma.UserUncheckedCreateWithoutOwnedRoomsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutOwnedRoomsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutOwnedRoomsInput, Prisma.UserUncheckedUpdateWithoutOwnedRoomsInput>
+}
+
+export type UserUpdateWithoutOwnedRoomsInput = {
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutOwnedRoomsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutRoomMembershipsInput = {
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+}
+
+export type UserUncheckedCreateWithoutRoomMembershipsInput = {
+  id?: number
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+}
+
+export type UserCreateOrConnectWithoutRoomMembershipsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutRoomMembershipsInput, Prisma.UserUncheckedCreateWithoutRoomMembershipsInput>
+}
+
+export type UserUpsertWithoutRoomMembershipsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutRoomMembershipsInput, Prisma.UserUncheckedUpdateWithoutRoomMembershipsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutRoomMembershipsInput, Prisma.UserUncheckedCreateWithoutRoomMembershipsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutRoomMembershipsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutRoomMembershipsInput, Prisma.UserUncheckedUpdateWithoutRoomMembershipsInput>
+}
+
+export type UserUpdateWithoutRoomMembershipsInput = {
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+}
+
+export type UserUncheckedUpdateWithoutRoomMembershipsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
 }
 
 
@@ -749,11 +1113,17 @@ export type UserUncheckedUpdateWithoutReceivedFriendsInput = {
 export type UserCountOutputType = {
   requestedFriends: number
   receivedFriends: number
+  createdParagraphs: number
+  ownedRooms: number
+  roomMemberships: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   requestedFriends?: boolean | UserCountOutputTypeCountRequestedFriendsArgs
   receivedFriends?: boolean | UserCountOutputTypeCountReceivedFriendsArgs
+  createdParagraphs?: boolean | UserCountOutputTypeCountCreatedParagraphsArgs
+  ownedRooms?: boolean | UserCountOutputTypeCountOwnedRoomsArgs
+  roomMemberships?: boolean | UserCountOutputTypeCountRoomMembershipsArgs
 }
 
 /**
@@ -780,6 +1150,27 @@ export type UserCountOutputTypeCountReceivedFriendsArgs<ExtArgs extends runtime.
   where?: Prisma.FriendshipWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountCreatedParagraphsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ParagraphWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountOwnedRoomsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RoomWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountRoomMembershipsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RoomParticipantWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -796,6 +1187,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdAt?: boolean
   requestedFriends?: boolean | Prisma.User$requestedFriendsArgs<ExtArgs>
   receivedFriends?: boolean | Prisma.User$receivedFriendsArgs<ExtArgs>
+  createdParagraphs?: boolean | Prisma.User$createdParagraphsArgs<ExtArgs>
+  ownedRooms?: boolean | Prisma.User$ownedRoomsArgs<ExtArgs>
+  roomMemberships?: boolean | Prisma.User$roomMembershipsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -848,6 +1242,9 @@ export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = run
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   requestedFriends?: boolean | Prisma.User$requestedFriendsArgs<ExtArgs>
   receivedFriends?: boolean | Prisma.User$receivedFriendsArgs<ExtArgs>
+  createdParagraphs?: boolean | Prisma.User$createdParagraphsArgs<ExtArgs>
+  ownedRooms?: boolean | Prisma.User$ownedRoomsArgs<ExtArgs>
+  roomMemberships?: boolean | Prisma.User$roomMembershipsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -858,6 +1255,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   objects: {
     requestedFriends: Prisma.$FriendshipPayload<ExtArgs>[]
     receivedFriends: Prisma.$FriendshipPayload<ExtArgs>[]
+    createdParagraphs: Prisma.$ParagraphPayload<ExtArgs>[]
+    ownedRooms: Prisma.$RoomPayload<ExtArgs>[]
+    roomMemberships: Prisma.$RoomParticipantPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
@@ -1268,6 +1668,9 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   readonly [Symbol.toStringTag]: "PrismaPromise"
   requestedFriends<T extends Prisma.User$requestedFriendsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$requestedFriendsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FriendshipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   receivedFriends<T extends Prisma.User$receivedFriendsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$receivedFriendsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FriendshipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  createdParagraphs<T extends Prisma.User$createdParagraphsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdParagraphsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ParagraphPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  ownedRooms<T extends Prisma.User$ownedRoomsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ownedRoomsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoomPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  roomMemberships<T extends Prisma.User$roomMembershipsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$roomMembershipsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoomParticipantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1747,6 +2150,78 @@ export type User$receivedFriendsArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.FriendshipScalarFieldEnum | Prisma.FriendshipScalarFieldEnum[]
+}
+
+/**
+ * User.createdParagraphs
+ */
+export type User$createdParagraphsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Paragraph
+   */
+  select?: Prisma.ParagraphSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Paragraph
+   */
+  omit?: Prisma.ParagraphOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ParagraphInclude<ExtArgs> | null
+  where?: Prisma.ParagraphWhereInput
+  orderBy?: Prisma.ParagraphOrderByWithRelationInput | Prisma.ParagraphOrderByWithRelationInput[]
+  cursor?: Prisma.ParagraphWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ParagraphScalarFieldEnum | Prisma.ParagraphScalarFieldEnum[]
+}
+
+/**
+ * User.ownedRooms
+ */
+export type User$ownedRoomsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Room
+   */
+  select?: Prisma.RoomSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Room
+   */
+  omit?: Prisma.RoomOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RoomInclude<ExtArgs> | null
+  where?: Prisma.RoomWhereInput
+  orderBy?: Prisma.RoomOrderByWithRelationInput | Prisma.RoomOrderByWithRelationInput[]
+  cursor?: Prisma.RoomWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RoomScalarFieldEnum | Prisma.RoomScalarFieldEnum[]
+}
+
+/**
+ * User.roomMemberships
+ */
+export type User$roomMembershipsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the RoomParticipant
+   */
+  select?: Prisma.RoomParticipantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the RoomParticipant
+   */
+  omit?: Prisma.RoomParticipantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RoomParticipantInclude<ExtArgs> | null
+  where?: Prisma.RoomParticipantWhereInput
+  orderBy?: Prisma.RoomParticipantOrderByWithRelationInput | Prisma.RoomParticipantOrderByWithRelationInput[]
+  cursor?: Prisma.RoomParticipantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RoomParticipantScalarFieldEnum | Prisma.RoomParticipantScalarFieldEnum[]
 }
 
 /**
