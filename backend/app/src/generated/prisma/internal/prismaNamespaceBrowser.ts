@@ -56,7 +56,10 @@ export const ModelName = {
   Paragraph: 'Paragraph',
   Room: 'Room',
   RoomParticipant: 'RoomParticipant',
-  Match: 'Match'
+  Match: 'Match',
+  MatchParticipant: 'MatchParticipant',
+  Tournament: 'Tournament',
+  TournamentParticipant: 'TournamentParticipant'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -160,6 +163,41 @@ export const MatchScalarFieldEnum = {
 } as const
 
 export type MatchScalarFieldEnum = (typeof MatchScalarFieldEnum)[keyof typeof MatchScalarFieldEnum]
+
+
+export const MatchParticipantScalarFieldEnum = {
+  id: 'id',
+  matchId: 'matchId',
+  userId: 'userId',
+  wpm: 'wpm',
+  accuracy: 'accuracy',
+  position: 'position',
+  finishedAt: 'finishedAt'
+} as const
+
+export type MatchParticipantScalarFieldEnum = (typeof MatchParticipantScalarFieldEnum)[keyof typeof MatchParticipantScalarFieldEnum]
+
+
+export const TournamentScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  status: 'status',
+  maxPlayers: 'maxPlayers',
+  startsAt: 'startsAt'
+} as const
+
+export type TournamentScalarFieldEnum = (typeof TournamentScalarFieldEnum)[keyof typeof TournamentScalarFieldEnum]
+
+
+export const TournamentParticipantScalarFieldEnum = {
+  id: 'id',
+  tournamentId: 'tournamentId',
+  userId: 'userId',
+  seed: 'seed',
+  registeredAt: 'registeredAt'
+} as const
+
+export type TournamentParticipantScalarFieldEnum = (typeof TournamentParticipantScalarFieldEnum)[keyof typeof TournamentParticipantScalarFieldEnum]
 
 
 export const SortOrder = {

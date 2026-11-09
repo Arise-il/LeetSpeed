@@ -71,3 +71,12 @@ export const MatchStatus = {
 } as const
 
 export type MatchStatus = (typeof MatchStatus)[keyof typeof MatchStatus]
+
+
+export const TournamentStatus = {
+  REGISTRATION: 'REGISTRATION',
+  RUNNING: 'RUNNING',
+  FINISHED: 'FINISHED'
+} as const
+
+export type TournamentStatus = (typeof TournamentStatus)[keyof typeof TournamentStatus]

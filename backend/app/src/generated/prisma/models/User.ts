@@ -281,6 +281,8 @@ export type UserWhereInput = {
   createdParagraphs?: Prisma.ParagraphListRelationFilter
   ownedRooms?: Prisma.RoomListRelationFilter
   roomMemberships?: Prisma.RoomParticipantListRelationFilter
+  matchParticipations?: Prisma.MatchParticipantListRelationFilter
+  tournamentParticipations?: Prisma.TournamentParticipantListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -301,6 +303,8 @@ export type UserOrderByWithRelationInput = {
   createdParagraphs?: Prisma.ParagraphOrderByRelationAggregateInput
   ownedRooms?: Prisma.RoomOrderByRelationAggregateInput
   roomMemberships?: Prisma.RoomParticipantOrderByRelationAggregateInput
+  matchParticipations?: Prisma.MatchParticipantOrderByRelationAggregateInput
+  tournamentParticipations?: Prisma.TournamentParticipantOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -324,6 +328,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   createdParagraphs?: Prisma.ParagraphListRelationFilter
   ownedRooms?: Prisma.RoomListRelationFilter
   roomMemberships?: Prisma.RoomParticipantListRelationFilter
+  matchParticipations?: Prisma.MatchParticipantListRelationFilter
+  tournamentParticipations?: Prisma.TournamentParticipantListRelationFilter
 }, "id" | "username" | "email" | "fortyTwoId">
 
 export type UserOrderByWithAggregationInput = {
@@ -381,6 +387,8 @@ export type UserCreateInput = {
   createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -401,6 +409,8 @@ export type UserUncheckedCreateInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -420,6 +430,8 @@ export type UserUpdateInput = {
   createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -440,6 +452,8 @@ export type UserUncheckedUpdateInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -655,6 +669,34 @@ export type UserUpdateOneRequiredWithoutRoomMembershipsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutRoomMembershipsInput, Prisma.UserUpdateWithoutRoomMembershipsInput>, Prisma.UserUncheckedUpdateWithoutRoomMembershipsInput>
 }
 
+export type UserCreateNestedOneWithoutMatchParticipationsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMatchParticipationsInput, Prisma.UserUncheckedCreateWithoutMatchParticipationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMatchParticipationsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutMatchParticipationsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMatchParticipationsInput, Prisma.UserUncheckedCreateWithoutMatchParticipationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMatchParticipationsInput
+  upsert?: Prisma.UserUpsertWithoutMatchParticipationsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutMatchParticipationsInput, Prisma.UserUpdateWithoutMatchParticipationsInput>, Prisma.UserUncheckedUpdateWithoutMatchParticipationsInput>
+}
+
+export type UserCreateNestedOneWithoutTournamentParticipationsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTournamentParticipationsInput, Prisma.UserUncheckedCreateWithoutTournamentParticipationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTournamentParticipationsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutTournamentParticipationsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTournamentParticipationsInput, Prisma.UserUncheckedCreateWithoutTournamentParticipationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTournamentParticipationsInput
+  upsert?: Prisma.UserUpsertWithoutTournamentParticipationsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutTournamentParticipationsInput, Prisma.UserUpdateWithoutTournamentParticipationsInput>, Prisma.UserUncheckedUpdateWithoutTournamentParticipationsInput>
+}
+
 export type UserCreateWithoutRequestedFriendsInput = {
   username: string
   email: string
@@ -671,6 +713,8 @@ export type UserCreateWithoutRequestedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutRequestedFriendsInput = {
@@ -690,6 +734,8 @@ export type UserUncheckedCreateWithoutRequestedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutRequestedFriendsInput = {
@@ -713,6 +759,8 @@ export type UserCreateWithoutReceivedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutReceivedFriendsInput = {
@@ -732,6 +780,8 @@ export type UserUncheckedCreateWithoutReceivedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutReceivedFriendsInput = {
@@ -766,6 +816,8 @@ export type UserUpdateWithoutRequestedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRequestedFriendsInput = {
@@ -785,6 +837,8 @@ export type UserUncheckedUpdateWithoutRequestedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutReceivedFriendsInput = {
@@ -814,6 +868,8 @@ export type UserUpdateWithoutReceivedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutReceivedFriendsInput = {
@@ -833,6 +889,8 @@ export type UserUncheckedUpdateWithoutReceivedFriendsInput = {
   createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutCreatedParagraphsInput = {
@@ -851,6 +909,8 @@ export type UserCreateWithoutCreatedParagraphsInput = {
   receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
   ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCreatedParagraphsInput = {
@@ -870,6 +930,8 @@ export type UserUncheckedCreateWithoutCreatedParagraphsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
   ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
   roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCreatedParagraphsInput = {
@@ -904,6 +966,8 @@ export type UserUpdateWithoutCreatedParagraphsInput = {
   receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
   ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCreatedParagraphsInput = {
@@ -923,6 +987,8 @@ export type UserUncheckedUpdateWithoutCreatedParagraphsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
   ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
   roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutOwnedRoomsInput = {
@@ -941,6 +1007,8 @@ export type UserCreateWithoutOwnedRoomsInput = {
   receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
   createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
   roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutOwnedRoomsInput = {
@@ -960,6 +1028,8 @@ export type UserUncheckedCreateWithoutOwnedRoomsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
   createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
   roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutOwnedRoomsInput = {
@@ -994,6 +1064,8 @@ export type UserUpdateWithoutOwnedRoomsInput = {
   receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
   createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
   roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOwnedRoomsInput = {
@@ -1013,6 +1085,8 @@ export type UserUncheckedUpdateWithoutOwnedRoomsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
   createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
   roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutRoomMembershipsInput = {
@@ -1031,6 +1105,8 @@ export type UserCreateWithoutRoomMembershipsInput = {
   receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
   createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutRoomMembershipsInput = {
@@ -1050,6 +1126,8 @@ export type UserUncheckedCreateWithoutRoomMembershipsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
   createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
   ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutRoomMembershipsInput = {
@@ -1084,6 +1162,8 @@ export type UserUpdateWithoutRoomMembershipsInput = {
   receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
   createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRoomMembershipsInput = {
@@ -1103,6 +1183,204 @@ export type UserUncheckedUpdateWithoutRoomMembershipsInput = {
   receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
   createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
   ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutMatchParticipationsInput = {
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutMatchParticipationsInput = {
+  id?: number
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutMatchParticipationsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutMatchParticipationsInput, Prisma.UserUncheckedCreateWithoutMatchParticipationsInput>
+}
+
+export type UserUpsertWithoutMatchParticipationsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutMatchParticipationsInput, Prisma.UserUncheckedUpdateWithoutMatchParticipationsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutMatchParticipationsInput, Prisma.UserUncheckedCreateWithoutMatchParticipationsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutMatchParticipationsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutMatchParticipationsInput, Prisma.UserUncheckedUpdateWithoutMatchParticipationsInput>
+}
+
+export type UserUpdateWithoutMatchParticipationsInput = {
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutMatchParticipationsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  tournamentParticipations?: Prisma.TournamentParticipantUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutTournamentParticipationsInput = {
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutTournamentParticipationsInput = {
+  id?: number
+  username: string
+  email: string
+  passwordHash?: string | null
+  fortyTwoId?: string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  eloRating?: number
+  status?: $Enums.AccountStatus
+  suspendedUntil?: Date | string | null
+  refreshTokenHash?: string | null
+  createdAt?: Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutRequesterInput
+  receivedFriends?: Prisma.FriendshipUncheckedCreateNestedManyWithoutAddresseeInput
+  createdParagraphs?: Prisma.ParagraphUncheckedCreateNestedManyWithoutCreatedByInput
+  ownedRooms?: Prisma.RoomUncheckedCreateNestedManyWithoutOwnerInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedCreateNestedManyWithoutUserInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutTournamentParticipationsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutTournamentParticipationsInput, Prisma.UserUncheckedCreateWithoutTournamentParticipationsInput>
+}
+
+export type UserUpsertWithoutTournamentParticipationsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutTournamentParticipationsInput, Prisma.UserUncheckedUpdateWithoutTournamentParticipationsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutTournamentParticipationsInput, Prisma.UserUncheckedCreateWithoutTournamentParticipationsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutTournamentParticipationsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutTournamentParticipationsInput, Prisma.UserUncheckedUpdateWithoutTournamentParticipationsInput>
+}
+
+export type UserUpdateWithoutTournamentParticipationsInput = {
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutTournamentParticipationsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fortyTwoId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  eloRating?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  refreshTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  requestedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutRequesterNestedInput
+  receivedFriends?: Prisma.FriendshipUncheckedUpdateManyWithoutAddresseeNestedInput
+  createdParagraphs?: Prisma.ParagraphUncheckedUpdateManyWithoutCreatedByNestedInput
+  ownedRooms?: Prisma.RoomUncheckedUpdateManyWithoutOwnerNestedInput
+  roomMemberships?: Prisma.RoomParticipantUncheckedUpdateManyWithoutUserNestedInput
+  matchParticipations?: Prisma.MatchParticipantUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -1116,6 +1394,8 @@ export type UserCountOutputType = {
   createdParagraphs: number
   ownedRooms: number
   roomMemberships: number
+  matchParticipations: number
+  tournamentParticipations: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1124,6 +1404,8 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   createdParagraphs?: boolean | UserCountOutputTypeCountCreatedParagraphsArgs
   ownedRooms?: boolean | UserCountOutputTypeCountOwnedRoomsArgs
   roomMemberships?: boolean | UserCountOutputTypeCountRoomMembershipsArgs
+  matchParticipations?: boolean | UserCountOutputTypeCountMatchParticipationsArgs
+  tournamentParticipations?: boolean | UserCountOutputTypeCountTournamentParticipationsArgs
 }
 
 /**
@@ -1171,6 +1453,20 @@ export type UserCountOutputTypeCountRoomMembershipsArgs<ExtArgs extends runtime.
   where?: Prisma.RoomParticipantWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountMatchParticipationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.MatchParticipantWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountTournamentParticipationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TournamentParticipantWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1190,6 +1486,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdParagraphs?: boolean | Prisma.User$createdParagraphsArgs<ExtArgs>
   ownedRooms?: boolean | Prisma.User$ownedRoomsArgs<ExtArgs>
   roomMemberships?: boolean | Prisma.User$roomMembershipsArgs<ExtArgs>
+  matchParticipations?: boolean | Prisma.User$matchParticipationsArgs<ExtArgs>
+  tournamentParticipations?: boolean | Prisma.User$tournamentParticipationsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -1245,6 +1543,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   createdParagraphs?: boolean | Prisma.User$createdParagraphsArgs<ExtArgs>
   ownedRooms?: boolean | Prisma.User$ownedRoomsArgs<ExtArgs>
   roomMemberships?: boolean | Prisma.User$roomMembershipsArgs<ExtArgs>
+  matchParticipations?: boolean | Prisma.User$matchParticipationsArgs<ExtArgs>
+  tournamentParticipations?: boolean | Prisma.User$tournamentParticipationsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1258,6 +1558,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     createdParagraphs: Prisma.$ParagraphPayload<ExtArgs>[]
     ownedRooms: Prisma.$RoomPayload<ExtArgs>[]
     roomMemberships: Prisma.$RoomParticipantPayload<ExtArgs>[]
+    matchParticipations: Prisma.$MatchParticipantPayload<ExtArgs>[]
+    tournamentParticipations: Prisma.$TournamentParticipantPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
@@ -1671,6 +1973,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   createdParagraphs<T extends Prisma.User$createdParagraphsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdParagraphsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ParagraphPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   ownedRooms<T extends Prisma.User$ownedRoomsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ownedRoomsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoomPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   roomMemberships<T extends Prisma.User$roomMembershipsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$roomMembershipsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoomParticipantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  matchParticipations<T extends Prisma.User$matchParticipationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$matchParticipationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MatchParticipantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  tournamentParticipations<T extends Prisma.User$tournamentParticipationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$tournamentParticipationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TournamentParticipantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2222,6 +2526,54 @@ export type User$roomMembershipsArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.RoomParticipantScalarFieldEnum | Prisma.RoomParticipantScalarFieldEnum[]
+}
+
+/**
+ * User.matchParticipations
+ */
+export type User$matchParticipationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the MatchParticipant
+   */
+  select?: Prisma.MatchParticipantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the MatchParticipant
+   */
+  omit?: Prisma.MatchParticipantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MatchParticipantInclude<ExtArgs> | null
+  where?: Prisma.MatchParticipantWhereInput
+  orderBy?: Prisma.MatchParticipantOrderByWithRelationInput | Prisma.MatchParticipantOrderByWithRelationInput[]
+  cursor?: Prisma.MatchParticipantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.MatchParticipantScalarFieldEnum | Prisma.MatchParticipantScalarFieldEnum[]
+}
+
+/**
+ * User.tournamentParticipations
+ */
+export type User$tournamentParticipationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TournamentParticipant
+   */
+  select?: Prisma.TournamentParticipantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TournamentParticipant
+   */
+  omit?: Prisma.TournamentParticipantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TournamentParticipantInclude<ExtArgs> | null
+  where?: Prisma.TournamentParticipantWhereInput
+  orderBy?: Prisma.TournamentParticipantOrderByWithRelationInput | Prisma.TournamentParticipantOrderByWithRelationInput[]
+  cursor?: Prisma.TournamentParticipantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TournamentParticipantScalarFieldEnum | Prisma.TournamentParticipantScalarFieldEnum[]
 }
 
 /**
