@@ -131,7 +131,7 @@ export default function LeaderboardPage() {
           role="region"
           aria-label={`${mode} leaderboard results`}
           tabIndex={0}
-          className="mt-2 min-h-0 w-full flex-1 overflow-auto"
+          className="isolate mt-2 min-h-0 w-full flex-1 overflow-auto"
           style={{
             scrollbarWidth: "thin",
             scrollbarColor: "#A9C7A6 #1D3438",
@@ -159,8 +159,8 @@ export default function LeaderboardPage() {
                   <th
                     key={label}
                     scope="col"
-                    className={`sticky top-0 z-20 h-11 bg-[#1D3438] px-2 text-xs font-medium text-[#898989] sm:px-3 sm:text-sm lg:text-base ${
-                      label === "Player" ? "text-left" : "text-center"
+                    className={`sticky top-0 z-20 h-11 bg-[#1D3438] px-2 text-xs font-medium text-[#898989] shadow-[0_-2px_0_0_#1D3438] sm:px-3 sm:text-sm lg:text-base ${
+                    label === "Player" ? "text-left" : "text-center"
                     }`}
                   >
                     {label}
@@ -179,17 +179,12 @@ export default function LeaderboardPage() {
                 return (
                   <tr
                     key={player.id}
-                    // The pseudo-element draws a rounded outline around podium rows.
-                    className={`relative h-11 text-center text-sm text-[#BAB4B4] lg:h-[50px] lg:text-base ${
+                    className={`relative z-0 h-11 text-center text-sm text-[#BAB4B4] lg:h-[50px] lg:text-base ${
                       index < 3
                         ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:border after:border-[var(--rank-color)] after:content-['']"
                         : ""
                     }`}
-                    style={
-                      {
-                        "--rank-color": outlineColor,
-                      } as React.CSSProperties
-                    }
+                    style={{ "--rank-color": outlineColor } as React.CSSProperties}
                   >
                     {/* Rank number and optional podium trophy */}
                     <td
