@@ -39,11 +39,13 @@ model User {
   refreshTokenHash String?
   createdAt        DateTime      @default(now())
 
-  requestedFriends  Friendship[]      @relation("Requested")
-  receivedFriends   Friendship[]      @relation("Received")
-  createdParagraphs Paragraph[]       @relation("ParagraphCreator")
-  ownedRooms        Room[]            @relation("RoomOwner")
-  roomMemberships   RoomParticipant[]
+  requestedFriends         Friendship[]            @relation("Requested")
+  receivedFriends          Friendship[]            @relation("Received")
+  createdParagraphs        Paragraph[]             @relation("ParagraphCreator")
+  ownedRooms               Room[]                  @relation("RoomOwner")
+  roomMemberships          RoomParticipant[]
+  matchParticipations      MatchParticipant[]
+  tournamentParticipations TournamentParticipant[]
 }
 
 model Friendship {
@@ -144,7 +146,54 @@ model Match {
   winnerId      Int?
   tournamentId  Int?
 
-  room           Room       @relation("RoomMatches", fields: [roomId], references: [id])
-  paragraph      Paragraph? @relation(fields: [paragraphId], references: [id])
-  currentForRoom Room?      @relation("CurrentMatch")
+  room           Room               @relation("RoomMatches", fields: [roomId], references: [id])
+  paragraph      Paragraph?         @relation(fields: [paragraphId], references: [id])
+  currentForRoom Room?              @relation("CurrentMatch")
+  participants   MatchParticipant[]
+  tournament     Tournament?        @relation(fields: [tournamentId], references: [id])
+}
+
+enum TournamentStatus {
+  REGISTRATION
+  RUNNING
+  FINISHED
+}
+
+model MatchParticipant {
+  id         Int       @id @default(autoincrement())
+  matchId    Int
+  userId     Int
+  wpm        Int       @default(0)
+  accuracy   Float     @default(0)
+  position   Int?
+  finishedAt DateTime?
+
+  match Match @relation(fields: [matchId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([matchId, userId])
+}
+
+model Tournament {
+  id         Int              @id @default(autoincrement())
+  name       String
+  status     TournamentStatus
+  maxPlayers Int
+  startsAt   DateTime
+
+  matches      Match[]
+  participants TournamentParticipant[]
+}
+
+model TournamentParticipant {
+  id           Int      @id @default(autoincrement())
+  tournamentId Int
+  userId       Int
+  seed         Int?
+  registeredAt DateTime @default(now())
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@unique([tournamentId, userId])
 }

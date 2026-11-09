@@ -47,3 +47,18 @@ export type RoomParticipant = Prisma.RoomParticipantModel
  * 
  */
 export type Match = Prisma.MatchModel
+/**
+ * Model MatchParticipant
+ * 
+ */
+export type MatchParticipant = Prisma.MatchParticipantModel
+/**
+ * Model Tournament
+ * 
+ */
+export type Tournament = Prisma.TournamentModel
+/**
+ * Model TournamentParticipant
+ * 
+ */
+export type TournamentParticipant = Prisma.TournamentParticipantModel
