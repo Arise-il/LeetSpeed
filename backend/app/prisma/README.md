@@ -87,6 +87,31 @@ Tournament → Match (optional tournament match)
 Room → Match (one current match, many historical matches)
 ```
 
+## Seed data
+
+The development seed is idempotent: running it again updates the same fixture records instead of adding duplicates.
+
+Reset the local database, apply all migrations, and seed it:
+
+```bash
+npx prisma migrate reset
+```
+
+To run only the seed after migrations are already applied:
+
+```bash
+npx prisma db seed
+```
+
+The seed requires `SEED_ADMIN_PASSWORD` and `SEED_PLAYER_PASSWORD` in `.env`. It creates these local-development accounts:
+
+| Account | Username | Password source |
+| --- | --- | --- |
+| Administrator | `seed-admin` | `SEED_ADMIN_PASSWORD` |
+| Players | `seed-player-1` through `seed-player-5` | `SEED_PLAYER_PASSWORD` |
+
+It also creates ten paragraphs, a persistent waiting room with two members, and one finished match with results for both players.
+
 ## Migration Workflow
 
 Prisma Migrate manages database schema changes through migration files.
