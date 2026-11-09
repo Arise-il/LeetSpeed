@@ -20,7 +20,7 @@ export default function MainLayout() {
         <Header />
       </div>
 
-      <main className="relative z-0 min-h-0 flex-1 overflow-hidden">
+      <main className="relative flex z-0 min-h-0 flex-1 overflow-hidden">
         <Outlet />
       </main>
 
