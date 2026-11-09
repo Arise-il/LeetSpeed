@@ -33,7 +33,7 @@
 src/
   config/  prisma/  common/  health/
   auth/  users/  friends/  paragraphs/  rooms/  matches/
-  realtime/  bots/  tournaments/  admin/
+  realtime/  tournaments/  admin/
 Dockerfile  docker-compose.yml  docker/entrypoint.sh
 prisma/    schema.prisma, migrations/, seed.ts, README.md
 docs/      design notes and proposals
@@ -106,8 +106,7 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
 | **Paragraph** | id, text, difficulty `Difficulty`, language, createdById?, createdAt | used by matches |
 | **Match** | id, roomId, paragraphId? (null for custom text), paragraphText (exact text used), maxTime, status `MatchStatus`, startedAt?, endedAt?, winnerId?, tournamentId? | room, paragraph?, tournament?, participants |
-| **MatchParticipant** | id, matchId, userId?, botId?, wpm (default 0), accuracy (default 0), position?, finishedAt? | exactly one of userId/botId (raw-SQL CHECK) |
-| **AIBot** | id, name, difficulty `Difficulty`, targetWpm | participations |
+| **MatchParticipant** | id, matchId, userId (required), wpm (default 0), accuracy (default 0), position?, finishedAt? | match, user; `@@unique([matchId, userId])` (a player appears once per match) |
 | **Tournament** | id, name, status `TournamentStatus`, maxPlayers, startsAt | participants, matches |
 | **TournamentParticipant** | id, tournamentId, userId, registeredAt, seed? | `@@unique([tournamentId, userId])` |
 
@@ -207,25 +206,14 @@ Each step names its Notion task. Estimates are from Notion.
 - Migration: `rooms_paragraphs_matches`.
 - **README:** extend `prisma/README.md` (explain "active participant" and "persistent lobby").
 
-#### Step 1.3 — Prisma models: MatchParticipant, AIBot, Tournament, TournamentParticipant  · Notion: Backlog · 4h
-**In plain words:** race results, bots, and tournaments.
-- Add the four models. Migration: `results_bots_tournaments`.
+#### Step 1.3 — Prisma models: MatchParticipant, Tournament, TournamentParticipant  · Notion: Backlog · 3h
+**In plain words:** race results and tournaments. Every participant is a real user.
+- Add the three models exactly as in section 4. `MatchParticipant.userId` is **required** and the pair `(matchId, userId)` is unique. Migration: `results_tournaments`.
 - **README:** extend `prisma/README.md`; add a Mermaid or text ER overview of all models.
 
-#### Step 1.4 — Raw SQL CHECK on MatchParticipant (exactly one of userId/botId)  · Notion: Backlog · 1h
-**In plain words:** a database rule that a result belongs to either a user or a bot, never both, never neither. Prisma cannot express this, so we add SQL by hand.
-- `npx prisma migrate dev --create-only --name match_participant_user_xor_bot`, then add:
-```sql
-ALTER TABLE "MatchParticipant"
-  ADD CONSTRAINT "match_participant_user_xor_bot"
-  CHECK (("userId" IS NULL) <> ("botId" IS NULL));
-```
-- **Verify:** an insert with both ids, and one with neither, both fail.
-- **README:** explain why the rule is raw SQL in `prisma/README.md`.
-
-#### Step 1.5 — Seed script: users, paragraphs, sample room  · Notion: Backlog · 3h
+#### Step 1.4 — Seed script: users, paragraphs, sample room  · Notion: Backlog · 3h
 **In plain words:** realistic data so every later endpoint has something to show.
-- Install `argon2`. `prisma/seed.ts` (idempotent, uses upserts): one admin (password from env), 5 players, 10 paragraphs across easy/medium/hard and two languages, 2 bots, one room with two players, and one finished match with results for both.
+- Install `argon2`. `prisma/seed.ts` (idempotent, uses upserts): one admin (password from env), 5 players, 10 paragraphs across easy/medium/hard and two languages, one room with two players, and one finished match with results for both.
 - Configure `prisma.seed` in `package.json`.
 - **Verify:** `npx prisma migrate reset` runs cleanly and the data is there.
 - **README:** how to reset and reseed, and the seed accounts.
@@ -397,7 +385,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 
 ---
 
-### Phase 6 — Bot, Tournaments, Admin
+### Phase 6 — Tournaments, Admin
 *Goal: the extra features, easiest first.*
 
 #### Step 6.1 — Admin: ban/suspend player and manage paragraphs  · Notion: Backlog · 4h
@@ -411,12 +399,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - An admin cannot suspend, ban or delete themselves or another admin.
 - **README:** `src/admin/README.md` and `src/paragraphs/README.md`.
 
-#### Step 6.2 — AI bot participant  · Notion: Backlog · 6h
-- Admin CRUD for `AIBot` (name, difficulty, targetWpm). A bot can be added to a match as a `MatchParticipant` with `botId`. Its progress is simulated by the server from `targetWpm` with some randomness; bots never change Elo.
-- The contract has no bot endpoint. Before building any new route, write the proposed shape in `docs/BOT_PROPOSAL.md` and stop for frontend agreement.
-- **README:** `src/bots/README.md`.
-
-#### Step 6.3 — Tournament registration and bracket generation  · Notion: Backlog · 8h
+#### Step 6.2 — Tournament registration and bracket generation  · Notion: Backlog · 8h
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/tournaments` | ADMIN |
@@ -456,9 +439,8 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 1 — Schema**
 - [x] 1.1 Prisma models: User, Friendship + first migration
 - [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
-- [ ] 1.3 Prisma models: MatchParticipant, AIBot, Tournament, TournamentParticipant
-- [ ] 1.4 Raw SQL CHECK on MatchParticipant
-- [ ] 1.5 Seed script
+- [ ] 1.3 Prisma models: MatchParticipant, Tournament, TournamentParticipant
+- [ ] 1.4 Seed script
 
 **Phase 2 — Auth**
 - [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
@@ -480,10 +462,9 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
-**Phase 6 — Bot, Tournaments, Admin**
+**Phase 6 — Tournaments, Admin**
 - [ ] 6.1 Admin: ban/suspend player and manage paragraphs
-- [ ] 6.2 AI bot participant
-- [ ] 6.3 Tournament registration and bracket generation
+- [ ] 6.2 Tournament registration and bracket generation
 
 **Phase 7 — Hardening**
 - [ ] 7.1 Validation pipes and rate limiting
