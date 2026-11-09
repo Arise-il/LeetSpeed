@@ -11,6 +11,10 @@ export default function LeaderboardPage() {
         >
           Leader<span className="text-[#84A98C]/60">board</span>
         </h1>
+        
+        <p className="mt-2 max-w-[480px] text-center text-sm text-[#898989] sm:text-base">
+          See the fastest typists and compare results.
+        </p>
       </div>
 
     </section>
