@@ -440,7 +440,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 1.1 Prisma models: User, Friendship + first migration
 - [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
 - [x] 1.3 Prisma models: MatchParticipant, Tournament, TournamentParticipant
-- [ ] 1.4 Seed script
+- [x] 1.4 Seed script
 
 **Phase 2 — Auth**
 - [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
