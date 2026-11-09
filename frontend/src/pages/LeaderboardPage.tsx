@@ -1,4 +1,8 @@
 import { useState } from "react";
+import trophyIcon from "../assets/leaderboard/trophy.svg";
+import goldIcon from "../assets/leaderboard/gold.svg";
+import silverIcon from "../assets/leaderboard/silver.svg";
+import bronzeIcon from "../assets/leaderboard/bronze.svg";
 
 type Mode = "15s" | "30s" | "60s";
 const modes: Mode[] = ["15s", "30s", "60s"];
@@ -46,7 +50,27 @@ export default function LeaderboardPage() {
           ))}
         </div>
       </div>
+      
+      <div className="mt-4 flex min-h-0 w-full max-w-[1366px] flex-1 flex-col rounded-[24px] border border-[#354F52] bg-[#1D3438] p-3 sm:p-5">
+        <div className="flex shrink-0 items-center gap-3 border-b border-[#354F52] pb-3">
+          <img
+            src={trophyIcon}
+            alt=""
+            className="h-10 w-11 shrink-0 object-contain sm:h-12 sm:w-14"
+          />
 
+          <div>
+            <h2 className="text-base font-normal sm:text-xl lg:text-2xl">
+              Global Leaderboard
+            </h2>
+            <p className="text-xs text-[#898989] sm:text-sm">
+              top 100 typists
+            </p>
+          </div>
+        </div>
+
+
+      </div>
     </section>
   );
 }
