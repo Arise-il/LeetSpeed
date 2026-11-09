@@ -116,13 +116,21 @@ export default function LeaderboardPage() {
               <col className="w-[15%]" /><col className="w-[34%]" />
               <col className="w-[19%]" /><col className="w-[18%]" /><col className="w-[14%]" />
             </colgroup>
-            <thead className="sticky top-0 z-10 bg-[#1D3438] text-[#898989]">
-              <tr>
-                {['#', 'Player', 'WPM', 'Accuracy', 'Mode'].map((label) => (
-                  <th key={label} scope="col" className={`h-[60px] px-3 text-base font-medium sm:text-xl ${label === 'Player' ? 'text-left' : 'text-center'}`}>{label}</th>
-                ))}
-              </tr>
-            </thead>
+            <thead>
+            <tr>
+              {["#", "Player", "WPM", "Accuracy", "Mode"].map((label) => (
+                <th
+                  key={label}
+                  scope="col"
+                  className={`sticky top-0 z-20 h-11 bg-[#1D3438] px-2 text-xs font-medium text-[#898989] sm:px-3 sm:text-sm lg:text-base ${
+                    label === "Player" ? "text-left" : "text-center"
+                  }`}
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
             <tbody>
               {players.map((player, index) => {
                 const medal = podium[index];
