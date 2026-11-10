@@ -67,6 +67,10 @@ export default function ProfilePage() {
               )}
             </div>
 
+             <div className="grid min-w-0 w-full flex-1 grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
+              
+             </div>
+
         </section>
 
       </div>
