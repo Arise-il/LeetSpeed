@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { EditProfileModal } from '../components/EditProfileModal'
 
 import { mockPlayerProfile } from "../mockData/profileMockData";
