@@ -39,13 +39,12 @@ model User {
   refreshTokenHash String?
   createdAt        DateTime      @default(now())
 
-  requestedFriends         Friendship[]            @relation("Requested")
-  receivedFriends          Friendship[]            @relation("Received")
-  createdParagraphs        Paragraph[]             @relation("ParagraphCreator")
-  ownedRooms               Room[]                  @relation("RoomOwner")
-  roomMemberships          RoomParticipant[]
-  matchParticipations      MatchParticipant[]
-  tournamentParticipations TournamentParticipant[]
+  requestedFriends    Friendship[]       @relation("Requested")
+  receivedFriends     Friendship[]       @relation("Received")
+  createdParagraphs   Paragraph[]        @relation("ParagraphCreator")
+  ownedRooms          Room[]             @relation("RoomOwner")
+  roomMemberships     RoomParticipant[]
+  matchParticipations MatchParticipant[]
 }
 
 model Friendship {
@@ -144,19 +143,11 @@ model Match {
   startedAt     DateTime?
   endedAt       DateTime?
   winnerId      Int?
-  tournamentId  Int?
 
   room           Room               @relation("RoomMatches", fields: [roomId], references: [id])
   paragraph      Paragraph?         @relation(fields: [paragraphId], references: [id])
   currentForRoom Room?              @relation("CurrentMatch")
   participants   MatchParticipant[]
-  tournament     Tournament?        @relation(fields: [tournamentId], references: [id])
-}
-
-enum TournamentStatus {
-  REGISTRATION
-  RUNNING
-  FINISHED
 }
 
 model MatchParticipant {
@@ -172,28 +163,4 @@ model MatchParticipant {
   user  User  @relation(fields: [userId], references: [id])
 
   @@unique([matchId, userId])
-}
-
-model Tournament {
-  id         Int              @id @default(autoincrement())
-  name       String
-  status     TournamentStatus
-  maxPlayers Int
-  startsAt   DateTime
-
-  matches      Match[]
-  participants TournamentParticipant[]
-}
-
-model TournamentParticipant {
-  id           Int      @id @default(autoincrement())
-  tournamentId Int
-  userId       Int
-  seed         Int?
-  registeredAt DateTime @default(now())
-
-  tournament Tournament @relation(fields: [tournamentId], references: [id])
-  user       User       @relation(fields: [userId], references: [id])
-
-  @@unique([tournamentId, userId])
 }
