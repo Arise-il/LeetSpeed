@@ -52,7 +52,20 @@ export default function ProfilePage() {
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
-          
+          {/* Avatar */}
+            <div className="size-24 shrink-0 overflow-hidden rounded-full bg-[#CAD2C5] sm:size-28 xl:size-36">
+              {player.avatarUrl ? (
+                <img
+                  src={player.avatarUrl}
+                  alt={`${player.displayName}'s avatar`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-4xl font-semibold text-[#1D3438]">
+                  {player.displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
 
         </section>
 
