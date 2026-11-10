@@ -144,6 +144,14 @@ export default function ProfilePage() {
           </div>
         </section>
 
+        {/* Statistics */}
+        <section
+          aria-label="Player statistics"
+          className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
+        >
+          
+        </section>
+
       </div>
 
     </div>
