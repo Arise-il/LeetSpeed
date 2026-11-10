@@ -1,5 +1,5 @@
 import {useRef, useState, useEffect} from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ChangeEvent } from "react";
 
 type EditProfileModalProps = {
   displayName: string;
@@ -46,6 +46,53 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
 
     onSave(trimmedName, draftAvatar);
   }
+
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    // Ignore any earlier image read if another file is selected.
+    const requestId = ++imageRequest.current;
+    setError("");
+    setIsReadingImage(false);
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Choose a JPG, PNG, or WebP image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    setIsReadingImage(true);
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (requestId !== imageRequest.current) return;
+
+      if (typeof reader.result === "string") {
+        setDraftAvatar(reader.result);
+      } else {
+        setError("Could not read this image. Please try another.");
+      }
+
+      setIsReadingImage(false);
+    };
+
+    reader.onerror = () => {
+      if (requestId !== imageRequest.current) return;
+
+      setError("Could not read this image. Please try another.");
+      setIsReadingImage(false);
+    };
+
+    reader.readAsDataURL(file);
+  }
   
   return (
     <dialog
@@ -81,6 +128,49 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
             ×
           </button>
         </div>
+
+        {/* Preview the selected image before saving */}
+        <div className="flex flex-col items-center gap-3">
+          <div className="size-24 overflow-hidden rounded-full bg-[#CAD2C5]">
+            {draftAvatar ? (
+              <img
+                src={draftAvatar}
+                alt="Profile preview"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-4xl font-semibold text-[#1D3438]">
+                {draftName.trim().charAt(0).toUpperCase() || "?"}
+              </div>
+            )}
+          </div>
+
+          <label
+            htmlFor="profile-image"
+            className="text-sm font-medium"
+          >
+            Profile image
+          </label>
+
+          <input
+            id="profile-image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+            aria-describedby="profile-image-help"
+            className="
+              w-full min-w-0 text-sm text-[#CAD2C5]
+              file:mr-3 file:rounded-lg file:border-0
+              file:bg-[#A9C7A6] file:px-3 file:py-2
+              file:text-[#14282C]
+            "
+          />
+
+          <p id="profile-image-help" className="text-xs text-[#AEACAC]">
+            JPG, PNG, or WebP. Maximum 5 MB.
+          </p>
+        </div>
+
 
         </form>
     </dialog>
