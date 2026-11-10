@@ -193,6 +193,18 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* Fills remaining space without growing to fit all rows */}
+          <div className="relative min-h-0 flex-1">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Recent game results"
+              className="absolute inset-0 overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-[#A9C7A6]"
+              style={scrollbarStyle}
+            >
+
+            </div>
+          </div>
 
         </section>
 
