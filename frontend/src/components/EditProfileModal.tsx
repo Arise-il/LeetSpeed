@@ -193,7 +193,11 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           />
         </div>
 
-        
+        {error && (
+          <p role="alert" className="text-sm text-[#F5A3A3]">
+            {error}
+          </p>
+        )}
         </form>
     </dialog>
   );
