@@ -173,6 +173,11 @@ export default function ProfilePage() {
           ))}
         </section>
 
+        {/* Recent activity */}
+        <section className="flex min-h-[320px] flex-1 flex-col rounded-3xl border border-[#354F52] bg-[#1D3438] p-4 sm:p-6 xl:rounded-[35px]">
+          
+        </section>
+
       </div>
 
     </div>
