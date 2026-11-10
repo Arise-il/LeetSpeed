@@ -52,13 +52,3 @@ export type Match = Prisma.MatchModel
  * 
  */
 export type MatchParticipant = Prisma.MatchParticipantModel
-/**
- * Model Tournament
- * 
- */
-export type Tournament = Prisma.TournamentModel
-/**
- * Model TournamentParticipant
- * 
- */
-export type TournamentParticipant = Prisma.TournamentParticipantModel

@@ -57,19 +57,11 @@ An **active participant** is a record whose `leftAt` is `NULL`. Setting `leftAt`
 
 ### Match
 
-The `Match` model records one race played in a room. It stores the exact paragraph text used, duration, lifecycle status, optional source paragraph, start/end times, optional winner, and an optional tournament reference. `paragraphId` is nullable because a custom room paragraph has no reusable `Paragraph` record.
+The `Match` model records one race played in a room. It stores the exact paragraph text used, duration, lifecycle status, optional source paragraph, start/end times, and an optional winner. `paragraphId` is nullable because a custom room paragraph has no reusable `Paragraph` record.
 
 ### MatchParticipant
 
 The `MatchParticipant` model stores a real user's result in one match. It records words per minute, accuracy, finishing position, and optional finish time. Each user can appear only once in a match through the unique `(matchId, userId)` pair.
-
-### Tournament
-
-The `Tournament` model groups matches into a competition. It stores the tournament name, registration/running/finished status, capacity, and required start time. A tournament has many registrations and may have many matches.
-
-### TournamentParticipant
-
-The `TournamentParticipant` model records a user's tournament registration. It stores when the user registered and an optional bracket seed. The unique `(tournamentId, userId)` pair prevents duplicate registrations.
 
 ## Entity overview
 
@@ -79,13 +71,13 @@ User
  ├─ creates → Paragraph
  ├─ owns → Room
  ├─ joins → RoomParticipant ← Room
- ├─ races in → MatchParticipant ← Match ← Room
- └─ registers for → TournamentParticipant ← Tournament
+ └─ races in → MatchParticipant ← Match ← Room
 
 Paragraph → Match (optional source text)
-Tournament → Match (optional tournament match)
 Room → Match (one current match, many historical matches)
 ```
+
+The discontinued competition models were removed in the latest cleanup migration. Historical migration files retain their original definitions so existing development databases can upgrade safely.
 
 ## Seed data
 

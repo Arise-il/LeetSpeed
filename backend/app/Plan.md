@@ -437,7 +437,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
 - [x] 1.3 Prisma model: MatchParticipant *(also built the Tournament models; removed in 1.5)*
 - [x] 1.4 Seed script
-- [ ] 1.5 Remove the Tournament models (cleanup) *(added)*
+- [x] 1.5 Remove the Tournament models (cleanup) *(added)*
 
 **Phase 2 — Auth**
 - [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
