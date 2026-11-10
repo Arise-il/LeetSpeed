@@ -149,7 +149,28 @@ export default function ProfilePage() {
           aria-label="Player statistics"
           className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
         >
-          
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="flex min-w-0 items-center gap-2 rounded-2xl border border-[#354F52] bg-[#1D3438] px-3 py-4 sm:gap-3 sm:px-4 sm:py-5 xl:gap-4 xl:rounded-[30px] xl:px-5 xl:py-7"
+            >
+              <img
+                src={stat.icon}
+                alt=""
+                className="size-7 shrink-0 object-contain sm:size-9 xl:size-12"
+              />
+
+              <div className="min-w-0">
+                <h2 className="text-xs text-[#AEACAC] sm:text-sm xl:text-base">
+                  {stat.label}
+                </h2>
+
+                <p className="mt-1 text-xl font-extrabold text-white sm:text-2xl xl:text-3xl">
+                  {stat.value}
+                </p>
+              </div>
+            </div>
+          ))}
         </section>
 
       </div>
