@@ -171,7 +171,29 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           </p>
         </div>
 
+        {/* Editable display name; the username stays unchanged */}
+        <div className="flex flex-col gap-2">
+          <label htmlFor="profile-name" className="text-sm font-medium">
+            Display name
+          </label>
 
+          <input
+            id="profile-name"
+            type="text"
+            value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            required
+            maxLength={40}
+            autoComplete="nickname"
+            className="
+              w-full rounded-xl border border-[#40595B]
+              bg-[#14282C] px-4 py-3 text-base text-[#CAD2C5]
+              outline-none focus:border-[#A9C7A6]
+            "
+          />
+        </div>
+
+        
         </form>
     </dialog>
   );
