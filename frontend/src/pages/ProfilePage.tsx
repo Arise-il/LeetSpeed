@@ -5,11 +5,23 @@ import averageWpmIcon from "../assets/profile/average-wpm.svg";
 import accuracyIcon from "../assets/profile/accuracy.svg";
 import trophyIcon from "../assets/profile/trophy.svg";
 import totalRacesIcon from "../assets/profile/total-races.svg";
+import moroccoIcon from "../assets/profile/morocco.svg";
+import calendarIcon from "../assets/profile/calendar.svg";
+import globalRankIcon from "../assets/profile/global-rank.svg";
 
 const scrollbarStyle = {
   scrollbarWidth: "thin" as const,
   scrollbarColor: "#A9C7A6 #1D3438",
 };
+
+function formatDate(date: string) {
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 
 
@@ -67,7 +79,7 @@ export default function ProfilePage() {
               )}
             </div>
 
-             <div className="grid min-w-0 w-full flex-1 grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
+            <div className="grid min-w-0 w-full flex-1 grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
               {/* Name and edit button */}
               <div className="flex min-w-0 flex-col items-center justify-center text-center sm:items-start sm:text-left lg:pr-6">
                 <h1 className="max-w-full text-2xl text-white [overflow-wrap:anywhere] xl:text-4xl">
@@ -86,7 +98,47 @@ export default function ProfilePage() {
                 </button>
               </div>
 
-              
+              {/* Country, join date, and rank */}
+              <div className="flex min-w-0 flex-col justify-center gap-4 border-t border-[#40595B] pt-5 text-base text-[#AEACAC] lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0 xl:gap-5 xl:pl-12 xl:text-lg">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <img
+                    src={moroccoIcon}
+                    alt=""
+                    className="size-8 shrink-0 object-contain xl:size-10"
+                  />
+                  <span className="min-w-0 break-words">
+                    {player.country.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <img
+                    src={calendarIcon}
+                    alt=""
+                    className="size-8 shrink-0 object-contain xl:size-10"
+                  />
+                  <span className="min-w-0">
+                    Joined{" "}
+                    <time dateTime={player.joinedAt}>
+                      {formatDate(player.joinedAt)}
+                    </time>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <img
+                    src={globalRankIcon}
+                    alt=""
+                    className="size-8 shrink-0 object-contain xl:size-10"
+                  />
+                  <span className="min-w-0">
+                    <strong>
+                      #{player.globalRank.toLocaleString("en-US")}
+                    </strong>{" "}
+                    Global Rank
+                  </span>
+                </div>
+              </div>
              </div>
 
         </section>
