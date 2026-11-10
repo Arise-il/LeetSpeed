@@ -220,8 +220,61 @@ export default function ProfilePage() {
                   </tr>
                 </thead>
               
-              
-              
+                <tbody>
+                  {player.recentGames.slice(0, 10).map((game) => (
+                    <tr
+                      key={game.id}
+                      className="border-b border-[#40595B]"
+                    >
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4">
+                        {formatDate(game.playedAt)}
+                      </td>
+
+                      <td className="px-3 py-3 sm:px-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-[11px] bg-[#BAE4B6] px-3 py-0.5 text-sm text-black">
+                            {game.mode}
+                          </span>
+
+                          {game.numbers && (
+                            <span className="rounded-[11px] bg-[#E3C37E] px-3 py-0.5 text-sm text-black">
+                              Numbers
+                            </span>
+                          )}
+
+                          {game.punctuation && (
+                            <span className="rounded-[11px] bg-[#E3827E] px-3 py-0.5 text-sm text-black">
+                              Punctuation
+                            </span>
+                          )}
+
+                          <span className="rounded-[11px] bg-[#8E7EE3] px-3 py-0.5 text-sm capitalize text-black">
+                            {game.difficulty}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-3 py-3 font-semibold sm:px-4">
+                        {game.wpm}
+                      </td>
+
+                      <td className="whitespace-nowrap px-3 py-3 font-semibold sm:px-4">
+                        {game.accuracy.toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+
+                  {player.recentGames.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-4 py-10 text-center text-[#AEACAC]"
+                      >
+                        No games played yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
               </table>
             </div>
           </div>
