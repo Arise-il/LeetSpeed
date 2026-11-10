@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import { EditProfileModal } from '../components/EditProfileModal'
+
 import { mockPlayerProfile } from "../mockData/profileMockData";
 
 import bestWpmIcon from "../assets/profile/best-wpm.svg";
@@ -27,7 +30,8 @@ function formatDate(date: string) {
 
 
 export default function ProfilePage() {
-  const player = mockPlayerProfile;
+  const [player, setPlayer] = useState(() => ({ ...mockPlayerProfile }));
+  const [isEditing, setIsEditing] = useState(false);
 
   const stats = [
     {
@@ -65,6 +69,21 @@ export default function ProfilePage() {
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
+          {isEditing && (
+            <EditProfileModal
+              displayName={player.displayName}
+              avatarUrl={player.avatarUrl}
+              onClose={() => setIsEditing(false)}
+              onSave={(displayName, avatarUrl) => {
+                setPlayer((previous) => ({
+                  ...previous,
+                  displayName,
+                  avatarUrl,
+                }));
+                setIsEditing(false);
+              }}
+            />
+          )}
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start lg:items-center lg:gap-8">
             {/* Avatar */}
             <div className="size-24 shrink-0 overflow-hidden rounded-full bg-[#CAD2C5] sm:size-28 xl:size-36">
@@ -95,6 +114,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
+                  onClick={() => setIsEditing(true)}
                 >
                   Edit profile
                 </button>
