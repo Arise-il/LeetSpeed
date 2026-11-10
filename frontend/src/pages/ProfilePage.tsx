@@ -8,6 +8,7 @@ import totalRacesIcon from "../assets/profile/total-races.svg";
 import moroccoIcon from "../assets/profile/morocco.svg";
 import calendarIcon from "../assets/profile/calendar.svg";
 import globalRankIcon from "../assets/profile/global-rank.svg";
+import recentActivityIcon from "../assets/profile/recent-activity.svg";
 
 const scrollbarStyle = {
   scrollbarWidth: "thin" as const,
@@ -175,7 +176,24 @@ export default function ProfilePage() {
 
         {/* Recent activity */}
         <section className="flex min-h-[320px] flex-1 flex-col rounded-3xl border border-[#354F52] bg-[#1D3438] p-4 sm:p-6 xl:rounded-[35px]">
-          
+          <div className="mb-4 flex shrink-0 items-center gap-3 sm:gap-4">
+            <img
+              src={recentActivityIcon}
+              alt=""
+              className="size-9 shrink-0 object-contain sm:size-12"
+            />
+
+            <div>
+              <h2 className="text-xl text-white sm:text-2xl">
+                Recent activity
+              </h2>
+              <p className="mt-1 text-sm text-[#898989] sm:text-base">
+                Your last 10 games
+              </p>
+            </div>
+          </div>
+
+
         </section>
 
       </div>
