@@ -1,9 +1,48 @@
+import { mockPlayerProfile } from "../mockData/profileMockData";
+
+import bestWpmIcon from "../assets/profile/best-wpm.svg";
+import averageWpmIcon from "../assets/profile/average-wpm.svg";
+import accuracyIcon from "../assets/profile/accuracy.svg";
+import trophyIcon from "../assets/profile/trophy.svg";
+import totalRacesIcon from "../assets/profile/total-races.svg";
+
 const scrollbarStyle = {
   scrollbarWidth: "thin" as const,
   scrollbarColor: "#A9C7A6 #1D3438",
 };
 
+
+
 export default function ProfilePage() {
+  const player = mockPlayerProfile;
+
+  const stats = [
+    {
+      label: "Best WPM",
+      value: player.stats.bestWpm,
+      icon: bestWpmIcon,
+    },
+    {
+      label: "Average WPM",
+      value: player.stats.averageWpm,
+      icon: averageWpmIcon,
+    },
+    {
+      label: "Accuracy",
+      value: `${player.stats.accuracy.toFixed(1)}%`,
+      icon: accuracyIcon,
+    },
+    {
+      label: "Races won",
+      value: player.stats.racesWon,
+      icon: trophyIcon,
+    },
+    {
+      label: "Total races",
+      value: player.stats.totalRaces,
+      icon: totalRacesIcon,
+    },
+  ];
   return (
     <div
       className="h-full min-h-0 min-w-0 w-full overflow-y-auto"
@@ -14,6 +53,7 @@ export default function ProfilePage() {
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
           
+
         </section>
 
       </div>
