@@ -1,5 +1,5 @@
 import {useRef, useState, useEffect} from "react";
-import type { FormEvent, ChangeEvent } from "react";
+import type { SubmitEvent, ChangeEvent } from "react";
 
 type EditProfileModalProps = {
   displayName: string;
@@ -32,7 +32,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
     };
   }, []);
   
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedName = draftName.trim();
