@@ -202,7 +202,27 @@ export default function ProfilePage() {
               className="absolute inset-0 overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-[#A9C7A6]"
               style={scrollbarStyle}
             >
-
+              <table className="w-full min-w-[640px] text-left text-sm text-white xl:text-base">
+                <thead className="sticky top-0 z-10 bg-[#1D3438] text-[#898989]">
+                  <tr>
+                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                      Date
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                      Mode
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                      WPM
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                      Accuracy
+                    </th>
+                  </tr>
+                </thead>
+              
+              
+              
+              </table>
             </div>
           </div>
 
