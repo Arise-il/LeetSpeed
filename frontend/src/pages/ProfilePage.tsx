@@ -68,6 +68,24 @@ export default function ProfilePage() {
             </div>
 
              <div className="grid min-w-0 w-full flex-1 grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0">
+              {/* Name and edit button */}
+              <div className="flex min-w-0 flex-col items-center justify-center text-center sm:items-start sm:text-left lg:pr-6">
+                <h1 className="max-w-full text-2xl text-white [overflow-wrap:anywhere] xl:text-4xl">
+                  {player.displayName}
+                </h1>
+
+                <p className="mt-2 max-w-full text-base text-[#898989] [overflow-wrap:anywhere] xl:text-xl">
+                  @{player.username}
+                </p>
+
+                <button
+                  type="button"
+                  className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
+                >
+                  Edit profile
+                </button>
+              </div>
+
               
              </div>
 
