@@ -198,6 +198,30 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
             {error}
           </p>
         )}
+
+        {/* Cancel discards the draft; Save updates the profile state */}
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-[#40595B] px-4 py-2.5 hover:bg-white/5"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={isReadingImage || !draftName.trim()}
+            className="
+              rounded-xl bg-[#A9C7A6] px-4 py-2.5
+              font-medium text-[#14282C]
+              hover:bg-[#B9D7B6]
+              disabled:cursor-not-allowed disabled:opacity-50
+            "
+          >
+            {isReadingImage ? "Reading image…" : "Save changes"}
+          </button>
+        </div>
         </form>
     </dialog>
   );
