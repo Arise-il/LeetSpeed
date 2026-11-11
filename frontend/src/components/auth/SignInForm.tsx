@@ -1,17 +1,46 @@
 
 import { useState, type SubmitEventHandler } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { signin } from "../../services/authApi";
+import { useAuth } from "../../context/AuthContext";
 
 export default function SignInForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const { login } = useAuth();
+
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const from = location.state?.from || "/"
+
+  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
 
-    console.log("Sign In form submitted");
+    if (loading) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const tokens = await signin({ email, password });
+
+      login(tokens.accessToken);
+
+      navigate(from, {replace: true});
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign in"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const inputContainer =
@@ -47,6 +76,7 @@ export default function SignInForm() {
             placeholder="you@example.com"
             autoComplete="email"
             required
+            disabled={loading}
             className={inputStyle}
           />
         </div>
@@ -77,6 +107,7 @@ export default function SignInForm() {
             placeholder="Enter your password"
             autoComplete="current-password"
             required
+            disabled={loading}
             className={inputStyle}
           />
 
@@ -102,13 +133,21 @@ export default function SignInForm() {
         </Link>
       </div>
 
+      {/* API error */}
+      {error && (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      )}
+
       {/* Submit button */}
       <button
         type="submit"
-        className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17.5px] bg-brand text-[18px] font-semibold text-primary-foreground transition-colors hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        disabled={loading}
+        className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17.5px] bg-brand text-[18px] font-semibold text-primary-foreground transition-colors hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Sign in
-        <ArrowRight size={20} />
+        {loading ? "Signing in..." : "Sign in"}
+        {!loading && <ArrowRight size={20} />}
       </button>
     </form>
   );
