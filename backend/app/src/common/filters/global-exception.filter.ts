@@ -15,19 +15,34 @@ export class CatchEverythingFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     const prismaCode = this.prismaCode(exception);
 
-    if (prismaCode === 'P2002') {
-      response
-        .status(HttpStatus.CONFLICT)
-        .json(
-          this.error('CONFLICT', 'A record with this value already exists.'),
-        );
-      return;
-    }
+    if (prismaCode) {
+      if (prismaCode === 'P2002') {
+        response
+          .status(HttpStatus.CONFLICT)
+          .json(
+            this.error('CONFLICT', 'A record with this value already exists.'),
+          );
+        return;
+      }
 
-    if (prismaCode === 'P2025') {
+      if (prismaCode === 'P2025') {
+        response
+          .status(HttpStatus.NOT_FOUND)
+          .json(this.error('NOT_FOUND', 'The requested record was not found.'));
+        return;
+      }
+
+      if (prismaCode === 'P2021') {
+        response
+          .status(HttpStatus.NOT_FOUND)
+          .json(this.error('NOT_FOUND', `The table '${this.prismaTable(exception)}' does not exist in the current database.`));
+        return;
+      }
+
+      console.error('Unhandled Prisma error: ', { code: prismaCode, exception })
       response
-        .status(HttpStatus.NOT_FOUND)
-        .json(this.error('NOT_FOUND', 'The requested record was not found.'));
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(this.error('DATABASE_ERROR', 'An unexpected database error occurred.'));
       return;
     }
 
@@ -63,6 +78,14 @@ export class CatchEverythingFilter implements ExceptionFilter {
   private prismaCode(exception: unknown): string | undefined {
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       return exception.code;
+    }
+    return undefined;
+  }
+
+  private prismaTable(exception: unknown): string | undefined {
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      const name = exception.meta?.modelName;
+      return typeof name === 'string' ? name : undefined;
     }
     return undefined;
   }
