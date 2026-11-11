@@ -1,11 +1,15 @@
 import { useCallback , useLayoutEffect , useRef, useState , useEffect , useMemo } from "react";
-import PracticeSettings, { Divider } from "../components/home/PracticeSettings";
-import { generateWords } from "../mockData/generateWords";
-import { practiceMockData } from "../mockData/practiceMockData";
-import type { KeyFeedback } from "../components/home/Keyboard";
+
 import TextDisplay from "../components/home/TextDisplay";
+import PracticeSettings, { Divider } from "../components/home/PracticeSettings";
+
+import { practiceMockData } from "../mockData/practiceMockData";
+import { generateWords } from "../mockData/generateWords";
+
 import dash from "../assets/home/imgLine23.svg";
 import Keyboard from "../components/home/Keyboard";
+
+import type { KeyFeedback } from "../components/home/Keyboard";
 
 // types used by the page, settings, and text generation.
 type Difficulty = "easy" | "medium" | "hard";
@@ -57,6 +61,7 @@ export default function HomePage() {
   const restartRef = useRef<HTMLButtonElement>(null);
   const started = useRef<number | null>(null);
   const attempts = useRef({ correct: 0, total: 0 });
+
   // The number of submitted words is also the current word index.
   const index = answers.length;
 
@@ -90,7 +95,8 @@ export default function HomePage() {
   
   // Process one printable character immediately; input is never debounced.
   function accept(character: string) {
-    if (status === "finished") return;
+    if (status === "finished")
+      return;
     const now = performance.now();
     if (started.current !== null && now - started.current >= settings.duration * 1000) {
       finish();
@@ -103,26 +109,33 @@ export default function HomePage() {
     // Space submits the word. Any missing letters also count as accuracy errors.
     if (character === " ") {
       attempts.current.total += 1 + Math.max(0, words[index].length - typed.length);
-      if (typed === words[index]) attempts.current.correct++;
+      if (typed === words[index])
+        attempts.current.correct++;
       setAnswers([...answers, typed]);
       setTyped("");
-      if (index === words.length - 1) finish();
+      if(index === words.length - 1)
+        finish();
     } else {
       // Allow some extra characters while preventing an unlimited incorrect word.
-      if (typed.length >= words[index].length + 20) return;
+      if (typed.length >= words[index].length + 20)
+        return;
       attempts.current.total++;
-      if (character === words[index][typed.length]) attempts.current.correct++;
+      if (character === words[index][typed.length])
+        attempts.current.correct++;
       const next = typed + character;
       setTyped(next);
-      if (index === words.length - 1 && next.length === words[index].length) finish();
+      if (index === words.length - 1 && next.length === words[index].length)
+        finish();
     }
   }
 
   // Delete a character, or reopen the previous submitted word when this one is empty.
   // Accuracy keeps earlier attempts, so correcting a mistake does not erase its history.
   function backspace() {
-    if (status === "finished") return;
-    if (typed) setTyped(typed.slice(0, -1));
+    if (status === "finished")
+      return;
+    if (typed)
+      setTyped(typed.slice(0, -1));
     else if (answers.length) {
       setTyped(answers[answers.length - 1]);
       setAnswers(answers.slice(0, -1));
@@ -132,11 +145,13 @@ export default function HomePage() {
   // Refresh the display four times per second. Measure real elapsed time rather
   // than subtracting a fixed amount, since timer callbacks can run late.
   useEffect(() => {
-    if (status !== "running") return;
+    if (status !== "running")
+      return;
     const timer = window.setInterval(() => {
       const seconds = (performance.now() - started.current!) / 1000;
       setElapsed(Math.min(seconds, settings.duration));
-      if (seconds >= settings.duration) setStatus("finished");
+      if (seconds >= settings.duration)
+        setStatus("finished");
     }, 250);
     return () => clearInterval(timer);
   }, [status, settings.duration]);
@@ -144,12 +159,14 @@ export default function HomePage() {
   // This stable handler reads the newest state through useLatestCallback.
   const onKey = useLatestCallback((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
-    if (customOpen || event.isComposing) return;
+    if (customOpen || event.isComposing)
+      return;
     // Leave other text fields and the custom-text form free to handle their own input.
     const otherInput =
       target !== inputRef.current &&
       (target.matches("input,textarea,select") || target.isContentEditable);
-    if (otherInput) return;
+    if (otherInput)
+      return;
     const expired =
       started.current !== null && performance.now() - started.current >= settings.duration * 1000;
     const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -175,13 +192,15 @@ export default function HomePage() {
       setPressed({ [event.code]: "neutral" });
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey)
+      return;
     if (event.key === "Tab" && !event.shiftKey && target === inputRef.current) {
       event.preventDefault();
       restartRef.current?.focus();
       return;
     }
-    if (target.closest("button,a,select")) return;
+    if (target.closest("button,a,select"))
+      return;
     if (event.key === "Backspace") {
       event.preventDefault();
       backspace();
@@ -197,7 +216,8 @@ export default function HomePage() {
   useEffect(() => {
     function release(event: KeyboardEvent) {
       setPressed((previous) => {
-        if (!(event.code in previous)) return previous;
+        if (!(event.code in previous))
+          return previous;
         const next = { ...previous };
         delete next[event.code];
         return next;
@@ -228,7 +248,9 @@ export default function HomePage() {
   );
   // Add the current word separately because it changes on each keystroke.
   let correctCharacters = completedCorrect;
-  for (let j = 0; j < typed.length; j++) if (typed[j] === words[index]?.[j]) correctCharacters++;
+  for (let j = 0; j < typed.length; j++) 
+    if (typed[j] === words[index]?.[j]) 
+      correctCharacters++;
   // Store the newest counters for the slower statistics display updates.
   const score = useRef({ correctCharacters: 0, correct: 0, total: 0 });
   useLayoutEffect(() => {
@@ -257,7 +279,8 @@ export default function HomePage() {
   const handleCharacter = useLatestCallback(accept);
   const restartPractice = useLatestCallback(() => reset());
   const applyCustom = useLatestCallback(() => {
-    if (!draft.trim()) return;
+    if (!draft.trim()) 
+      return;
     changeSettings({ custom: draft.trim() });
     setCustomOpen(false);
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -310,6 +333,7 @@ export default function HomePage() {
           onCharacter={handleCharacter}
           onRestart={restartPractice}
         />
+        
         <div
           className="mt-2 hidden shrink-0 flex-wrap items-center justify-center gap-4 text-[13px] md:flex text-[#898989] [&_button]:flex [&_button]:items-center [&_button]:gap-3 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-inherit [&_kbd]:rounded [&_kbd]:bg-[#a9c7a6] [&_kbd]:px-[7px] [&_kbd]:py-[3px] [&_kbd]:text-[#2f3e46] [&_kbd]:[font:inherit] [&_img]:max-w-none max-[520px]:gap-[14px] max-[520px]:text-[11px] max-[520px]:[&_button]:gap-[6px] max-[520px]:[&>.practice-divider]:hidden"
           id="practice-help"
