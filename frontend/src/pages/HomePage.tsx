@@ -230,7 +230,25 @@ export default function HomePage() {
             Generate another text
           </button>
         </div>
-      
+
+        {/* switche between desktop instructions and the mobile tap hint. */}
+        <p
+          id="practice-instructions"
+          className="mt-1 mb-0 min-h-[15px] shrink-0 text-center text-xs text-[#898989]"
+        >
+          <span className="hidden md:inline">
+            {status === "idle"
+              ? "Press a character key to start"
+              : status === "running"
+                ? "Space: next word · Backspace: correct"
+                : "Restart to practice again"}
+          </span>
+          <span className="md:hidden">
+            {status === "finished"
+              ? "Tap Try again to restart"
+              : "Tap the paragraph to open your keyboard"}
+          </span>
+        </p>
       
       </div>
     </main>
