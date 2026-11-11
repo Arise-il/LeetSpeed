@@ -5,6 +5,7 @@ import { practiceMockData } from "../mockData/practiceMockData";
 import type { KeyFeedback } from "../components/home/Keyboard";
 import TextDisplay from "../components/home/TextDisplay";
 import dash from "../assets/home/imgLine23.svg";
+import Keyboard from "../components/home/Keyboard";
 
 // types used by the page, settings, and text generation.
 type Difficulty = "easy" | "medium" | "hard";
@@ -249,8 +250,10 @@ export default function HomePage() {
               : "Tap the paragraph to open your keyboard"}
           </span>
         </p>
-      
       </div>
+
+      {/* Display-only keyboard: physical key events control its feedback colors. */}
+      <Keyboard pressed={pressed} />
     </main>
   );
 }
