@@ -118,6 +118,105 @@ export default function HomePage() {
     }
   }
 
+  // Delete a character, or reopen the previous submitted word when this one is empty.
+  // Accuracy keeps earlier attempts, so correcting a mistake does not erase its history.
+  function backspace() {
+    if (status === "finished") return;
+    if (typed) setTyped(typed.slice(0, -1));
+    else if (answers.length) {
+      setTyped(answers[answers.length - 1]);
+      setAnswers(answers.slice(0, -1));
+    }
+  }
+
+  // Refresh the display four times per second. Measure real elapsed time rather
+  // than subtracting a fixed amount, since timer callbacks can run late.
+  useEffect(() => {
+    if (status !== "running") return;
+    const timer = window.setInterval(() => {
+      const seconds = (performance.now() - started.current!) / 1000;
+      setElapsed(Math.min(seconds, settings.duration));
+      if (seconds >= settings.duration) setStatus("finished");
+    }, 250);
+    return () => clearInterval(timer);
+  }, [status, settings.duration]);
+
+  // This stable handler reads the newest state through useLatestCallback.
+  const onKey = useLatestCallback((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+    if (customOpen || event.isComposing) return;
+    // Leave other text fields and the custom-text form free to handle their own input.
+    const otherInput =
+      target !== inputRef.current &&
+      (target.matches("input,textarea,select") || target.isContentEditable);
+    if (otherInput) return;
+    const expired =
+      started.current !== null && performance.now() - started.current >= settings.duration * 1000;
+    const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    const typingTarget = !target.closest("button,a,select");
+    // Decide the keycap color BEFORE accepting the character and advancing the cursor.
+    if (event.code && typingTarget) {
+      const correct =
+        event.key === " " ? typed === words[index] : event.key === words[index]?.[typed.length];
+      const feedback: KeyFeedback =
+        printable && status !== "finished" && !expired
+          ? correct
+            ? "correct"
+            : "incorrect"
+          : "neutral";
+      setPressed((previous) =>
+        previous[event.code] === feedback ? previous : { ...previous, [event.code]: feedback },
+      );
+    }
+    // Generate new text, or focus Restart so Tab followed by Enter can activate it.
+    if (event.key === "Escape" || (event.ctrlKey && event.shiftKey && event.code === "KeyC")) {
+      event.preventDefault();
+      reset(settings, true);
+      setPressed({ [event.code]: "neutral" });
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Tab" && !event.shiftKey && target === inputRef.current) {
+      event.preventDefault();
+      restartRef.current?.focus();
+      return;
+    }
+    if (target.closest("button,a,select")) return;
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      backspace();
+    } else if (event.key.length === 1) {
+      event.preventDefault();
+      inputRef.current?.focus({ preventScroll: true });
+      accept(event.key);
+    }
+  });
+
+  // Subscribe once per mount. Clean up listeners on unmount and clear held keys
+  // when the window loses focus, so a missed keyup cannot leave a key highlighted.
+  useEffect(() => {
+    function release(event: KeyboardEvent) {
+      setPressed((previous) => {
+        if (!(event.code in previous)) return previous;
+        const next = { ...previous };
+        delete next[event.code];
+        return next;
+      });
+    }
+    function clearKeys() {
+      setPressed({});
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", clearKeys);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", clearKeys);
+    };
+  }, [onKey]);
+
+
   // Cache the score for submitted words; only recalculate it when answers change.
   const completedCorrect = useMemo(
     () =>
@@ -157,8 +256,6 @@ export default function HomePage() {
   // Stable props keep the memoized display and settings from rerendering unnecessarily.
   const handleCharacter = useLatestCallback(accept);
   const restartPractice = useLatestCallback(() => reset());
-
-
   const applyCustom = useLatestCallback(() => {
     if (!draft.trim()) return;
     changeSettings({ custom: draft.trim() });
