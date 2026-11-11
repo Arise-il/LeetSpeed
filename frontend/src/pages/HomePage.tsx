@@ -1,9 +1,10 @@
 import { useCallback , useLayoutEffect , useRef, useState , useEffect , useMemo } from "react";
-import PracticeSettings from "../components/home/PracticeSettings";
+import PracticeSettings, { Divider } from "../components/home/PracticeSettings";
 import { generateWords } from "../mockData/generateWords";
 import { practiceMockData } from "../mockData/practiceMockData";
 import type { KeyFeedback } from "../components/home/Keyboard";
 import TextDisplay from "../components/home/TextDisplay";
+import dash from "../assets/home/imgLine23.svg";
 
 // types used by the page, settings, and text generation.
 type Difficulty = "easy" | "medium" | "hard";
@@ -211,7 +212,24 @@ export default function HomePage() {
           onCharacter={handleCharacter}
           onRestart={restartPractice}
         />
-        
+        <div
+          className="mt-2 hidden shrink-0 flex-wrap items-center justify-center gap-4 text-[13px] md:flex text-[#898989] [&_button]:flex [&_button]:items-center [&_button]:gap-3 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-inherit [&_kbd]:rounded [&_kbd]:bg-[#a9c7a6] [&_kbd]:px-[7px] [&_kbd]:py-[3px] [&_kbd]:text-[#2f3e46] [&_kbd]:[font:inherit] [&_img]:max-w-none max-[520px]:gap-[14px] max-[520px]:text-[11px] max-[520px]:[&_button]:gap-[6px] max-[520px]:[&>.practice-divider]:hidden"
+          id="practice-help"
+        >
+          <button ref={restartRef} onClick={() => reset()}>
+            <kbd>tab › enter</kbd>
+            <img src={dash} alt="" />
+            Restart
+          </button>
+          <Divider />
+          <button onClick={() => reset(settings, true)}>
+            <kbd>Escape</kbd>
+            <span>or</span>
+            <kbd>ctrl + shift + c</kbd>
+            <img src={dash} alt="" />
+            Generate another text
+          </button>
+        </div>
       
       
       </div>
