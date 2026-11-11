@@ -1,8 +1,9 @@
-import { useCallback , useLayoutEffect , useRef, useState } from "react";
+import { useCallback , useLayoutEffect , useRef, useState , useEffect , useMemo } from "react";
 import PracticeSettings from "../components/home/PracticeSettings";
 import { generateWords } from "../mockData/generateWords";
 import { practiceMockData } from "../mockData/practiceMockData";
 import type { KeyFeedback } from "../components/home/Keyboard";
+import TextDisplay from "../components/home/TextDisplay";
 
 // types used by the page, settings, and text generation.
 type Difficulty = "easy" | "medium" | "hard";
@@ -54,6 +55,8 @@ export default function HomePage() {
   const restartRef = useRef<HTMLButtonElement>(null);
   const started = useRef<number | null>(null);
   const attempts = useRef({ correct: 0, total: 0 });
+  // The number of submitted words is also the current word index.
+  const index = answers.length;
 
   // Restart with the same words, or regenerate when requested by settings/shortcuts.
   function reset(next = settings, regenerate = false) {
@@ -76,12 +79,82 @@ export default function HomePage() {
     reset(next, true);
   }
 
+  // Freeze elapsed time and display the results overlay.
+  function finish() {
+    if (started.current !== null)
+      setElapsed(Math.min(settings.duration, (performance.now() - started.current) / 1000));
+    setStatus("finished");
+  }
+  
+  // Process one printable character immediately; input is never debounced.
+  function accept(character: string) {
+    if (status === "finished") return;
+    const now = performance.now();
+    if (started.current !== null && now - started.current >= settings.duration * 1000) {
+      finish();
+      return;
+    }
+    if (started.current === null) {
+      started.current = now;
+      setStatus("running");
+    }
+    // Space submits the word. Any missing letters also count as accuracy errors.
+    if (character === " ") {
+      attempts.current.total += 1 + Math.max(0, words[index].length - typed.length);
+      if (typed === words[index]) attempts.current.correct++;
+      setAnswers([...answers, typed]);
+      setTyped("");
+      if (index === words.length - 1) finish();
+    } else {
+      // Allow some extra characters while preventing an unlimited incorrect word.
+      if (typed.length >= words[index].length + 20) return;
+      attempts.current.total++;
+      if (character === words[index][typed.length]) attempts.current.correct++;
+      const next = typed + character;
+      setTyped(next);
+      if (index === words.length - 1 && next.length === words[index].length) finish();
+    }
+  }
+
+  // Cache the score for submitted words; only recalculate it when answers change.
+  const completedCorrect = useMemo(
+    () =>
+      answers.reduce((total, answer, i) => {
+        for (let j = 0; j < answer.length; j++) if (answer[j] === words[i]?.[j]) total++;
+        return total + (answer === words[i] ? 1 : 0);
+      }, 0),
+    [answers, words],
+  );
+  // Add the current word separately because it changes on each keystroke.
+  let correctCharacters = completedCorrect;
+  for (let j = 0; j < typed.length; j++) if (typed[j] === words[index]?.[j]) correctCharacters++;
+  // Store the newest counters for the slower statistics display updates.
+  const score = useRef({ correctCharacters: 0, correct: 0, total: 0 });
+  useLayoutEffect(() => {
+    score.current = { correctCharacters, ...attempts.current };
+  });
+  const [statistics, setStatistics] = useState({ wpm: 0, accuracy: 100 });
+  // Refresh numbers on timer ticks; never delay input or key feedback.
+  useEffect(() => {
+    const current = score.current;
+    setStatistics({
+      // Standard WPM uses five characters per word: characters / 5 * 60 / seconds.
+      wpm: elapsed > 0 ? Math.round((current.correctCharacters * 12) / elapsed) : 0,
+      accuracy: current.total ? Math.round((current.correct / current.total) * 100) : 100,
+    });
+  }, [elapsed, status, words]);
+  const { wpm, accuracy } = statistics;
+
   // Stable action references allow the memoized settings component to skip renders.
   const updateSettings = useLatestCallback(changeSettings);
   const openCustom = useLatestCallback(() => {
     setDraft(settings.custom);
     setCustomOpen(true);
   });
+
+  // Stable props keep the memoized display and settings from rerendering unnecessarily.
+  const handleCharacter = useLatestCallback(accept);
+  const restartPractice = useLatestCallback(() => reset());
 
 
   const applyCustom = useLatestCallback(() => {
@@ -124,6 +197,20 @@ export default function HomePage() {
           onCancelCustom={cancelCustom}
         />
         
+        {/* Timer, statistics, typing input, and visible words. */}
+        <TextDisplay
+          words={words}
+          answers={answers}
+          typed={typed}
+          status={status}
+          duration={settings.duration}
+          elapsed={elapsed}
+          wpm={wpm}
+          accuracy={accuracy}
+          inputRef={inputRef}
+          onCharacter={handleCharacter}
+          onRestart={restartPractice}
+        />
         
       
       
