@@ -21,7 +21,15 @@ export interface OwnProfile extends PublicProfile {
   createdAt: Date;
 }
 
-type UserProfileData = {
+type PublicProfileData = {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  eloRating: number;
+  status: AccountStatus;
+};
+
+type OwnProfileData = {
   id: number;
   username: string;
   avatarUrl: string | null;
@@ -32,8 +40,9 @@ type UserProfileData = {
   createdAt: Date;
 };
 
+
 export function toPublicProfile(
-  user: UserProfileData,
+  user: PublicProfileData,
   stats: UserStats,
 ): PublicProfile {
   return {
@@ -46,7 +55,7 @@ export function toPublicProfile(
 }
 
 export function toOwnProfile(
-  user: UserProfileData,
+  user: OwnProfileData,
   stats: UserStats,
 ): OwnProfile {
   return {
