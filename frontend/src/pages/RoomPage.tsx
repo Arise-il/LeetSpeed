@@ -150,7 +150,7 @@ export default function RoomPage() {
 
   if (!room) {
     return (
-      <section className="flex h-full items-center justify-center">
+      <section className="h-full w-full min-w-0 overflow-y-auto px-4 py-6">
         <p className="text-foreground">Room not found.</p>
       </section>
     );
@@ -166,7 +166,7 @@ export default function RoomPage() {
     players.every((player) => player.isReady);
 
   return (
-    <section className="h-full overflow-y-auto px-4 py-6">
+    <section className="h-full w-full min-w-0 overflow-y-auto px-4 py-6">
       <div className="mx-auto w-full max-w-[880px]">
         {/* Room heading */}
         <div className="mb-6 text-center">
