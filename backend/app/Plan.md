@@ -430,7 +430,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 0.2 docker-compose with PostgreSQL and env files *(Done in Notion; verify only)*
 - [x] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
 - [x] 0.4 App conventions *(added)*
-- [ ] 0.5 Containerize the backend *(added)*
+- [x] 0.5 Containerize the backend *(added)*
 
 **Phase 1 — Schema**
 - [x] 1.1 Prisma models: User, Friendship + first migration
