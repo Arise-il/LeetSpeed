@@ -17,7 +17,7 @@ export class AuthController {
 
 
     @Post('signup')
-    @HttpCode(200)
+    @HttpCode(201)
     @Header('Cache-Control', 'no-store')
     async signup(
         @Body() dto: SignupDto,
@@ -25,7 +25,7 @@ export class AuthController {
     ) {
         await this.authService.signup(dto);
 
-        return this.signin(dto, res);
+        return {"message": "Account created successfully. Please sign in.",};
     }
 
     @Post('signin')
