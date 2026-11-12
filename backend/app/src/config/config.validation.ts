@@ -11,16 +11,19 @@ export const configValidationSchema = Joi.object({
     .default('development'),
 
   JWT_ACCESS_SECRET: Joi.string().min(16).required(),
-  JWT_ACCESS_TTL: Joi.string().required(),
   JWT_REFRESH_SECRET: Joi.string().min(16).required(),
-  JWT_REFRESH_TTL: Joi.string().required(),
 
   FORTYTWO_CLIENT_ID: Joi.string().required(),
   FORTYTWO_CLIENT_SECRET: Joi.string().required(),
   FORTYTWO_CALLBACK_URL: Joi.string().uri().required(),
 
   FRONTEND_URL: Joi.string().uri().required(),
-  CORS_ORIGIN: Joi.string().required(),
+  CORS_ORIGIN: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .custom((value: string, helpers) =>
+      new URL(value).origin === value ? value : helpers.error('any.invalid'),
+    )
+    .required(),
   UPLOAD_DIR: Joi.string().required(),
 
   ROOM_CUSTOM_PARAGRAPH_MIN: Joi.number().integer().min(1).default(20),

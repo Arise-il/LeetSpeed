@@ -1,16 +1,9 @@
-import {
-  Body,
-  Controller,
-  INestApplication,
-  Post,
-  ValidationPipe,
-} from '@nestjs/common';
+import { Body, Controller, INestApplication, Post } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
-import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
+import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class ValidationDto {
@@ -41,28 +34,7 @@ describe('App conventions (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api', { exclude: ['health'] });
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
-    app.useGlobalFilters(new CatchEverythingFilter());
-
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('API transcendence')
-      .setDescription('API documentation')
-      .setVersion('1.0')
-      .addBearerAuth()
-      .build();
-    SwaggerModule.setup(
-      'docs',
-      app,
-      SwaggerModule.createDocument(app, swaggerConfig),
-      { useGlobalPrefix: false },
-    );
+    configureApp(app);
 
     await app.init();
   });
@@ -81,12 +53,20 @@ describe('App conventions (e2e)', () => {
       .send({ name: 'racer', unexpected: true })
       .expect(400);
 
-    expect(response.body.error.code).toBe('BAD_REQUEST');
-    expect(response.body.error.message).toContain('property unexpected');
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toBe(
+      'Request body or query is invalid.',
+    );
   });
 
-  it('serves Swagger documentation outside the API prefix', async () => {
+  it('serves Swagger and preserves health documentation', async () => {
     await request(app.getHttpServer()).get('/docs').expect(200);
+    const response = await request(app.getHttpServer())
+      .get('/docs-json')
+      .expect(200);
+    expect(response.body.paths['/health'].get.summary).toBe(
+      'Check application and database health',
+    );
   });
 
   afterAll(async () => {
