@@ -26,7 +26,6 @@ type PublicProfileData = {
   username: string;
   avatarUrl: string | null;
   eloRating: number;
-  status: AccountStatus;
 };
 
 type OwnProfileData = {

@@ -9,10 +9,6 @@ import { paginated, toPaginationOptions } from '../common/pagination.js';
 export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
-  async getAllProfile() {
-    return await this.prisma.user.findMany();
-  }
-
   async findPublicProfileById(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -21,7 +17,6 @@ export class UsersService {
         username: true,
         avatarUrl: true,
         eloRating: true,
-        status: true,
         matchParticipations: {
           where: {
             match: {
