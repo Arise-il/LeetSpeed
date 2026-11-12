@@ -33,7 +33,7 @@
 src/
   config/  prisma/  common/  health/
   auth/  users/  friends/  paragraphs/  rooms/  matches/
-  realtime/  tournaments/  admin/
+  realtime/  admin/
 Dockerfile  docker-compose.yml  docker/entrypoint.sh
 prisma/    schema.prisma, migrations/, seed.ts, README.md
 docs/      design notes and proposals
@@ -100,17 +100,15 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 
 | Model | Fields | Relations / constraints |
 |---|---|---|
-| **User** | id, username (unique), email (unique), passwordHash?, fortyTwoId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations, tournament registrations |
+| **User** | id, username (unique), email (unique), passwordHash?, fortyTwoId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
 | **Friendship** | id, requesterId, addresseeId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; `@@unique([requesterId, addresseeId])` |
 | **Room** | id, roomCode (unique, 6 chars), ownerId, maxPlayers (2–4), paragraphMode `ParagraphMode`, difficulty `Difficulty`?, customParagraph?, maxTime (seconds), status `RoomStatus`, currentMatchId?, createdAt | owner User, participants, matches |
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
 | **Paragraph** | id, text, difficulty `Difficulty`, language, createdById?, createdAt | used by matches |
-| **Match** | id, roomId, paragraphId? (null for custom text), paragraphText (exact text used), maxTime, status `MatchStatus`, startedAt?, endedAt?, winnerId?, tournamentId? | room, paragraph?, tournament?, participants |
+| **Match** | id, roomId, paragraphId? (null for custom text), paragraphText (exact text used), maxTime, status `MatchStatus`, startedAt?, endedAt?, winnerId? | room, paragraph?, participants |
 | **MatchParticipant** | id, matchId, userId (required), wpm (default 0), accuracy (default 0), position?, finishedAt? | match, user; `@@unique([matchId, userId])` (a player appears once per match) |
-| **Tournament** | id, name, status `TournamentStatus`, maxPlayers, startsAt | participants, matches |
-| **TournamentParticipant** | id, tournamentId, userId, registeredAt, seed? | `@@unique([tournamentId, userId])` |
 
-**Enums:** `UserRole {PLAYER, ADMIN}`, `AccountStatus {ACTIVE, SUSPENDED, BANNED}`, `FriendshipStatus {PENDING, ACCEPTED, DECLINED, BLOCKED}`, `ParagraphMode {RANDOM, CUSTOM}`, `Difficulty {EASY, MEDIUM, HARD}`, `RoomStatus {WAITING, STARTING, RACING, CLOSED}`, `MatchStatus {STARTING, RACING, FINISHED, ABORTED}`, `TournamentStatus {REGISTRATION, RUNNING, FINISHED}`.
+**Enums:** `UserRole {PLAYER, ADMIN}`, `AccountStatus {ACTIVE, SUSPENDED, BANNED}`, `FriendshipStatus {PENDING, ACCEPTED, DECLINED, BLOCKED}`, `ParagraphMode {RANDOM, CUSTOM}`, `Difficulty {EASY, MEDIUM, HARD}`, `RoomStatus {WAITING, STARTING, RACING, CLOSED}`, `MatchStatus {STARTING, RACING, FINISHED, ABORTED}`.
 
 **Rooms are persistent lobbies** (accepted decision): one Room hosts many sequential Matches, so a room is not closed when a match ends.
 
@@ -206,9 +204,10 @@ Each step names its Notion task. Estimates are from Notion.
 - Migration: `rooms_paragraphs_matches`.
 - **README:** extend `prisma/README.md` (explain "active participant" and "persistent lobby").
 
-#### Step 1.3 — Prisma models: MatchParticipant, Tournament, TournamentParticipant  · Notion: Backlog · 3h
-**In plain words:** race results and tournaments. Every participant is a real user.
-- Add the three models exactly as in section 4. `MatchParticipant.userId` is **required** and the pair `(matchId, userId)` is unique. Migration: `results_tournaments`.
+#### Step 1.3 — Prisma model: MatchParticipant  · Notion: Backlog · 3h
+**In plain words:** race results. Every participant is a real user.
+- Add `MatchParticipant` exactly as in section 4. `userId` is **required** and the pair `(matchId, userId)` is unique. Migration: `results_tournaments`.
+- *History note:* this step originally also created the Tournament models. The team dropped tournaments, so step 1.5 removes them from the schema with a new migration.
 - **README:** extend `prisma/README.md`; add a Mermaid or text ER overview of all models.
 
 #### Step 1.4 — Seed script: users, paragraphs, sample room  · Notion: Backlog · 3h
@@ -217,6 +216,14 @@ Each step names its Notion task. Estimates are from Notion.
 - Configure `prisma.seed` in `package.json`.
 - **Verify:** `npx prisma migrate reset` runs cleanly and the data is there.
 - **README:** how to reset and reseed, and the seed accounts.
+
+#### Step 1.5 — Remove the Tournament models (cleanup)  · *added, not in Notion* · ~1h
+**In plain words:** the team decided there are no tournaments. Step 1.3 already created their tables, so we remove them with a **new migration**. Never edit or delete the old migration files.
+- In `schema.prisma`, delete `Tournament`, `TournamentParticipant`, the `TournamentStatus` enum, `Match.tournamentId` (and its relation), and the tournament relation on `User`.
+- Run `npx prisma migrate dev --name remove_tournaments` and read the generated SQL: it should drop the two tables, the `tournamentId` column, and the enum type, and nothing else. If the database holds tournament rows they are deleted; that is expected (development data only).
+- Search the whole repo for any other mention (`grep -ri tournament` over `src/`, `prisma/`, `test/`, `docs/`, README files, `.env.example`, Swagger tags) and remove what you find, including the seed script.
+- **Verify:** `npx prisma migrate reset` completes and seeds cleanly; `npm run build`, lint and tests pass; the search above returns nothing outside the old migration files.
+- **README:** update `prisma/README.md` (models list and ER overview) and note the removal.
 
 ---
 
@@ -385,8 +392,8 @@ The contract says a separate match socket contract is still needed. **Do not inv
 
 ---
 
-### Phase 6 — Tournaments, Admin
-*Goal: the extra features, easiest first.*
+### Phase 6 — Admin
+*Goal: the admin tools.*
 
 #### Step 6.1 — Admin: ban/suspend player and manage paragraphs  · Notion: Backlog · 4h
 | Method | Path | Notes |
@@ -398,17 +405,6 @@ The contract says a separate match socket contract is still needed. **Do not inv
 | GET/POST/PATCH/DELETE | `/api/paragraphs` and `/api/paragraphs/:id` | ADMIN only; delete is refused if a match used it |
 - An admin cannot suspend, ban or delete themselves or another admin.
 - **README:** `src/admin/README.md` and `src/paragraphs/README.md`.
-
-#### Step 6.2 — Tournament registration and bracket generation  · Notion: Backlog · 8h
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/api/tournaments` | ADMIN |
-| GET | `/api/tournaments`, `/api/tournaments/:id` | list (filter by status), detail with participants |
-| POST / DELETE | `/api/tournaments/:id/register` | during `REGISTRATION`, respects `maxPlayers`; DELETE withdraws before start |
-| POST | `/api/tournaments/:id/start` | ADMIN; seeds players and creates the first-round matches |
-| GET | `/api/tournaments/:id/bracket` | rounds and matches |
-- The LeetSpeed contract excludes tournaments, so propose the match flow in `docs/TOURNAMENT_PROPOSAL.md` first and stop for agreement.
-- **README:** `src/tournaments/README.md`.
 
 ---
 
@@ -434,13 +430,14 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 0.2 docker-compose with PostgreSQL and env files *(Done in Notion; verify only)*
 - [x] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
 - [x] 0.4 App conventions *(added)*
-- [ ] 0.5 Containerize the backend *(added)*
+- [x] 0.5 Containerize the backend *(added)*
 
 **Phase 1 — Schema**
 - [x] 1.1 Prisma models: User, Friendship + first migration
 - [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
-- [x] 1.3 Prisma models: MatchParticipant, Tournament, TournamentParticipant
+- [x] 1.3 Prisma model: MatchParticipant *(also built the Tournament models; removed in 1.5)*
 - [x] 1.4 Seed script
+- [x] 1.5 Remove the Tournament models (cleanup) *(added)*
 
 **Phase 2 — Auth**
 - [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
@@ -462,9 +459,8 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
-**Phase 6 — Tournaments, Admin**
+**Phase 6 — Admin**
 - [ ] 6.1 Admin: ban/suspend player and manage paragraphs
-- [ ] 6.2 Tournament registration and bracket generation
 
 **Phase 7 — Hardening**
 - [ ] 7.1 Validation pipes and rate limiting

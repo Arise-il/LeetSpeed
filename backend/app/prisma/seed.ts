@@ -264,7 +264,6 @@ async function seedRoomAndMatch(paragraph: {
     startedAt,
     endedAt,
     winnerId: player1.id,
-    tournamentId: null,
   };
 
   const existingMatch = await prisma.match.findFirst({
