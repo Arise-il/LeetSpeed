@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell,
-  ChevronDown,
-  Menu,
-  Users,
-  X,
-  Zap,
-} from "lucide-react";
+  Link,
+  NavLink,
+  replace,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { Bell, ChevronDown, Menu, Users, X, Zap } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 
 import RaceDropdown from "./header/RaceDropdown";
 import PrivateRaceModal from "./header/PrivateRaceModal";
@@ -24,7 +24,22 @@ export default function Header() {
 
   const raceRef = useRef<HTMLDivElement>(null);
 
-  const [user] = useState<HeaderUser | null>(null);
+  const {
+    accessToken,
+    user: currentUser,
+    authLoading,
+    userLoading,
+    logout,
+  } = useAuth();
+
+  const isAuthenticated = Boolean(accessToken);
+
+  const user: HeaderUser | null = currentUser
+    ? {
+        name: currentUser.username,
+        rating: currentUser.rating,
+      }
+    : null;
 
   // const [user] = useState<HeaderUser | null>({
   //   name: "Othman",
@@ -39,10 +54,7 @@ export default function Header() {
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
-      if (
-        raceRef.current &&
-        !raceRef.current.contains(event.target as Node)
-      ) {
+      if (raceRef.current && !raceRef.current.contains(event.target as Node)) {
         setRaceOpen(false);
       }
     }
@@ -80,8 +92,13 @@ export default function Header() {
     navigate("/race/quick");
   }
 
-  function handleSignOut() {
-    console.info("Sign-out.");
+  async function handleSignOut() {
+    try {
+      navigate("/", { replace: true });
+      await logout();
+    } catch (error) {
+      console.error("Sign-out failed:", error);
+    }
   }
 
   const navigationClass = ({ isActive }: { isActive: boolean }) =>
@@ -93,7 +110,6 @@ export default function Header() {
     <>
       <header className="relative z-40 shrink-0 pt-4 lg:pt-[30px]">
         <div className="mx-auto flex w-full max-w-[1470px] items-center justify-between gap-4 px-5 pb-4 lg:px-8 lg:pb-5">
-
           <Link
             to="/"
             onClick={closeMenus}
@@ -314,9 +330,7 @@ export default function Header() {
       </header>
 
       {privateModalOpen && (
-        <PrivateRaceModal
-          onClose={() => setPrivateModalOpen(false)}
-        />
+        <PrivateRaceModal onClose={() => setPrivateModalOpen(false)} />
       )}
     </>
   );

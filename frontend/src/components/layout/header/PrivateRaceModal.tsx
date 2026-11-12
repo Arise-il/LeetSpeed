@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Plus, Users, X } from "lucide-react";
+import { joinRoom } from "../../../services/roomApi";
 
 type PrivateRaceModalProps = {
   onClose: () => void;
@@ -11,7 +12,8 @@ export default function PrivateRaceModal({ onClose }: PrivateRaceModalProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState<"choose" | "join">("choose");
   const [roomCode, setRoomCode] = useState("");
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>("");
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -59,18 +61,28 @@ export default function PrivateRaceModal({ onClose }: PrivateRaceModalProps) {
     };
   }, [onClose]);
 
-  function handleJoin(event: React.SubmitEvent<HTMLFormElement>) {
+  async function handleJoin(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const code = roomCode.trim();
+    const code = roomCode.trim().toLocaleUpperCase();
 
     if (!code) {
       setError("Please enter a room code.");
       return;
     }
 
-    onClose();
-    navigate(`/room/${encodeURIComponent(code)}`);
+    setLoading(true);
+    setError(null);
+
+    try {
+      const room = await joinRoom(code);
+      onClose();
+      navigate(`/room/${room.roomId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to join room`);
+    } finally {
+      setLoading(false)
+    }
   }
 
   return createPortal(
@@ -116,7 +128,7 @@ export default function PrivateRaceModal({ onClose }: PrivateRaceModalProps) {
                 type="button"
                 onClick={() => {
                   onClose();
-                  navigate("/race/private");
+                  navigate("/race/private/create");
                 }}
                 className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-secondary p-3 text-center transition-colors hover:bg-accent"
               >

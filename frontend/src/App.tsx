@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
+import ProtectedRoutes from "./components/auth/ProtectedRoutes";
 
 import HomePage from "./pages/HomePage";
 import SignInPage from "./pages/SignInPage";
@@ -22,22 +23,25 @@ export default function App() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
+        {/* Public routes */}
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<SignInPage />} />
         <Route path="/register" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/placement-tests" element={<PlacementTestsPage />} />
-
         <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/about" element={<About/>}/>
+        <Route path="/about" element={<About />} />
 
-        <Route path="/race/private" element={<PrivateRacePage />} />
-        <Route path="/room/:roomId" element={<RoomPage />} />
-        <Route path="/race/quick" element={<QuickRacePage />} />
-        <Route path="/match-found" element={<MatchFoundPage />} />
-        <Route path="/match/:matchId" element={<MatchPage />} />
+        {/* Protected routes */}
+        <Route element={<ProtectedRoutes />}>
+          <Route path="/placement-tests" element={<PlacementTestsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/race/private/create" element={<PrivateRacePage />} />
+          <Route path="/room/:roomId" element={<RoomPage />} />
+          <Route path="/race/quick" element={<QuickRacePage />} />
+          <Route path="/match-found" element={<MatchFoundPage />} />
+          <Route path="/match/:matchId" element={<MatchPage />} />
+        </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
