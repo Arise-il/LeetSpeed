@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditProfileModal } from '../components/EditProfileModal'
 
-import { mockPlayerProfile } from "../mockData/profileMockData";
+import { fetchProfile, updateProfile } from "../services/profileApi";
+import type { PlayerProfile } from "../types/profile";
 
 import bestWpmIcon from "../assets/profile/best-wpm.svg";
 import averageWpmIcon from "../assets/profile/average-wpm.svg";
@@ -30,8 +31,36 @@ function formatDate(date: string) {
 
 
 export default function ProfilePage() {
-  const [player, setPlayer] = useState(() => ({ ...mockPlayerProfile }));
+  const [player, setPlayer] = useState<PlayerProfile | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadError("");
+    fetchProfile(controller.signal).then((profile) => {
+      if (!controller.signal.aborted) setPlayer(profile);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted)
+        setLoadError(error instanceof Error ? error.message : "Could not load profile.");
+    });
+    return () => controller.abort();
+  }, [retry]);
+
+  async function saveProfile(displayName: string, avatarUrl: string | null) {
+    // Only display confirmed server data. A rejection keeps the modal open.
+    const updated = await updateProfile({ displayName, avatarUrl });
+    setPlayer(updated);
+    setIsEditing(false);
+  }
+
+  if (!player) return (
+    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]" aria-busy={!loadError}>
+      <p role={loadError ? "alert" : "status"}>{loadError || "Loading profile…"}</p>
+      {loadError && <button type="button" className="rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>Retry</button>}
+    </div>
+  );
 
   const stats = [
     {
@@ -74,14 +103,7 @@ export default function ProfilePage() {
               displayName={player.displayName}
               avatarUrl={player.avatarUrl}
               onClose={() => setIsEditing(false)}
-              onSave={(displayName, avatarUrl) => {
-                setPlayer((previous) => ({
-                  ...previous,
-                  displayName,
-                  avatarUrl,
-                }));
-                setIsEditing(false);
-              }}
+              onSave={saveProfile}
             />
           )}
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start lg:items-center lg:gap-8">

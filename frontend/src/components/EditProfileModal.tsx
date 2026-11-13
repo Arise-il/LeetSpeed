@@ -1,17 +1,19 @@
 import {useRef, useState, useEffect} from "react";
-import type { SubmitEvent, ChangeEvent } from "react";
+import type { FormEvent, ChangeEvent } from "react";
 
 type EditProfileModalProps = {
   displayName: string;
   avatarUrl: string | null;
   onClose: () => void;
-  onSave: (displayName: string, avatarUrl: string | null) => void;
+  onSave: (displayName: string, avatarUrl: string | null) => Promise<void>;
 };
 
 
 export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: EditProfileModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const imageRequest = useRef(0);
+  const savingRef = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Draft values only become part of the profile when Save is clicked.
   const [draftName, setDraftName] = useState(displayName);
@@ -32,7 +34,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
     };
   }, []);
   
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedName = draftName.trim();
@@ -42,9 +44,18 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
       return;
     }
 
-    if (isReadingImage) return;
-
-    onSave(trimmedName, draftAvatar);
+    if (isReadingImage || savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
+    setError("");
+    try {
+      await onSave(trimmedName, draftAvatar);
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "Could not save profile. Please retry.");
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
   }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
@@ -101,7 +112,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
         onCancel={(event) => {
           // Escape discards the draft, just like Cancel.
           event.preventDefault();
-          onClose();
+          if (!savingRef.current) onClose();
         }}
         className="
           fixed inset-0 m-auto
@@ -112,7 +123,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           backdrop:bg-black/70 sm:p-7
         "
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form aria-busy={isSaving} onSubmit={handleSubmit} className="flex flex-col gap-5">
           {/* Popup heading and close button */}
         <div className="flex items-center justify-between gap-4">
           <h2 id="edit-profile-title" className="text-2xl font-semibold">
@@ -121,7 +132,8 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (!savingRef.current) onClose(); }}
+            disabled={isSaving}
             aria-label="Close edit profile"
             className="flex size-10 items-center justify-center rounded-lg text-2xl hover:bg-white/10"
           >
@@ -153,6 +165,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           </label>
 
           <input
+            disabled={isSaving}
             id="profile-image"
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -178,6 +191,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           </label>
 
           <input
+            disabled={isSaving}
             id="profile-name"
             type="text"
             value={draftName}
@@ -203,7 +217,8 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
         <div className="flex justify-end gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (!savingRef.current) onClose(); }}
+            disabled={isSaving}
             className="rounded-xl border border-[#40595B] px-4 py-2.5 hover:bg-white/5"
           >
             Cancel
@@ -211,7 +226,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
 
           <button
             type="submit"
-            disabled={isReadingImage || !draftName.trim()}
+            disabled={isSaving || isReadingImage || !draftName.trim()}
             className="
               rounded-xl bg-[#A9C7A6] px-4 py-2.5
               font-medium text-[#14282C]
@@ -219,7 +234,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
               disabled:cursor-not-allowed disabled:opacity-50
             "
           >
-            {isReadingImage ? "Reading image…" : "Save changes"}
+            {isSaving ? "Saving…" : isReadingImage ? "Reading image…" : "Save changes"}
           </button>
         </div>
         </form>
