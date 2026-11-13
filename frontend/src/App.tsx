@@ -1,4 +1,5 @@
 import { Routes, Route } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
 import ProtectedRoutes from "./components/auth/ProtectedRoutes";
@@ -17,9 +18,12 @@ import RoomPage from "./pages/RoomPage";
 import QuickRacePage from "./pages/QuickRacePage";
 import MatchFoundPage from "./pages/MatchFoundPage";
 import MatchPage from "./pages/MatchPage";
+import RacePage from "./pages/RacePage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
+  const navigate = useNavigate();
+
   return (
     <Routes>
       <Route element={<MainLayout />}>
@@ -42,6 +46,9 @@ export default function App() {
           <Route path="/match-found" element={<MatchFoundPage />} />
           <Route path="/match/:matchId" element={<MatchPage />} />
         </Route>
+
+        {/* to test the race page */}
+         <Route path="/race" element={<RacePage onExit={() => navigate("/")} />} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

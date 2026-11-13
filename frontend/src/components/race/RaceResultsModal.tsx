@@ -1,0 +1,55 @@
+import { useEffect, useRef } from "react";
+import type { RacePlayer } from "../../types/race";
+
+export default function RaceResultsModal({ place, players, onExit }: {
+  place: number; players: RacePlayer[]; onExit: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog ref={dialog} aria-labelledby="race-result-title"
+      onCancel={e => { e.preventDefault(); onExit(); }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh_-_32px)] w-[min(620px,calc(100%_-_32px))] overflow-y-auto rounded-[26px] border border-[#84a98c] bg-[#1d3438] p-6 text-center text-[#cad2c5] [font-family:Inter,Arial,sans-serif] backdrop:bg-[#071619cc]">
+      <p className="text-xs tracking-[3px]">TIME IS UP</p>
+      <h2 id="race-result-title" className="my-4 text-3xl font-bold text-[#bae4b6]">
+        You placed {["", "1st", "2nd", "3rd", "4th"][place]}!
+      </h2>
+      <p className="mb-5 text-sm text-[#aeacac]">Final results — all {players.length} players</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-[#aeacac]">
+            <tr>
+              {["Rank", "Player", "WPM", "Accuracy", "Mistakes"].map(label =>
+                <th key={label} scope="col" className="px-2 py-3 font-medium">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {players.map((player, index) => (
+              <tr key={player.id} className={player.id === "you" ? "border-t border-[#354f52] bg-[#84a98c26] text-[#bae4b6]" : "border-t border-[#354f52]"}>
+                <td className="px-2 py-4 font-bold">{index + 1}</td>
+                <th scope="row" className="px-2 py-4 font-medium">{player.name}</th>
+                <td className="px-2 py-4 tabular-nums">{player.wpm}</td>
+                <td className="px-2 py-4 tabular-nums">{player.accuracy.toFixed(1)}%</td>
+                <td className="px-2 py-4 tabular-nums">{player.mistakes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button autoFocus onClick={onExit}
+        onKeyDown={(e) => {
+          if (e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        className="mt-6 w-full cursor-pointer rounded-[14px] bg-[#bae4b6] px-6 py-3 font-bold text-[#14282c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#bae4b6]">
+        Exit race
+      </button>
+    </dialog>
+  );
+}
