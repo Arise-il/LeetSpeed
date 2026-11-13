@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { RacePlayer } from "../../types/race";
 
-export default function RaceResultsModal({ place, players, onExit }: {
-  place: number; players: RacePlayer[]; onExit: () => void;
+export default function RaceResultsModal({ place, players, onExit, selfId }: {
+  selfId: string; place: number; players: RacePlayer[]; onExit: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function RaceResultsModal({ place, players, onExit }: {
           </thead>
           <tbody>
             {players.map((player, index) => (
-              <tr key={player.id} className={player.id === "you" ? "border-t border-[#354f52] bg-[#84a98c26] text-[#bae4b6]" : "border-t border-[#354f52]"}>
+              <tr key={player.id} className={player.id === selfId ? "border-t border-[#354f52] bg-[#84a98c26] text-[#bae4b6]" : "border-t border-[#354f52]"}>
                 <td className="px-2 py-4 font-bold">{index + 1}</td>
                 <th scope="row" className="px-2 py-4 font-medium">{player.name}</th>
                 <td className="px-2 py-4 tabular-nums">{player.wpm}</td>
