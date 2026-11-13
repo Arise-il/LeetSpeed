@@ -1,49 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import trophyIcon from "../assets/leaderboard/trophy.svg";
 import goldIcon from "../assets/leaderboard/gold.svg";
 import silverIcon from "../assets/leaderboard/silver.svg";
 import bronzeIcon from "../assets/leaderboard/bronze.svg";
 
-// Supported durations and the structure of a player's leaderboard entry
-type Mode = "15s" | "30s" | "60s";
-type Player = {
-  id: number;
-  name: string;
-  wpm: number;
-  accuracy: number;
-};
+import { fetchLeaderboard } from "../services/leaderboardApi";
+import type { Leaderboard, Mode } from "../types/leaderboard";
 
-// Sample scores used until the backend provides leaderboard data
 const modes: Mode[] = ["15s", "30s", "60s"];
-
-const speeds = [
-  212, 210, 208, 200, 192, 180, 179, 160, 130, 128,
-  125, 121, 118, 114, 110, 106, 102, 98, 94, 89,
-];
-
-const accuracies = [
-  99.9, 99.2, 99, 97.5, 95.1, 94.9, 93.8, 92.1, 90.9, 98.4,
-  97.2, 96.8, 99.1, 95.5, 94.6, 97.9, 96.3, 93.7, 92.8, 95,
-];
-
 const podiumColors = ["#D4AF37", "#C0C0C0", "#CD7F32"];
-
-// Generate 20 mock players. The penalty creates different scores per duration.
-function createPlayers(penalty: number): Player[] {
-  return speeds.map((wpm, index) => ({
-    id: index + 1,
-    name: `name ${index + 1}`,
-    wpm: wpm - penalty,
-    accuracy: accuracies[index] ?? 100,
-  }));
-}
-
-// Map each duration to its corresponding mock leaderboard
-const leaderboardData: Record<Mode, Player[]> = {
-  "15s": createPlayers(0),
-  "30s": createPlayers(12),
-  "60s": createPlayers(24),
-};
 
 // Trophy images and rank colors for first, second, and third place
 const podium = [
@@ -55,7 +20,24 @@ const podium = [
 export default function LeaderboardPage() {
   // Changing the selected mode displays its corresponding player list.
   const [mode, setMode] = useState<Mode>("15s");
-  const players = leaderboardData[mode];
+  const [result, setResult] = useState<Leaderboard | null>(null);
+  const [failure, setFailure] = useState<{ mode: Mode; message: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const error = failure?.mode === mode ? failure.message : "";
+  const loading = result?.mode !== mode && !error;
+  const players = result?.mode === mode ? result.players : [];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult(null);
+    setFailure(null);
+    fetchLeaderboard(mode, controller.signal).then((data) => {
+      if (!controller.signal.aborted) setResult(data);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setFailure({ mode, message: error instanceof Error ? error.message : "Could not load leaderboard." });
+    });
+    return () => controller.abort();
+  }, [mode, retry]);
 
   return (
     // Fill the space provided by MainLayout and leave 10px above the footer.
@@ -91,7 +73,7 @@ export default function LeaderboardPage() {
               key={item}
               type="button"
               aria-pressed={mode === item}
-              onClick={() => setMode(item)}
+              onClick={() => { if (item !== mode) { setResult(null); setFailure(null); setMode(item); } }}
               className={`flex-1 rounded-[13px] text-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A9C7A6] ${
                 mode === item
                   ? "bg-[#A9C7A6] text-[#0E181B]"
@@ -119,7 +101,7 @@ export default function LeaderboardPage() {
               Global Leaderboard
             </h2>
             <p className="text-xs text-[#898989] sm:text-sm">
-              top 100 typists
+              Top typists · {mode}
             </p>
           </div>
         </div>
@@ -130,6 +112,7 @@ export default function LeaderboardPage() {
           key={mode}
           role="region"
           aria-label={`${mode} leaderboard results`}
+          aria-busy={loading}
           tabIndex={0}
           className="isolate mt-2 min-h-0 w-full flex-1 overflow-auto"
           style={{
@@ -140,7 +123,7 @@ export default function LeaderboardPage() {
           <table className="w-full min-w-[540px] table-fixed border-separate border-spacing-0">
             {/* Describe the table for screen readers */}
             <caption className="sr-only">
-              {mode} leaderboard — {players.length} mock players
+              {mode} leaderboard — {players.length} players
             </caption>
 
             {/* Keep column widths consistent across the header and player rows */}
@@ -171,16 +154,22 @@ export default function LeaderboardPage() {
 
             {/* Player results for the selected duration */}
             <tbody>
-              {players.map((player, index) => {
+              {(loading || error || players.length === 0) && (
+                <tr><td colSpan={5} className="px-4 py-10 text-center text-[#CAD2C5]">
+                  <p role={error ? "alert" : "status"}>{error || (loading ? "Loading leaderboard…" : "No scores yet for this mode.")}</p>
+                  {error && <button type="button" className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setFailure(null); setRetry(value => value + 1); }}>Retry</button>}
+                </td></tr>
+              )}
+              {players.map((player) => {
                 // Only the first three entries have a trophy and colored outline.
-                const medal = podium[index];
-                const outlineColor = podiumColors[index];
+                const medal = podium[player.rank - 1];
+                const outlineColor = podiumColors[player.rank - 1];
 
                 return (
                   <tr
                     key={player.id}
                     className={`relative z-0 h-11 text-center text-sm text-[#BAB4B4] lg:h-[50px] lg:text-base ${
-                      index < 3
+                      player.rank <= 3
                         ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:border after:border-[var(--rank-color)] after:content-['']"
                         : ""
                     }`}
@@ -205,7 +194,7 @@ export default function LeaderboardPage() {
                             className="h-[39px] w-[52px] shrink-0 object-contain"
                           />
                         )}
-                        {index + 1}
+                        {player.rank}
                       </span>
                     </td>
 
