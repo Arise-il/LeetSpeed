@@ -32,28 +32,6 @@ export class AuthService {
         });
     }
 
-    async getMe(userId: number) {
-        const user = await this.prisma.user.findUnique({
-            where: { id: userId },
-            select: {
-                id: true,
-                username: true,
-                email: true,
-                avatarUrl: true,
-                role: true,
-                eloRating: true,
-                status: true,
-                createdAt: true,
-            },
-        });
-
-        if (!user) {
-            throw new UnauthorizedException('Invalid access token');
-        }
-
-        return user;
-    }
-
     async signin(dto: SigninDto) {
         const email = dto.email.trim().toLowerCase();
         const user = await this.prisma.user.findUnique({
