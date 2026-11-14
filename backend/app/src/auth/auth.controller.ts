@@ -4,16 +4,27 @@ import {
     Header,
     HttpCode,
     Post,
+    Get,
     Req,
     Res,
+    UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
+import { AuthGuard } from './auth.guard.js';
+import { AdminGuard } from './admin.guard.js';
 
 @Controller('auth')
 export class AuthController {
     constructor(private readonly authService: AuthService) {}
+
+    @UseGuards(AdminGuard)
+    @Get('hello')
+    hello()
+    {
+        return "hello from admin!";
+    }
 
 
     @Post('signup')
@@ -21,10 +32,8 @@ export class AuthController {
     @Header('Cache-Control', 'no-store')
     async signup(
         @Body() dto: SignupDto,
-        @Res({ passthrough: true }) res: Response,
     ) {
         await this.authService.signup(dto);
-
         return {"message": "Account created successfully. Please sign in.",};
     }
 
@@ -36,9 +45,12 @@ export class AuthController {
         @Res({ passthrough: true }) res: Response,
     ) {
         const tokens = await this.authService.signin(dto);
-        this.setCookies(res, tokens.accessToken, tokens.refreshToken);
+        this.setCookies(res, tokens.refreshToken);
 
-        return { message: 'Signed in successfully' };
+        return { 
+            message: 'Signed in successfully',
+            accessToken: tokens.accessToken
+        };
     }
 
     @Post('refresh')
@@ -51,11 +63,12 @@ export class AuthController {
         const tokens = await this.authService.refresh(
             req.cookies?.refresh_token,
         );
-        this.setCookies(res, tokens.accessToken, tokens.refreshToken);
+        this.setCookies(res, tokens.refreshToken);
 
         return { message: 'Session refreshed successfully' };
     }
 
+    @UseGuards(AuthGuard)
     @Post('logout')
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')
@@ -83,16 +96,8 @@ export class AuthController {
 
     private setCookies(
         res: Response,
-        accessToken: string,
         refreshToken: string,
     ) {
-        res.cookie('access_token', accessToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 10 * 60 * 1000,
-            path: '/',
-        });
         res.cookie('refresh_token', refreshToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
