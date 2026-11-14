@@ -18,7 +18,7 @@ import { AdminGuard } from './admin.guard.js';
 
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
     @UseGuards(AdminGuard)
     @Get('hello')
@@ -72,8 +72,8 @@ export class AuthController {
         );
         this.setCookies(res, tokens.refreshToken);
 
-        return { message: 'Session refreshed successfully' };
-    }
+    return { message: 'Session refreshed successfully' };
+  }
 
     @UseGuards(AuthGuard)
     @Post('logout')
@@ -98,8 +98,8 @@ export class AuthController {
             path: '/api/auth',
         });
 
-        return { message: 'Signed out successfully' };
-    }
+    return { message: 'Signed out successfully' };
+  }
 
     private setCookies(
         res: Response,
