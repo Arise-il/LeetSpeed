@@ -1,5 +1,5 @@
 import cookieParser from 'cookie-parser';
-import { HttpStatus, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { HttpStatus, ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -7,15 +7,7 @@ import { AppException } from './common/app.exception.js';
 import { CatchEverythingFilter } from './common/filters/global-exception.filter.js';
 
 export function configureApp(app: INestApplication) {
-  app.setGlobalPrefix('api', {
-    exclude: [
-      'health',
-      { path: 'auth/signup', method: RequestMethod.POST },
-      { path: 'auth/signin', method: RequestMethod.POST },
-      { path: 'auth/refresh', method: RequestMethod.POST },
-      { path: 'auth/logout', method: RequestMethod.POST },
-    ],
-  });
+  app.setGlobalPrefix('api', { exclude: ['health'] });
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({

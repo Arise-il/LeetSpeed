@@ -7,6 +7,10 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 
+export type AuthenticatedRequest = Request & {
+    user: { id: number };
+};
+
 @Injectable()
 export class AuthGuard implements CanActivate {
     constructor(
@@ -16,9 +20,12 @@ export class AuthGuard implements CanActivate {
     async canActivate( context: ExecutionContext, ): Promise<boolean> {
         const request = context
             .switchToHttp()
-            .getRequest<Request>();
+            .getRequest<AuthenticatedRequest>();
 
-        const token = request.body?.accessToken;
+        const authorization = request.headers.authorization;
+        const token = authorization?.startsWith('Bearer ')
+            ? authorization.slice('Bearer '.length)
+            : undefined;
 
         if (!token || typeof token !== 'string') {
             throw new UnauthorizedException(
@@ -44,6 +51,8 @@ export class AuthGuard implements CanActivate {
                     'Invalid access token',
                 );
             }
+
+            request.user = { id: payload.sub };
 
             return true;
         } catch {

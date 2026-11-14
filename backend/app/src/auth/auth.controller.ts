@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { AuthGuard } from './auth.guard.js';
+import type { AuthenticatedRequest } from './auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
 
 @Controller('auth')
@@ -24,6 +25,12 @@ export class AuthController {
     hello()
     {
         return "hello from admin!";
+    }
+
+    @UseGuards(AuthGuard)
+    @Get('me')
+    async me(@Req() req: AuthenticatedRequest) {
+        return this.authService.getMe(req.user.id);
     }
 
 
@@ -88,7 +95,7 @@ export class AuthController {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            path: '/auth',
+            path: '/api/auth',
         });
 
         return { message: 'Signed out successfully' };
@@ -103,7 +110,7 @@ export class AuthController {
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
             maxAge: 24 * 60 * 60 * 1000,
-            path: '/auth',
+            path: '/api/auth',
         });
     }
 }
