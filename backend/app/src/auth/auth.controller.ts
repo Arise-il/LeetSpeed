@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { AuthGuard } from './auth.guard.js';
+import type { AuthenticatedRequest } from './auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
 
 @Controller('auth')
@@ -25,6 +26,11 @@ export class AuthController {
     return "hello from admin!";
   }
 
+  @UseGuards(AuthGuard)
+  @Get('me')
+  me(@Req() req: AuthenticatedRequest) {
+    return this.authService.getMe(req.user.id);
+  }
 
   @Post('signup')
   @HttpCode(201)

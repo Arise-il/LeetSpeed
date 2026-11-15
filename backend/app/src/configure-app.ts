@@ -36,17 +36,16 @@ export function configureApp(app: INestApplication) {
     .setDescription('API documentation')
     .setVersion('1.0')
     .addCookieAuth(
-      'access_token',
-      { type: 'apiKey', in: 'cookie' },
-      'access_token',
-    )
-    .addCookieAuth(
       'refresh_token',
       { type: 'apiKey', in: 'cookie' },
       'refresh_token',
     )
+    .addBearerAuth()
     .build();
-  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config), {
-    useGlobalPrefix: false,
-  });
+  const document = SwaggerModule.createDocument(app, config);
+
+  // Apply Bearer authentication globally
+  document.security = [{ bearer: [] }];
+
+  SwaggerModule.setup('docs', app, document, { useGlobalPrefix: false });
 }

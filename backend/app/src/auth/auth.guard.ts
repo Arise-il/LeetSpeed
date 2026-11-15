@@ -22,7 +22,10 @@ export class AuthGuard implements CanActivate {
             .switchToHttp()
             .getRequest<AuthenticatedRequest>();
 
-        const token = request.body?.accessToken;
+        const authorization = request.headers.authorization;
+        const token = authorization?.startsWith('Bearer ')
+            ? authorization.slice('Bearer '.length)
+            : undefined;
 
         if (!token || typeof token !== 'string') {
             throw new UnauthorizedException(
