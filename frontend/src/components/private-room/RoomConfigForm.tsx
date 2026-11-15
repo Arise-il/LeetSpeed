@@ -1,3 +1,4 @@
+
 import { useState, type SubmitEventHandler } from "react";
 import { ArrowRight, FileText, Info, Shuffle } from "lucide-react";
 import type { RoomConfig } from "../../types/room";
@@ -11,13 +12,15 @@ type RoomConfigFormProps = {
   mode?: "create" | "edit" | "view";
   initialConfig?: RoomConfig;
   currentPlayers?: number;
-  onSave?: (config: RoomConfig) => void;
+  saving?: boolean;
+  onSave?: (config: RoomConfig) => void | Promise<void>;
 };
 
 export default function RoomConfigForm({
   mode = "create",
   initialConfig,
   currentPlayers = 1,
+  saving = false,
   onSave,
 }: RoomConfigFormProps) {
   const [paragraphMode, setParagraphMode] = useState<ParagraphMode>(
@@ -28,7 +31,9 @@ export default function RoomConfigForm({
     initialConfig?.difficulty ?? "medium",
   );
 
-  const [paragraph, setParagraph] = useState(initialConfig?.paragraph ?? "");
+  const [paragraph, setParagraph] = useState(
+    initialConfig?.paragraph ?? "",
+  );
 
   const isPresetTime =
     initialConfig?.maxTime === 30 ||
@@ -44,18 +49,21 @@ export default function RoomConfigForm({
   );
 
   const [customTime, setCustomTime] = useState(
-    initialConfig && !isPresetTime ? String(initialConfig.maxTime) : "",
+    initialConfig && !isPresetTime
+      ? String(initialConfig.maxTime)
+      : "",
   );
 
   const [maxPlayers, setMaxPlayers] = useState<PlayerCount>(
     initialConfig?.maxPlayers ?? 4,
   );
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const isViewMode = mode === "view";
 
-  const selectedStyle = "border-brand bg-brand text-primary-foreground";
+  const selectedStyle =
+    "border-brand bg-brand text-primary-foreground";
 
   const defaultStyle =
     "border-foreground/30 bg-transparent text-foreground hover:border-brand";
@@ -67,11 +75,13 @@ export default function RoomConfigForm({
 
   const handleSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
-    setError("");
 
-    if (isViewMode) return;
+    if (isViewMode || saving) return;
 
-    const duration = maxTime === "custom" ? Number(customTime) : maxTime;
+    setError(null);
+
+    const duration =
+      maxTime === "custom" ? Number(customTime) : maxTime;
 
     if (
       (maxTime === "custom" && customTime.trim() === "") ||
@@ -88,14 +98,18 @@ export default function RoomConfigForm({
     }
 
     if (maxPlayers < currentPlayers) {
-      setError("Maximum players cannot be below the current player count.");
+      setError(
+        "Maximum players cannot be below the current player count.",
+      );
       return;
     }
 
     const roomConfig: RoomConfig = {
       paragraphMode,
-      difficulty,
-      paragraph: paragraphMode === "custom" ? paragraph.trim() : "",
+      difficulty:
+        paragraphMode === "custom" ? null : difficulty,
+      paragraph:
+        paragraphMode === "custom" ? paragraph.trim() : "",
       maxTime: duration,
       maxPlayers,
     };
@@ -106,7 +120,7 @@ export default function RoomConfigForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <fieldset
-        disabled={isViewMode}
+        disabled={isViewMode || saving}
         className="min-w-0 space-y-5 disabled:opacity-80"
       >
         {/* Paragraph Mode */}
@@ -282,7 +296,7 @@ export default function RoomConfigForm({
         </div>
       </fieldset>
 
-      {/* Validation error */}
+      {/* Client-side validation error */}
       {error && (
         <p role="alert" className="text-sm text-red-400">
           {error}
@@ -293,10 +307,18 @@ export default function RoomConfigForm({
       {!isViewMode && (
         <button
           type="submit"
-          className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[10px] bg-brand text-base font-semibold text-primary-foreground hover:bg-primary"
+          disabled={saving}
+          className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[10px] bg-brand text-base font-semibold text-primary-foreground hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {mode === "edit" ? "Save Changes" : "Create Room"}
-          <ArrowRight size={18} />
+          {saving
+            ? mode === "edit"
+              ? "Saving..."
+              : "Creating..."
+            : mode === "edit"
+              ? "Save Changes"
+              : "Create Room"}
+
+          {!saving && <ArrowRight size={18} />}
         </button>
       )}
 

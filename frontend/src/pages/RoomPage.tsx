@@ -1,10 +1,11 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Crown, Eye, Settings2, X } from "lucide-react";
 
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
-import { getRoom } from "../services/roomApi";
+import { getRoom, updateRoom } from "../services/roomApi";
+import { getErrorMessage } from "../services/apiError";
 import { useAuth } from "../context/AuthContext";
 
 import type { Room, RoomConfig } from "../types/room";
@@ -27,6 +28,11 @@ export default function RoomPage() {
   const [error, setError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
 
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const savingRef = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -42,11 +48,7 @@ export default function RoomPage() {
       try {
         const id = Number(roomId);
 
-        if (
-          !roomId ||
-          !Number.isSafeInteger(id) ||
-          id <= 0
-        ) {
+        if (!roomId || !Number.isSafeInteger(id) || id <= 0) {
           throw new Error("Invalid room ID");
         }
 
@@ -61,11 +63,7 @@ export default function RoomPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to load room"
-          );
+          setError(getErrorMessage(err));
         }
       } finally {
         if (!cancelled) {
@@ -84,7 +82,7 @@ export default function RoomPage() {
   function toggleReady(playerId: number) {
     if (playerId !== currentUserId) return;
 
-    // Later, replace with the Ready / Not Ready API.
+    // Later: I replace it with Ready / Not Ready API.
     setRoom((previous) => {
       if (!previous || previous.status !== "waiting") {
         return previous;
@@ -95,24 +93,51 @@ export default function RoomPage() {
         players: previous.players.map((player) =>
           player.id === playerId
             ? { ...player, isReady: !player.isReady }
-            : player
+            : player,
         ),
       };
     });
   }
 
-  function handleSave(updatedConfig: RoomConfig) {
-    // Later, replace with PATCH /api/rooms/:roomId.
-    setRoom((previous) => {
-      if (!previous) return previous;
+  async function handleSave(updatedConfig: RoomConfig) {
+    if (
+      !room ||
+      room.ownerId !== currentUserId ||
+      savingRef.current
+    ) {
+      return;
+    }
 
-      return {
-        ...previous,
-        config: updatedConfig,
-      };
-    });
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+
+    try {
+      const updatedRoom = await updateRoom(
+        room.roomId,
+        updatedConfig,
+      );
+
+      setRoom(updatedRoom);
+      setShowConfig(false);
+    } catch (err) {
+      setSaveError(getErrorMessage(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  function openConfig() {
+    setSaveError(null);
+    setShowConfig(true);
+  }
+
+  function closeConfig() {
+    if (savingRef.current) return;
 
     setShowConfig(false);
+    setSaveError(null);
   }
 
   function handleStartRace() {
@@ -127,6 +152,7 @@ export default function RoomPage() {
 
     if (!isHost || !canStart) return;
 
+    // TODO: Call the backend Start Race API.
     console.log("Start Race requested");
   }
 
@@ -171,10 +197,7 @@ export default function RoomPage() {
         {/* Room heading */}
         <div className="mb-6 text-center">
           <h1 className="text-3xl text-foreground">
-            Room{" "}
-            <span className="text-brand">
-              {room.roomCode}
-            </span>
+            Room <span className="text-brand">{room.roomCode}</span>
           </h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
@@ -189,7 +212,6 @@ export default function RoomPage() {
             (_, index) => {
               const player = players[index];
 
-              // Empty player slot
               if (!player) {
                 return (
                   <div
@@ -211,12 +233,8 @@ export default function RoomPage() {
                 );
               }
 
-              const isCurrentUser =
-                player.id === currentUserId;
-
-              const isPlayerHost =
-                player.id === ownerId;
-
+              const isCurrentUser = player.id === currentUserId;
+              const isPlayerHost = player.id === ownerId;
               const isReady = player.isReady;
 
               const avatarColor =
@@ -305,7 +323,7 @@ export default function RoomPage() {
                   </button>
                 </div>
               );
-            }
+            },
           )}
         </div>
 
@@ -317,7 +335,7 @@ export default function RoomPage() {
         >
           <button
             type="button"
-            onClick={() => setShowConfig(true)}
+            onClick={openConfig}
             className="flex h-[60px] items-center justify-center gap-2 rounded-[10px] border border-brand text-sm font-semibold text-foreground hover:bg-surface sm:text-lg"
           >
             {isHost ? (
@@ -351,6 +369,7 @@ export default function RoomPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="room-config-title"
+            aria-busy={saving}
             className="max-h-[90dvh] w-full max-w-[600px] overflow-y-auto rounded-[35px] border border-border bg-surface p-5 sm:p-8"
           >
             <div className="mb-5 flex items-center justify-between gap-4">
@@ -365,20 +384,38 @@ export default function RoomPage() {
 
               <button
                 type="button"
-                onClick={() => setShowConfig(false)}
+                onClick={closeConfig}
+                disabled={saving}
                 aria-label="Close configuration"
-                className="flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-border"
+                className="flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-border disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <X size={22} />
               </button>
             </div>
 
-            <RoomConfigForm
-              mode={isHost ? "edit" : "view"}
-              initialConfig={config}
-              currentPlayers={players.length}
-              onSave={handleSave}
-            />
+            {/* User-friendly save error */}
+            {saveError && (
+              <p
+                role="alert"
+                className="mb-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
+              >
+                {saveError}
+              </p>
+            )}
+
+            {/* Disable form controls while saving */}
+            <fieldset
+              disabled={saving}
+              className="min-w-0 disabled:opacity-60"
+            >
+              <RoomConfigForm
+                mode={isHost ? "edit" : "view"}
+                initialConfig={config}
+                currentPlayers={players.length}
+                saving={saving}
+                onSave={handleSave}
+              />
+            </fieldset>
           </div>
         </div>
       )}

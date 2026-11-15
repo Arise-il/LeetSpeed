@@ -2,7 +2,9 @@
 import { useState, type SubmitEventHandler } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+
 import { signin } from "../../services/authApi";
+import { getErrorMessage } from "../../services/apiError";
 import { useAuth } from "../../context/AuthContext";
 
 export default function SignInForm() {
@@ -18,9 +20,16 @@ export default function SignInForm() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from || "/"
+  const from =
+    typeof location.state?.from === "string" &&
+    location.state.from.startsWith("/") &&
+    !location.state.from.startsWith("//")
+      ? location.state.from
+      : "/";
 
-  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
+  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (
+    event,
+  ) => {
     event.preventDefault();
 
     if (loading) return;
@@ -29,15 +38,16 @@ export default function SignInForm() {
     setError(null);
 
     try {
-      const tokens = await signin({ email, password });
+      const tokens = await signin({
+        email: email.trim(),
+        password,
+      });
 
       login(tokens.accessToken);
 
-      navigate(from, {replace: true});
+      navigate(from, { replace: true });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to sign in"
-      );
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -72,7 +82,10 @@ export default function SignInForm() {
             name="email"
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setError(null);
+            }}
             placeholder="you@example.com"
             autoComplete="email"
             required
@@ -103,7 +116,10 @@ export default function SignInForm() {
             name="password"
             type={showPassword ? "text" : "password"}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setError(null);
+            }}
             placeholder="Enter your password"
             autoComplete="current-password"
             required
@@ -113,12 +129,21 @@ export default function SignInForm() {
 
           <button
             type="button"
-            onClick={() => setShowPassword((current) => !current)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            disabled={loading}
+            onClick={() =>
+              setShowPassword((current) => !current)
+            }
+            aria-label={
+              showPassword ? "Hide password" : "Show password"
+            }
             aria-pressed={showPassword}
-            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground/75 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground/75 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            {showPassword ? (
+              <EyeOff size={18} />
+            ) : (
+              <Eye size={18} />
+            )}
           </button>
         </div>
       </div>
@@ -133,7 +158,7 @@ export default function SignInForm() {
         </Link>
       </div>
 
-      {/* API error */}
+      {/*API error */}
       {error && (
         <p role="alert" className="text-sm text-red-400">
           {error}

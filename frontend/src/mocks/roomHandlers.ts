@@ -234,4 +234,128 @@ export const roomHandlers = [
 
     return HttpResponse.json(room, { status: 200 });
   }),
+
+  // PATCH /api/rooms/:roomId - Update room configuration
+  http.patch("/api/rooms/:roomId", async ({ request, params }) => {
+    // 1. Identify authenticated user
+    const account = getMockUserFromRequest(request);
+
+    if (!account) {
+      return unauthorized();
+    }
+
+    // 2. Find the room
+    const roomId = Number(params.roomId);
+    const rooms = getRooms();
+
+    const room = rooms.find(
+      (room) => room.roomId === roomId
+    );
+
+    if (!room) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: "ROOM_NOT_FOUND",
+            message: "Room not found.",
+          },
+        },
+        { status: 404 },
+      );
+    }
+
+    // 3. Only the host can update the room
+    if (room.ownerId !== account.id) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: "NOT_ROOM_OWNER",
+            message: "Only the host can edit room settings.",
+          },
+        },
+        { status: 403 },
+      );
+    }
+
+    // 4. Room must be waiting
+    if (room.status !== "waiting") {
+      return HttpResponse.json(
+        {
+          error: {
+            code: "ROOM_NOT_WAITING",
+            message: "Room settings cannot be changed now.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    // 5. Read and validate new configuration
+    const config = (await request.json()) as RoomConfig;
+
+    if (
+      !config ||
+      ![2, 3, 4].includes(config.maxPlayers) ||
+      !Number.isSafeInteger(config.maxTime) ||
+      config.maxTime <= 0 ||
+      !["random", "custom"].includes(config.paragraphMode) ||
+      (config.paragraphMode === "random" &&
+        !["easy", "medium", "hard"].includes(
+          config.difficulty ?? "",
+        )) ||
+      (config.paragraphMode === "custom" &&
+        (!config.paragraph?.trim() || config.difficulty !== null))
+    ) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: "INVALID_CONFIG",
+            message: "Invalid room configuration.",
+          },
+        },
+        { status: 400 },
+      );
+    }
+
+    // 6. Cannot reduce capacity below current player count
+    if (config.maxPlayers < room.players.length) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: "INVALID_PLAYER_LIMIT",
+            message: "Maximum players cannot be less than current players.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    // 7. Update configuration
+    room.config = {
+      paragraphMode: config.paragraphMode,
+      difficulty:
+        config.paragraphMode === "custom"
+          ? null
+          : config.difficulty,
+      paragraph:
+        config.paragraphMode === "custom"
+          ? config.paragraph.trim()
+          : "",
+      maxTime: config.maxTime,
+      maxPlayers: config.maxPlayers,
+    };
+
+    // 8. Reset all players' readiness
+    room.players = room.players.map((player) => ({
+      ...player,
+      isReady: false,
+    }));
+
+    // 9. Save to mock storage
+    saveRooms(rooms);
+
+    // 10. Return the updated room
+    return HttpResponse.json(room, { status: 200 });
+  }),
+
 ];
