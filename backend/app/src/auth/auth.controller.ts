@@ -13,8 +13,8 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { AuthGuard } from './auth.guard.js';
-import type { AuthenticatedRequest } from './auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
+import type { AuthenticatedRequest } from './types.js';
 
 @Controller('auth')
 export class AuthController {
