@@ -5,11 +5,7 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { Request } from 'express';
-
-export type AuthenticatedRequest = Request & {
-    user: { id: number };
-};
+import { AuthenticatedRequest } from './types.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -52,7 +48,7 @@ export class AuthGuard implements CanActivate {
                 );
             }
 
-            request.user = { id: payload.sub };
+            request.user = {id: payload.sub, elor: payload.elor };
 
             return true;
         } catch {

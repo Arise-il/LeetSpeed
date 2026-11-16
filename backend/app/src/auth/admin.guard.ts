@@ -5,15 +5,13 @@ import {
     HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { Request } from 'express';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { AppException } from '../common/app.exception.js';
+import { AuthenticatedRequest } from './types.js';
 
 @Injectable()
 export class AdminGuard implements CanActivate {
     constructor(
         private readonly jwtService: JwtService,
-        private readonly prismaService: PrismaService,
     ) {}
 
     async canActivate(
@@ -21,9 +19,12 @@ export class AdminGuard implements CanActivate {
     ): Promise<boolean> {
         const request = context
             .switchToHttp()
-            .getRequest<Request>();
+            .getRequest<AuthenticatedRequest>();
 
-        const token = request.cookies?.access_token;
+        const authorization = request.headers.authorization;
+        const token = authorization?.startsWith('Bearer ')
+            ? authorization.slice('Bearer '.length)
+            : undefined;
 
         if (!token || typeof token !== 'string') {
             throw new AppException(
@@ -71,6 +72,7 @@ export class AdminGuard implements CanActivate {
             );
         }
 
+        request.user = {id: payload.sub, elor: payload.elor };
         return true;
     }
 }

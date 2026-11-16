@@ -156,6 +156,7 @@ export class AuthService {
   }
 
   private async generateTokens(user: User) {
+    // elor sets for role and R -> PLAYE'R' & N -> for ADMI'N'
     const elor = user.role === 'PLAYER' ? 'R' : 'N';
     const accessToken = await this.jwtService.signAsync(
       { sub: user.id, email: user.email, type: 'access', elor: elor},
