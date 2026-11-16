@@ -24,3 +24,22 @@ export type Room = {
   players: RoomPlayer[];
   currentMatchId: number | null;
 };
+
+export type ReadyResponse = {
+  roomId: number,
+  playerId: number,
+  isReady: boolean,
+  canStart: boolean
+}
+
+export type leaveResponse = {
+  roomId: number,
+  left: boolean,
+  roomClosed: boolean
+}
+
+export type startResponse = {
+  matchId: number,
+  roomId: number,
+  status: string
+}

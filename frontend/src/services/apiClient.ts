@@ -1,5 +1,6 @@
 
 import type { RefreshResponse } from "../types/auth";
+import { ApiError, throwApiError } from "./apiError";
 
 type AuthHandlers = {
   getToken: () => string | null;
@@ -7,23 +8,12 @@ type AuthHandlers = {
   onSessionExpired: () => void;
 };
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
 let authHandlers: AuthHandlers | null = null;
 let refreshPromise: Promise<RefreshResponse> | null = null;
 
 export function configureApiClient(handlers: AuthHandlers) {
   authHandlers = handlers;
 
-  // Clean up when AuthProvider unmounts.
   return () => {
     if (authHandlers === handlers) {
       authHandlers = null;
@@ -31,7 +21,7 @@ export function configureApiClient(handlers: AuthHandlers) {
   };
 }
 
-// One shared refresh request for concurrent callers.
+// Share one refresh request across concurrent callers.
 export function refreshAccessToken(): Promise<RefreshResponse> {
   if (!refreshPromise) {
     const request = (async () => {
@@ -41,10 +31,7 @@ export function refreshAccessToken(): Promise<RefreshResponse> {
       });
 
       if (!response.ok) {
-        throw new ApiError(
-          response.status,
-          "Failed to refresh access token",
-        );
+        await throwApiError(response);
       }
 
       return (await response.json()) as RefreshResponse;
@@ -52,11 +39,13 @@ export function refreshAccessToken(): Promise<RefreshResponse> {
 
     refreshPromise = request;
 
-    void request.finally(() => {
-      if (refreshPromise === request) {
-        refreshPromise = null;
-      }
-    }).catch(() => {});
+    void request
+      .finally(() => {
+        if (refreshPromise === request) {
+          refreshPromise = null;
+        }
+      })
+      .catch(() => {});
   }
 
   return refreshPromise;
@@ -75,11 +64,16 @@ export async function apiClient(
   const originalToken = auth.getToken();
 
   if (!originalToken) {
-    throw new ApiError(401, "User is not authenticated");
+    throw new ApiError(
+      401,
+      "UNAUTHENTICATED",
+      "Your session has expired. Please sign in again.",
+    );
   }
 
   function sendRequest(token: string): Promise<Response> {
     const headers = new Headers(options.headers);
+
     headers.set("Authorization", `Bearer ${token}`);
 
     return fetch(url, {
@@ -94,32 +88,36 @@ export async function apiClient(
     return response;
   }
 
-  // Another request might already have refreshed the token.
   let latestToken = auth.getToken();
 
   if (!latestToken) {
-    throw new ApiError(401, "Session ended");
+    throw new ApiError(
+      401,
+      "SESSION_EXPIRED",
+      "Your session has expired. Please sign in again.",
+    );
   }
 
+  // Another request may have already refreshed the token.
   if (latestToken === originalToken) {
     try {
       const refreshed = await refreshAccessToken();
 
-      // The user may have logged out while refresh was pending.
       latestToken = auth.getToken();
 
       if (!latestToken) {
-        throw new ApiError(401, "Session ended");
+        throw new ApiError(
+          401,
+          "SESSION_EXPIRED",
+          "Your session has expired. Please sign in again.",
+        );
       }
 
-      // Do not overwrite a newer token from another request.
       if (latestToken === originalToken) {
         latestToken = refreshed.accessToken;
         auth.setToken(latestToken);
       }
     } catch (error) {
-      // Reject the session only if the refresh cookie was
-      // rejected and this is still the same session.
       const sessionRejected =
         error instanceof ApiError &&
         (error.status === 401 || error.status === 403);
@@ -135,12 +133,16 @@ export async function apiClient(
     }
   }
 
-  // If logout happened, never retry with the old token.
+  // Do not retry a request after logout.
   if (!auth.getToken()) {
-    throw new ApiError(401, "Session ended");
+    throw new ApiError(
+      401,
+      "SESSION_EXPIRED",
+      "Your session has expired. Please sign in again.",
+    );
   }
 
-  // Retry at most once.
+  // Retry the original request once.
   response = await sendRequest(latestToken);
 
   return response;

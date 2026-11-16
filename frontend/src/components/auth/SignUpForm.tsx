@@ -10,7 +10,6 @@ export default function SignUpForm() {
   const handleSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
 
-    // TODO: Connect to the backend registration API.
     console.log("Sign Up form submitted");
   };
 

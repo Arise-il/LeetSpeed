@@ -7,6 +7,7 @@ import type {
 } from "../types/auth";
 
 import { apiClient } from "./apiClient";
+import { throwApiError } from "./apiError";
 
 export async function signin(
   credentials: SigninRequest,
@@ -21,7 +22,7 @@ export async function signin(
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to sign in: ${response.status}`);
+    await throwApiError(response);
   }
 
   return (await response.json()) as SigninResponse;
@@ -40,7 +41,7 @@ export async function signup(
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to sign up: ${response.status}`);
+    await throwApiError(response);
   }
 
   return (await response.json()) as SigninResponse;
@@ -50,9 +51,7 @@ export async function getCurrentUser(): Promise<User> {
   const response = await apiClient("/users/me");
 
   if (!response.ok) {
-    throw new Error(
-      `Failed to get user profile: ${response.status}`,
-    );
+    await throwApiError(response);
   }
 
   return (await response.json()) as User;
@@ -65,6 +64,6 @@ export async function signout(): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to sign out: ${response.status}`);
+    await throwApiError(response);
   }
 }
