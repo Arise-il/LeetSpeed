@@ -29,7 +29,7 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @Get('me')
   me(@Req() req: AuthenticatedRequest) {
-    return this.authService.getMe(req.user.id);
+    return req.user;
   }
 
   @Post('signup')
