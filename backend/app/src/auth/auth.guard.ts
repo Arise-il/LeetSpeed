@@ -5,11 +5,7 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { Request } from 'express';
-
-export type AuthenticatedRequest = Request & {
-    user: { id: number };
-};
+import { AuthenticatedRequest } from './types.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -22,7 +18,10 @@ export class AuthGuard implements CanActivate {
             .switchToHttp()
             .getRequest<AuthenticatedRequest>();
 
-        const token = request.body?.accessToken;
+        const authorization = request.headers.authorization;
+        const token = authorization?.startsWith('Bearer ')
+            ? authorization.slice('Bearer '.length)
+            : undefined;
 
         if (!token || typeof token !== 'string') {
             throw new UnauthorizedException(
@@ -49,7 +48,7 @@ export class AuthGuard implements CanActivate {
                 );
             }
 
-            request.user = { id: payload.sub };
+            request.user = {id: payload.sub, elor: payload.elor };
 
             return true;
         } catch {
