@@ -97,13 +97,13 @@ export class UsersService {
     return toOwnProfile(user, stats);
   }
 
-  async updateCallerUsername(callerId: number, username: string) {
+  async updateCallerUsername(id: number, username: string) {
     await this.prisma.user.update({
-      where: { id: callerId },
+      where: { id: id },
       data: { username },
     });
 
-    return this.getOwnProfile(callerId);
+    return this.getOwnProfile(id);
   }
 
   async searchUsers(query: SearchUsersDto) {

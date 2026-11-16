@@ -18,12 +18,17 @@ export function configureApp(app: INestApplication) {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
-      exceptionFactory: () =>
-        new AppException(
+      exceptionFactory: (errors) => {
+        const message = errors
+          .flatMap((error) => Object.values(error.constraints ?? {}))
+          .join(', ');
+
+        return new AppException(
           HttpStatus.BAD_REQUEST,
           'VALIDATION_ERROR',
-          'Request body or query is invalid.',
-        ),
+          message,
+        );
+      },
     }),
   );
   app.useGlobalFilters(new CatchEverythingFilter());
