@@ -156,8 +156,9 @@ export class AuthService {
   }
 
   private async generateTokens(user: User) {
+    const elor = user.role === 'PLAYER' ? 'R' : 'N';
     const accessToken = await this.jwtService.signAsync(
-      { sub: user.id, email: user.email, type: 'access' },
+      { sub: user.id, email: user.email, type: 'access', elor: elor},
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         algorithm: 'HS256',
