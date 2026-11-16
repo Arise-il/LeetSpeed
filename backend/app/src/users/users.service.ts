@@ -9,6 +9,10 @@ import { paginated, toPaginationOptions } from '../common/pagination.js';
 export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
+  async findAll() {
+    return this.prisma.user.findMany();
+  }
+
   async findPublicProfileById(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -169,5 +173,4 @@ export class UsersService {
 
     return paginated(data, total, options);
   }
-
 }
