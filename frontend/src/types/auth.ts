@@ -4,7 +4,7 @@ export type SigninRequest = {
   password: string;
 };
 
-export type SignUpRequest = {
+export type SignupRequest = {
   username: string;
   email: string;
   password: string;
@@ -14,6 +14,10 @@ export type SigninResponse = {
   accessToken: string;
   tokenType: "Bearer";
 };
+
+export type SignupResponse = {
+  message: string;
+}
 
 export type RefreshResponse = SigninResponse;
 
