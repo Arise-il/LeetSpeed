@@ -1,11 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { FileInterceptor } from '@nestjs/platform-express'
+import 'multer';
+import { ApiBody, ApiConsumes, ApiOperation, ApiProperty } from '@nestjs/swagger';
 
-@UseGuards(AuthGuard)
+//@UseGuards(AuthGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }
@@ -31,5 +34,32 @@ export class UsersController {
     return this.usersService.findPublicProfileById(id);
   }
 
-  //@Post('me/avatar')
+  @Post('me/avatar')
+  @ApiOperation({ summary: 'Upload user avatar' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Avatar image (maximum size: 2 MB)',
+        },
+      },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024, files: 1 } }),
+  )
+  uploadAvatar(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Send the image in a multipart field named "file".');
+    }
+    console.log(file)
+  }
 }

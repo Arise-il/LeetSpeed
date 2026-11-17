@@ -8,4 +8,4 @@ import { AuthModule } from '../auth/auth.module.js';
   providers: [UsersService],
   imports: [AuthModule],
 })
-export class UsersModule {}
+export class UsersModule { }
