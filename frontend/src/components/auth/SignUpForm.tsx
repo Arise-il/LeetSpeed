@@ -1,5 +1,17 @@
 import { useState, type SubmitEventHandler } from "react";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  LogIn,
+  Mail,
+  UserRound,
+} from "lucide-react";
+import { signup, signin } from "../../services/authApi";
+import { useAuth } from "../../context/AuthContext";
+import { getErrorMessage } from "../../services/apiError";
 
 export default function SignUpForm() {
   const [username, setUsername] = useState("");
@@ -7,10 +19,41 @@ export default function SignUpForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const navigate = useNavigate();
+
+  const { login } = useAuth();
+
+  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
 
-    console.log("Sign Up form submitted");
+    if (loading) return;
+
+    setLoading(true);
+    setError(null);
+
+    const credentials = {
+      email: email.trim(),
+      password,
+    };
+
+    try {
+      await signup({
+        username: username.trim(),
+        ...credentials,
+      });
+
+      const tokens = await signin(credentials);
+
+      login(tokens.accessToken);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const inputContainer =
@@ -114,13 +157,20 @@ export default function SignUpForm() {
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      )}
+
       {/* Submit */}
       <button
         type="submit"
+        disabled={loading}
         className="mt-7 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17.5px] bg-brand text-[18px] font-semibold text-primary-foreground"
       >
-        Create account
-        <ArrowRight size={20} />
+        {loading ? "Creating account..." : "Create account"}
+        {!loading && <ArrowRight size={20} />}
       </button>
     </form>
   );

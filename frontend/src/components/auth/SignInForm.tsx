@@ -1,4 +1,3 @@
-
 import { useState, type SubmitEventHandler } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
@@ -27,9 +26,7 @@ export default function SignInForm() {
       ? location.state.from
       : "/";
 
-  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (
-    event,
-  ) => {
+  const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
 
     if (loading) return;
@@ -130,20 +127,12 @@ export default function SignInForm() {
           <button
             type="button"
             disabled={loading}
-            onClick={() =>
-              setShowPassword((current) => !current)
-            }
-            aria-label={
-              showPassword ? "Hide password" : "Show password"
-            }
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground/75 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {showPassword ? (
-              <EyeOff size={18} />
-            ) : (
-              <Eye size={18} />
-            )}
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
       </div>

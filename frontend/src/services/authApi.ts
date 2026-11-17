@@ -2,7 +2,8 @@
 import type {
   SigninRequest,
   SigninResponse,
-  SignUpRequest,
+  SignupRequest,
+  SignupResponse,
   User,
 } from "../types/auth";
 
@@ -29,14 +30,13 @@ export async function signin(
 }
 
 export async function signup(
-  credentials: SignUpRequest,
-): Promise<SigninResponse> {
+  credentials: SignupRequest,
+): Promise<SignupResponse> {
   const response = await fetch("/auth/signup", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    credentials: "include",
     body: JSON.stringify(credentials),
   });
 
@@ -44,7 +44,7 @@ export async function signup(
     await throwApiError(response);
   }
 
-  return (await response.json()) as SigninResponse;
+  return (await response.json()) as SignupResponse;
 }
 
 export async function getCurrentUser(): Promise<User> {
