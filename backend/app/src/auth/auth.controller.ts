@@ -16,14 +16,17 @@ import { AuthGuard } from './auth.guard.js';
 // import { AdminGuard } from './admin.guard.js';
 import type { AuthenticatedRequest, GoogleAuthenticatedRequest } from './types.js';
 import { AuthGuard as PassportAuthGuard } from '@nestjs/passport';
+import { use } from 'passport';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
-  @Get('google')
-  @UseGuards(PassportAuthGuard('google'))
-  googleLogin() { }
+  @UseGuards(AuthGuard)
+  @Get('hello')
+  hello() {
+    return { message: 'Hello from AuthController!' };
+  }
 
   @Get('google/callback')
   @UseGuards(PassportAuthGuard('google'))
