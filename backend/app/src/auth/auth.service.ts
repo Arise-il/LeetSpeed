@@ -10,14 +10,70 @@ import { randomUUID } from 'node:crypto';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
+import { Profile } from 'passport-google-oauth20';
 
 @Injectable()
 export class AuthService {
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
   ) { }
+
+  async validateOAuthLogin(profile: Profile) {
+    const googleId = profile.id;
+
+    const googleEmail = profile.emails?.find(
+      (email) => email.verified === true,
+    )?.value;
+
+    if (!googleId || !googleEmail) {
+      throw new UnauthorizedException(
+        'Verified Google account information required',
+      );
+    }
+
+    const email = googleEmail.trim().toLowerCase();
+
+    // 1. Search for an already linked Google account.
+    const user = await this.prisma.user.findUnique({
+      where: { googleId },
+    });
+
+    if (user) {
+      if (user.status !== 'ACTIVE') {
+        throw new ForbiddenException(
+          'This account is suspended or banned',
+        );
+      }
+
+      return user;
+    }
+
+    // 2. Avoid silently linking an existing password account.
+    const existingEmailUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingEmailUser) {
+      throw new UnauthorizedException(
+        'Account already exists. Sign in to link Google.',
+      );
+    }
+
+    // 3. Create a unique username for the new account.
+    const username = `google_${randomUUID()}`;
+
+    // 4. Create the Google account.
+    return this.prisma.user.create({
+      data: {
+        googleId,
+        email,
+        username,
+      },
+    });
+  }
 
   async signup(dto: SignupDto) {
     const username = dto.username.trim();
@@ -159,7 +215,7 @@ export class AuthService {
     // elor sets for role and R -> PLAYE'R' & N -> for ADMI'N'
     const elor = user.role === 'PLAYER' ? 'R' : 'N';
     const accessToken = await this.jwtService.signAsync(
-      { sub: user.id, email: user.email, type: 'access', elor: elor},
+      { sub: user.id, email: user.email, type: 'access', elor: elor },
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         algorithm: 'HS256',
@@ -206,5 +262,26 @@ export class AuthService {
     }
 
     return userId;
+  }
+
+  async createSession(user: User) {
+    if (user.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'This account is suspended or banned',
+      );
+    }
+
+    const tokens = await this.generateTokens(user);
+
+    const refreshTokenHash = await argon2.hash(
+      tokens.refreshToken,
+    );
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { refreshTokenHash },
+    });
+
+    return tokens;
   }
 }

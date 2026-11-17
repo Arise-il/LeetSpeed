@@ -30,7 +30,7 @@ model User {
   username         String        @unique
   email            String        @unique
   passwordHash     String?
-  fortyTwoId       String?       @unique
+  googleId         String?       @unique
   avatarUrl        String?
   role             UserRole      @default(PLAYER)
   eloRating        Int           @default(1000)
