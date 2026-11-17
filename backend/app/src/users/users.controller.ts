@@ -5,8 +5,8 @@ import type { AuthenticatedRequest } from '../auth/types.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express'
+import { ApiBody, ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import 'multer';
-import { ApiBody, ApiConsumes, ApiOperation, ApiProperty } from '@nestjs/swagger';
 
 //@UseGuards(AuthGuard)
 @Controller('users')
