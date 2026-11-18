@@ -13,9 +13,9 @@ export const configValidationSchema = Joi.object({
   JWT_ACCESS_SECRET: Joi.string().min(16).required(),
   JWT_REFRESH_SECRET: Joi.string().min(16).required(),
 
-  FORTYTWO_CLIENT_ID: Joi.string().required(),
-  FORTYTWO_CLIENT_SECRET: Joi.string().required(),
-  FORTYTWO_CALLBACK_URL: Joi.string().uri().required(),
+  GOOGLE_CLIENT_ID: Joi.string().required(),
+  GOOGLE_CLIENT_SECRET: Joi.string().required(),
+  GOOGLE_CALLBACK_URL: Joi.string().uri().required(),
 
   FRONTEND_URL: Joi.string().uri().required(),
   CORS_ORIGIN: Joi.string()
