@@ -100,7 +100,7 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 
 | Model | Fields | Relations / constraints |
 |---|---|---|
-| **User** | id, username (unique), email (unique), passwordHash?, fortyTwoId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
+| **User** | id, username (unique), email (unique), passwordHash?, googleId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
 | **Friendship** | id, requesterId, addresseeId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; `@@unique([requesterId, addresseeId])` |
 | **Room** | id, roomCode (unique, 6 chars), ownerId, maxPlayers (2–4), paragraphMode `ParagraphMode`, difficulty `Difficulty`?, customParagraph?, maxTime (seconds), status `RoomStatus`, currentMatchId?, createdAt | owner User, participants, matches |
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
@@ -136,7 +136,7 @@ Each step names its Notion task. Estimates are from Notion.
 #### Step 0.2 — docker-compose with PostgreSQL and env files  · Notion: **Done** · 2h
 **In plain words:** a database you can start with one command.
 - `docker-compose.yml` with a `postgres` service, a named volume, and a healthcheck.
-- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `FORTYTWO_CLIENT_ID`, `FORTYTWO_CLIENT_SECRET`, `FORTYTWO_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`, `ELO_PRIVATE_MATCHES`. Copy to `.env` (git-ignored).
+- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`, `ELO_PRIVATE_MATCHES`. Copy to `.env` (git-ignored).
 - **Verify:** `docker compose up -d` and you can connect with `psql`.
 - **README:** add a "Database" section to the root README.
 
@@ -252,8 +252,8 @@ Each step names its Notion task. Estimates are from Notion.
 - **README:** add a "Roles" section to `src/auth/README.md`.
 
 #### Step 2.3 — Google OAuth strategy and callback  · Notion: Backlog · 6h
-**In plain words:** "Login with 42".
-- `GET /api/auth/42` redirects to 42; `GET /api/auth/42/callback` finds or creates the user by `fortyTwoId` (resolve username clashes by suffixing), then issues the same tokens as sign-in.
+**In plain words:** "Login with Google".
+- `GET /api/auth/google` redirects to Google; `GET /api/auth/google/callback` finds or creates the user by `googleId` (resolve username clashes by suffixing), then issues the same tokens as sign-in.
 - Decision to document: after the callback, redirect to `FRONTEND_URL/auth/callback` with the tokens in the URL fragment (`#accessToken=...&refreshToken=...`). Confirm with the frontend team.
 - **Verify:** unit test for find-or-create; manual test notes (OAuth cannot be fully automated). Mock the Google profile in tests.
 - **README:** setup instructions (creating the Google app, callback URL, env vars).
