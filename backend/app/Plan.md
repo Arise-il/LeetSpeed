@@ -26,7 +26,7 @@
 
 ## 2. Conventions (apply everywhere)
 
-**Stack:** NestJS (REST), Prisma, PostgreSQL, Passport (JWT + 42 OAuth), `class-validator` / `class-transformer`, Jest + Supertest, `@nestjs/swagger`, plain WebSocket (`ws` / `@nestjs/platform-ws`) for real-time.
+**Stack:** NestJS (REST), Prisma, PostgreSQL, Passport (JWT + Google OAuth), `class-validator` / `class-transformer`, Jest + Supertest, `@nestjs/swagger`, plain WebSocket (`ws` / `@nestjs/platform-ws`) for real-time.
 
 **Folder layout**
 ```
@@ -251,12 +251,12 @@ Each step names its Notion task. Estimates are from Notion.
 - **Verify:** e2e test with a throwaway admin-only test route (remove it afterwards).
 - **README:** add a "Roles" section to `src/auth/README.md`.
 
-#### Step 2.3 — 42 OAuth strategy and callback  · Notion: Backlog · 6h
+#### Step 2.3 — Google OAuth strategy and callback  · Notion: Backlog · 6h
 **In plain words:** "Login with 42".
 - `GET /api/auth/42` redirects to 42; `GET /api/auth/42/callback` finds or creates the user by `fortyTwoId` (resolve username clashes by suffixing), then issues the same tokens as sign-in.
 - Decision to document: after the callback, redirect to `FRONTEND_URL/auth/callback` with the tokens in the URL fragment (`#accessToken=...&refreshToken=...`). Confirm with the frontend team.
-- **Verify:** unit test for find-or-create; manual test notes (OAuth cannot be fully automated). Mock the 42 profile in tests.
-- **README:** setup instructions (creating the 42 app, callback URL, env vars).
+- **Verify:** unit test for find-or-create; manual test notes (OAuth cannot be fully automated). Mock the Google profile in tests.
+- **README:** setup instructions (creating the Google app, callback URL, env vars).
 
 ---
 
@@ -442,7 +442,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 2 — Auth**
 - [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
 - [ ] 2.2 Roles decorator and RolesGuard
-- [ ] 2.3 42 OAuth strategy and callback
+- [ ] 2.3 Google OAuth strategy and callback
 
 **Phase 3 — Users & Social**
 - [ ] 3.1 Profile endpoints and avatar upload
@@ -482,6 +482,6 @@ The contract says a separate match socket contract is still needed. **Do not inv
 | 7 | Rejoin after leaving | Allowed while `waiting`; goes to the back of the line |
 | 8 | Join when already inside | Idempotent: return the room |
 | 9 | Disconnect grace and forfeit | Proposed in step 5.1b |
-| 10 | 42 OAuth hand-off to the frontend | Redirect with tokens in the URL fragment |
+| 10 | Google OAuth hand-off to the frontend | Redirect with tokens in the URL fragment |
 | 11 | Error codes beyond the contract | `MATCH_NOT_FINISHED`, `NO_PARAGRAPH_AVAILABLE`, `ACCOUNT_SUSPENDED`, `VALIDATION_ERROR`, `CONFLICT`, `NOT_FOUND` |
 | 12 | Friend invitations, public room list | Deferred (not in the contract) |
