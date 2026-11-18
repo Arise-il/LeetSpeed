@@ -13,23 +13,36 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { AuthGuard } from './auth.guard.js';
-import { AdminGuard } from './admin.guard.js';
-import type { AuthenticatedRequest } from './types.js';
+// import { AdminGuard } from './admin.guard.js';
+import type { AuthenticatedRequest, GoogleAuthenticatedRequest } from './types.js';
+import { AuthGuard as PassportAuthGuard } from '@nestjs/passport';
+import { use } from 'passport';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
-  @UseGuards(AdminGuard)
+  @UseGuards(AuthGuard)
   @Get('hello')
   hello() {
-    return "hello from admin!";
+    return { message: 'Hello from AuthController!' };
   }
 
-  @UseGuards(AuthGuard)
-  @Get('me')
-  me(@Req() req: AuthenticatedRequest) {
-    return req.user;
+  @Get('google/callback')
+  @UseGuards(PassportAuthGuard('google'))
+  @Header('Cache-Control', 'no-store')
+  async googleCallback(
+    @Req() req: GoogleAuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const tokens = await this.authService.createSession(req.user);
+
+    this.setCookies(res, tokens.refreshToken);
+
+    return {
+      message: 'Signed in successfully',
+      accessToken: tokens.accessToken,
+    };
   }
 
   @Post('signup')
