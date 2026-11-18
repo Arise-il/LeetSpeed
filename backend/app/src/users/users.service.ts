@@ -9,6 +9,10 @@ import { paginated, toPaginationOptions } from '../common/pagination.js';
 export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
+  async findAll() {
+    return this.prisma.user.findMany();
+  }
+
   async findPublicProfileById(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
@@ -97,13 +101,13 @@ export class UsersService {
     return toOwnProfile(user, stats);
   }
 
-  async updateCallerUsername(callerId: number, username: string) {
+  async updateCallerUsername(id: number, username: string) {
     await this.prisma.user.update({
-      where: { id: callerId },
+      where: { id: id },
       data: { username },
     });
 
-    return this.getOwnProfile(callerId);
+    return this.getOwnProfile(id);
   }
 
   async searchUsers(query: SearchUsersDto) {
@@ -169,5 +173,4 @@ export class UsersService {
 
     return paginated(data, total, options);
   }
-
 }
