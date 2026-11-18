@@ -63,7 +63,11 @@ export class AuthService {
     }
 
     // 3. Create a unique username for the new account.
-    const username = `google_${randomUUID()}`;
+    let username = profile.displayName;
+    while (await this.prisma.user.findUnique({ where: { username } })) {
+      username = profile.displayName + `_${randomUUID().slice(0, 8)}`;
+    }
+    console.log(`Creating new Google account with username: ${username}`);
 
     // 4. Create the Google account.
     return this.prisma.user.create({
