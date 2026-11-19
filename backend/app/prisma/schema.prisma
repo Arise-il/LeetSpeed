@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  PLAYER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+model User {
+  id               Int           @id @default(autoincrement())
+  username         String        @unique
+  email            String        @unique
+  passwordHash     String?
+  googleId         String?       @unique
+  avatarUrl        String?
+  role             UserRole      @default(PLAYER)
+  eloRating        Int           @default(1000)
+  status           AccountStatus @default(ACTIVE)
+  suspendedUntil   DateTime?
+  refreshTokenHash String?
+  createdAt        DateTime      @default(now())
+
+  requestedFriends    Friendship[]       @relation("Requested")
+  receivedFriends     Friendship[]       @relation("Received")
+  createdParagraphs   Paragraph[]        @relation("ParagraphCreator")
+  ownedRooms          Room[]             @relation("RoomOwner")
+  roomMemberships     RoomParticipant[]
+  matchParticipations MatchParticipant[]
+}
+
+model Friendship {
+  id          Int              @id @default(autoincrement())
+  requester   User             @relation("Requested", fields: [requesterId], references: [id])
+  requesterId Int
+  addressee   User             @relation("Received", fields: [addresseeId], references: [id])
+  addresseeId Int
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  @@unique([requesterId, addresseeId])
+}
+
+enum ParagraphMode {
+  RANDOM
+  CUSTOM
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum RoomStatus {
+  WAITING
+  STARTING
+  RACING
+  CLOSED
+}
+
+enum MatchStatus {
+  STARTING
+  RACING
+  FINISHED
+  ABORTED
+}
+
+model Paragraph {
+  id          Int        @id @default(autoincrement())
+  text        String
+  difficulty  Difficulty
+  language    String
+  createdById Int?
+  createdAt   DateTime   @default(now())
+
+  createdBy User? @relation("ParagraphCreator", fields: [createdById], references: [id])
+
+  matches Match[]
+}
+
+model Room {
+  id              Int           @id @default(autoincrement())
+  roomCode        String        @unique
+  ownerId         Int
+  maxPlayers      Int
+  paragraphMode   ParagraphMode
+  difficulty      Difficulty?
+  customParagraph String?
+  maxTime         Int
+  status          RoomStatus
+  createdAt       DateTime      @default(now())
+
+  owner        User              @relation("RoomOwner", fields: [ownerId], references: [id])
+  participants RoomParticipant[]
+
+  currentMatchId Int? @unique
+
+  matches      Match[] @relation("RoomMatches")
+  currentMatch Match?  @relation("CurrentMatch", fields: [currentMatchId], references: [id])
+}
+
+model RoomParticipant {
+  id       Int       @id @default(autoincrement())
+  roomId   Int
+  userId   Int
+  isReady  Boolean   @default(false)
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  room Room @relation(fields: [roomId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([roomId, userId])
+}
+
+model Match {
+  id            Int         @id @default(autoincrement())
+  roomId        Int
+  paragraphId   Int?
+  paragraphText String
+  maxTime       Int
+  status        MatchStatus
+  startedAt     DateTime?
+  endedAt       DateTime?
+  winnerId      Int?
+
+  room           Room               @relation("RoomMatches", fields: [roomId], references: [id])
+  paragraph      Paragraph?         @relation(fields: [paragraphId], references: [id])
+  currentForRoom Room?              @relation("CurrentMatch")
+  participants   MatchParticipant[]
+}
+
+model MatchParticipant {
+  id         Int       @id @default(autoincrement())
+  matchId    Int
+  userId     Int
+  wpm        Int       @default(0)
+  accuracy   Float     @default(0)
+  position   Int?
+  finishedAt DateTime?
+
+  match Match @relation(fields: [matchId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([matchId, userId])
+}
