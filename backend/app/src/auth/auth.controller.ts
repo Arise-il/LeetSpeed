@@ -22,12 +22,6 @@ import { use } from 'passport';
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
-  @UseGuards(AuthGuard)
-  @Get('hello')
-  hello() {
-    return { message: 'Hello from AuthController!' };
-  }
-
   @Get('google/callback')
   @UseGuards(PassportAuthGuard('google'))
   @Header('Cache-Control', 'no-store')
