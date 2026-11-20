@@ -1,6 +1,7 @@
 
 import { http, HttpResponse } from "msw";
 import { roomHandlers } from "./roomHandlers";
+import { friendsHandlers } from "./friendsHandlers";
 import {
   mockAccounts,
   getMockUserFromRequest,
@@ -198,4 +199,5 @@ export const handlers = [
   }),
 
   ...roomHandlers,
+  ...friendsHandlers,
 ];
