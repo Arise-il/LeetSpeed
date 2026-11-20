@@ -4,6 +4,9 @@ import { AppException } from '../common/app.exception.js';
 import { toOwnProfile, toPublicProfile } from './mappers/user-profile.mapper.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { paginated, toPaginationOptions } from '../common/pagination.js';
+import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { basename, join } from 'node:path';
 
 @Injectable()
 export class UsersService {
@@ -11,6 +14,38 @@ export class UsersService {
 
   async findAll() {
     return this.prisma.user.findMany();
+  }
+  async uploadOwnAvatar(id: number, file: Express.Multer.File) {
+    const uploadDir = process.env.UPLOAD_DIR || './uploads/';
+
+    const extension = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+    }[file.mimetype];
+
+    const filename = `${randomUUID()}${extension}`;
+
+    await mkdir(uploadDir, { recursive: true });
+    await writeFile(join(uploadDir, filename), file.buffer);
+
+    const oldAvatar = await this.prisma.user.findUnique({
+      where: { id },
+      select: { avatarUrl: true },
+    });
+
+    const avatarUrl = `/uploads/${filename}`;
+
+    await this.prisma.user.update({
+      where: { id },
+      data: { avatarUrl },
+    });
+
+    if (oldAvatar?.avatarUrl) {
+      await unlink(join(uploadDir, basename(oldAvatar.avatarUrl))).catch(() => { });
+    }
+
+    return { avatarUrl };
   }
 
   async findPublicProfileById(id: number) {

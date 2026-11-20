@@ -7,8 +7,9 @@ import { AdminGuard } from '../auth/admin.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiBody, ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import 'multer';
+import { avatarUploadConfig } from './avatar-upload.config.js';
 
-//@UseGuards(AuthGuard)
+@UseGuards(AuthGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }
@@ -34,7 +35,6 @@ export class UsersController {
     return this.usersService.findPublicProfileById(id);
   }
 
-  @Post('me/avatar')
   @ApiOperation({ summary: 'Upload user avatar' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -50,9 +50,8 @@ export class UsersController {
       required: ['file'],
     },
   })
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024, files: 1 } }),
-  )
+  @Post('me/avatar')
+  @UseInterceptors(FileInterceptor('file', avatarUploadConfig))
   uploadAvatar(
     @Req() req: AuthenticatedRequest,
     @UploadedFile() file?: Express.Multer.File,
@@ -60,6 +59,6 @@ export class UsersController {
     if (!file) {
       throw new BadRequestException('Send the image in a multipart field named "file".');
     }
-    console.log(file)
+    return this.usersService.uploadOwnAvatar(req.user.id, file);
   }
 }

@@ -5,6 +5,8 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppException } from './common/app.exception.js';
 import { CatchEverythingFilter } from './common/filters/global-exception.filter.js';
+import express from 'express'
+import { resolve } from 'node:path';
 
 export function configureApp(app: INestApplication) {
   app.setGlobalPrefix('api', {
@@ -12,6 +14,8 @@ export function configureApp(app: INestApplication) {
       'health',
     ],
   });
+  const uploadDir = app.get(ConfigService).getOrThrow('UPLOAD_DIR');
+  app.use('/uploads', express.static(resolve(uploadDir)))
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
