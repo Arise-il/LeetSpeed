@@ -20,6 +20,7 @@ import MatchFoundPage from "./pages/MatchFoundPage";
 import MatchPage from "./pages/MatchPage";
 import RacePage from "./pages/RacePage";
 import NotFoundPage from "./pages/NotFoundPage";
+import GoogleCallback from "./components/auth/GoogleCallback";
 
 export default function App() {
   const navigate = useNavigate();
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/about" element={<About />} />
+        <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
         {/* Protected routes */}
         <Route element={<ProtectedRoutes />}>
@@ -48,7 +50,7 @@ export default function App() {
         </Route>
 
         {/* to test the race page */}
-         <Route path="/race" element={<RacePage onExit={() => navigate("/")} />} />
+        <Route path="/race" element={<RacePage onExit={() => navigate("/")} />} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

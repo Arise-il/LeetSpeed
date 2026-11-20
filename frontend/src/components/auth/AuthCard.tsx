@@ -1,16 +1,28 @@
 
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { use, useEffect } from "react";
+import { refreshAccessToken } from "../../services/apiClient";
+import { useAuth } from "../../context/AuthContext";
+
+
 
 type AuthCardProps = {
   mode: "signin" | "signup";
   children: ReactNode;
 };
 
+function handleGoogleSignIn() {
+  window.location.assign(
+    "http://localhost:3000/api/auth/google"
+  );
+}
+
 export default function AuthCard({
   mode,
   children,
 }: AuthCardProps) {
+
   const tabBase =
     "flex h-[50px] min-w-0 flex-1 items-center justify-center rounded-[17.5px] text-base font-normal transition-colors sm:text-[20px]";
 
@@ -29,9 +41,8 @@ export default function AuthCard({
           <Link
             to="/login"
             aria-current={mode === "signin" ? "page" : undefined}
-            className={`${tabBase} ${
-              mode === "signin" ? activeTab : inactiveTab
-            }`}
+            className={`${tabBase} ${mode === "signin" ? activeTab : inactiveTab
+              }`}
           >
             Sign in
           </Link>
@@ -39,9 +50,8 @@ export default function AuthCard({
           <Link
             to="/register"
             aria-current={mode === "signup" ? "page" : undefined}
-            className={`${tabBase} ${
-              mode === "signup" ? activeTab : inactiveTab
-            }`}
+            className={`${tabBase} ${mode === "signup" ? activeTab : inactiveTab
+              }`}
           >
             Sign up
           </Link>
@@ -50,8 +60,7 @@ export default function AuthCard({
         {/* Google authentication */}
         <button
           type="button"
-          disabled
-          title="Google authentication is not connected yet"
+          onClick={handleGoogleSignIn}
           className="mt-5 flex h-[50px] w-full items-center justify-center gap-3 rounded-[17.5px] border border-foreground/20 bg-border px-4 text-sm font-medium text-foreground disabled:cursor-not-allowed sm:text-[18px]"
         >
           <span aria-hidden="true" className="font-bold text-brand">
