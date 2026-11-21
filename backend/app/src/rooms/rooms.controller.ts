@@ -1,24 +1,21 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
 import { RoomsService } from './rooms.service.js';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { UpdateRoomDto } from './dto/update-room.dto.js';
 import { AuthGuard } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/types.js';
 
-// @UseGuards(AuthGuard)
+@UseGuards(AuthGuard)
 @Controller('rooms')
 export class RoomsController {
   constructor(
     private readonly roomsService: RoomsService,
   ) {}
 
-  @Post()
-  create(@Body() createRoomDto: CreateRoomDto) {
-    return this.roomsService.create(createRoomDto);
-  }
-
-  @Get()
-  findAll() {
-    return this.roomsService.findAll();
+  @Post('create')
+  create(@Body() createRoomDto: CreateRoomDto, @Req() req: AuthenticatedRequest) {
+    console.log('Creating room with data:', createRoomDto, 'for user ID:', req.user.id);
+    return this.roomsService.create(createRoomDto, req.user.id);
   }
 
   @Get(':id')
@@ -26,9 +23,9 @@ export class RoomsController {
     return this.roomsService.findOne(+id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateRoomDto: UpdateRoomDto) {
-    return this.roomsService.update(+id, updateRoomDto);
+  @Post('join')
+  join(@Body() UpdateRoomDto: UpdateRoomDto, @Req() req: AuthenticatedRequest) {
+    return this.roomsService.join(UpdateRoomDto, req.user.id);
   }
 
   @Delete(':id')
