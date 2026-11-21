@@ -281,7 +281,7 @@ Each step names its Notion task. Estimates are from Notion.
 | POST | `/api/friends/requests/:id/accept` | only the addressee |
 | POST | `/api/friends/requests/:id/decline` | only the addressee |
 | GET | `/api/friends` | accepted friends, paginated |
-| DELETE | `/api/friends/:userId` | remove an accepted friendship |
+| DELETE | `/api/friends/:id` | remove an accepted friendship |
 - Friends are found with an `OR` over requester and addressee. Document the states (`PENDING → ACCEPTED / DECLINED`).
 - **README:** `src/friends/README.md` with a small state diagram.
 
