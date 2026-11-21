@@ -1,23 +1,22 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Query, Get, Param, Patch, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
-import { AdminGuard } from '../auth/admin.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiBody, ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import 'multer';
 import { avatarUploadConfig } from './avatar-upload.config.js';
+import { SearchUsersDto } from './dto/search-users.dto.js';
 
 @UseGuards(AuthGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }
 
-  @UseGuards(AdminGuard)
   @Get()
-  all() {
-    return this.usersService.findAll();
+  all(@Query() query: SearchUsersDto) {
+    return this.usersService.searchUsers(query);
   }
 
   @Get('me')
