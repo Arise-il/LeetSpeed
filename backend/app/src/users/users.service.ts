@@ -13,9 +13,6 @@ import { fileTypeFromBuffer } from 'file-type';
 export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
-  async findAll() {
-    return this.prisma.user.findMany();
-  }
   async uploadOwnAvatar(id: number, file: Express.Multer.File) {
     const detected = await fileTypeFromBuffer(file.buffer);
     const extensionByMime: Record<string, string> = {

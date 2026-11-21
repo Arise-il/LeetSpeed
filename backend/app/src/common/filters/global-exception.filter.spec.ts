@@ -77,6 +77,24 @@ describe('CatchEverythingFilter', () => {
     });
   });
 
+  it('maps payload-too-large exceptions to the upload error code', () => {
+    const { host, response } = createHost();
+    const exception = new HttpException(
+      'File too large',
+      HttpStatus.PAYLOAD_TOO_LARGE,
+    );
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(413);
+    expect(response.json).toHaveBeenCalledWith({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'File too large',
+      },
+    });
+  });
+
   it('should handle Prisma P2002', () => {
     const { host, response } = createHost();
     const exception = new Prisma.PrismaClientKnownRequestError(

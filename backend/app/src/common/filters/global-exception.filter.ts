@@ -116,6 +116,7 @@ export class CatchEverythingFilter implements ExceptionFilter {
 
   private codeForStatus(status: number): string {
     if (status === HttpStatus.BAD_REQUEST) return 'BAD_REQUEST';
+    if (status === HttpStatus.PAYLOAD_TOO_LARGE) return 'PAYLOAD_TOO_LARGE';
     if (status === HttpStatus.UNAUTHORIZED) return 'UNAUTHENTICATED';
     if (status === HttpStatus.NOT_FOUND) return 'NOT_FOUND';
     if (status === HttpStatus.CONFLICT) return 'CONFLICT';

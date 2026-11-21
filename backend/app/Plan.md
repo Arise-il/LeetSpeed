@@ -445,7 +445,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 2.3 Google OAuth strategy and callback
 
 **Phase 3 — Users & Social**
-- [ ] 3.1 Profile endpoints and avatar upload
+- [x] 3.1 Profile endpoints and avatar upload
 - [ ] 3.2 Friend requests: send, accept, decline, remove
 - [ ] 3.3 Match history and leaderboard endpoints
 
