@@ -10,6 +10,7 @@ import { AuthGuard } from '../src/auth/auth.guard.js';
 import { AdminGuard } from '../src/auth/admin.guard.js';
 import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
 import { Prisma } from '../src/generated/prisma/client.js';
+import { FriendsService } from '../src/friends/friends.service.js';
 
 describe('Users endpoints (e2e)', () => {
   let app: INestApplication;
@@ -21,6 +22,7 @@ describe('Users endpoints (e2e)', () => {
     findPublicProfileById: vi.fn(),
     uploadOwnAvatar: vi.fn(),
   };
+  const friendsService = { searchPlayers: vi.fn() };
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/8ioAAAAASUVORK5CYII=',
     'base64',
@@ -39,6 +41,7 @@ describe('Users endpoints (e2e)', () => {
         AuthGuard,
         AdminGuard,
         { provide: UsersService, useValue: usersService },
+        { provide: FriendsService, useValue: friendsService },
       ],
     }).compile();
 
@@ -112,6 +115,26 @@ describe('Users endpoints (e2e)', () => {
       .set('Authorization', `Bearer ${playerToken}`)
       .expect(400);
     expect(malformed.body.error).toBeDefined();
+  });
+
+  it('uses the search query name and returns the service result', async () => {
+    const playerToken = await token('R', 7);
+    friendsService.searchPlayers.mockResolvedValue({
+      data: [],
+      page: 1,
+      limit: 10,
+      total: 0,
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/users/search?search=ali&page=1&limit=10')
+      .set('Authorization', `Bearer ${playerToken}`)
+      .expect(200)
+      .expect({ data: [], page: 1, limit: 10, total: 0 });
+    expect(friendsService.searchPlayers).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ search: 'ali', page: 1, limit: 10 }),
+    );
   });
 
   it('reads and updates only the caller profile identified by the token', async () => {

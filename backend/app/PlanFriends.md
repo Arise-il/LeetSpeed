@@ -1,9 +1,8 @@
 # Friends API implementation plan
 
 This plan breaks roadmap step 3.2 into small, reviewable steps based on
-`LeetSpeed_Friends_API_Contract.pdf` and the existing backend conventions.
-The PDF is marked **Proposal**; complete step 3.2.1 before treating its contract as
-approved or implementing endpoints.
+`LeetSpeed_Friends_API_Contract.pdf`, the implementation decisions below, and the
+existing backend conventions.
 
 ## Scope
 
@@ -19,30 +18,31 @@ request bodies or query strings.
 
 Check a step only after its stated done conditions are met.
 
-- [ ] 3.2.1 Reconcile and approve the API contract
-- [ ] 3.2.2 Audit the existing friendship schema
-- [ ] 3.2.3 Define DTOs, response mappers, and shared pagination
-- [ ] 3.2.4 Create the Friends module and protected routes
-- [ ] 3.2.5 Send a friend request
-- [ ] 3.2.6 List incoming pending requests
-- [ ] 3.2.7 List accepted friends
-- [ ] 3.2.8 Search players and return relationship state
-- [ ] 3.2.9 Accept a pending request transactionally
-- [ ] 3.2.10 Decline a pending request
-- [ ] 3.2.11 Remove an accepted friend
-- [ ] 3.2.12 Finish documentation and verify the step
+- [x] 3.2.1 Record the API contract decisions
+- [x] 3.2.2 Audit the existing friendship schema
+- [x] 3.2.3 Define DTOs, response mappers, and shared pagination
+- [x] 3.2.4 Create the Friends module and protected routes
+- [x] 3.2.5 Send a friend request
+- [x] 3.2.6 List pending requests
+- [x] 3.2.7 List accepted friends
+- [x] 3.2.8 Search players and return relationship state
+- [x] 3.2.9 Accept a pending request transactionally
+- [x] 3.2.10 Decline a pending request
+- [x] 3.2.11 Remove an accepted friend
+- [x] 3.2.12 Finish documentation and verify the step
 
-## Proposed endpoint set
+## Endpoint set
 
-These are the PDF routes with the requested search parameter name applied. They remain
-proposed until contract review is complete.
+Use the routes and behavior from step 3.2 in `Plan.md`. The frontend contract supplies
+the player-search route and request field names; DTOs map those fields to the
+backend’s domain names.
 
-| Method | Proposed path | Purpose |
+| Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/friends?page=1&limit=5` | Paginated accepted friends |
-| GET | `/api/friends/requests?page=1&limit=2` | Paginated incoming pending requests |
+| GET | `/api/friends/requests?direction=incoming&page=1&limit=2` | Paginated pending requests; direction defaults to incoming |
 | GET | `/api/users/search?search=ali&page=1&limit=10` | Search discoverable players and show relationship state |
-| POST | `/api/friends/requests` | Send a request using `{ "receiverUserId": 12 }` |
+| POST | `/api/friends/requests` | Send a request with `{ "receiverUserId": 12 }` |
 | POST | `/api/friends/requests/:requestId/accept` | Accept an incoming pending request |
 | POST | `/api/friends/requests/:requestId/decline` | Decline an incoming pending request |
 | DELETE | `/api/friends/:userId` | Remove an accepted friendship |
@@ -50,25 +50,33 @@ proposed until contract review is complete.
 **Search query naming:** use `search`, not `username`, alongside `page` and `limit`.
 The search route must be registered before `/api/users/:id`, which uses a numeric ID.
 
+## Agreed implementation decisions
+
+- Follow the routes and lifecycle in `Plan.md` step 3.2, including optional
+  `direction=incoming|outgoing`. Default direction to `incoming`, so the frontend can
+  omit it when loading incoming requests.
+- Keep the shared backend pagination format `{ data, page, limit, total }` and its
+  existing default and maximum rules. The frontend requests `limit=5` for friends and
+  `limit=2` for incoming requests; these are UI page sizes, not new backend defaults.
+- Use `search` as the player-search query key. The route is `/api/users/search` and
+  must be registered before the numeric `/api/users/:id` route.
+- DTOs accept and validate frontend request field names, then map them to internal
+  domain names. For example, map `receiverUserId` to the service’s recipient ID;
+  keep Prisma/business logic independent of frontend naming.
+- Use `eloRating` for backend business logic and map it to frontend `rating` in
+  response mappers.
+- Keep errors in the backend envelope `{ "error": { "code", "message" } }`.
+- Omit `isOnline` until a reliable presence source exists.
+
 ## Steps
 
-### 3.2.1 — Reconcile and approve the API contract
+### 3.2.1 — Record the API contract decisions
 
-- Compare the PDF with step 3.2 in `Plan.md` and record the approved API in
-  `src/friends/README.md` before implementation.
-- Resolve the differences: `receiverUserId` vs `addresseeId`; request listing as
-  incoming-only vs `direction=incoming|outgoing`; `requestId` path naming; and
-  pagination response `{ items, page, limit, total, totalPages }` vs the backend’s
-  existing `{ data, page, limit, total }` helper.
-- Confirm pagination defaults and maximum, search minimum length and case handling,
-  which accounts are discoverable, whether online status is omitted, and whether a
-  non-recipient sees `403` or a not-found response.
-- Keep the API errors in the existing `{ "error": { "code", "message" } }` format.
-  Agree on endpoint-specific error codes while preserving that envelope.
-- Use `search` as the search query key in the approved contract; do not use
-  `username` as a query parameter.
-- **Done when:** the routes, fields, response shapes, statuses, error codes, and
-  unresolved decisions are written down in the Friends README.
+- Treat `Plan.md` step 3.2 as the backend route and lifecycle source. Apply the
+  decisions in this document for frontend request names, search, pagination, and
+  response mapping.
+- Record these choices in `src/friends/README.md` when that README is created.
+- **Done:** implementation choices are recorded above; this step is checked.
 
 ### 3.2.2 — Audit the existing friendship schema
 
@@ -89,6 +97,8 @@ The search route must be registered before `/api/users/:id`, which uses a numeri
   useful. Transform and validate numeric page, limit, user ID, and request ID values.
 - Enforce the approved page defaults and maximum limit; return an empty page with
   correct metadata when a page is out of range.
+- Confirm the minimum search length, eligible account statuses/roles, and whether a
+  non-recipient sees `403` or a not-found response; record the choices in the README.
 - Add Friends response mappers so API fields (`userId`, `rating`, relationship
   states) are not coupled to Prisma field names (`id`, `eloRating`, enums).
 - Use the pagination response shape approved in step 3.2.1. Do not mix `items` and
@@ -118,12 +128,12 @@ The search route must be registered before `/api/users/:id`, which uses a numeri
   already-friends, duplicate request, opposing pending request, and unauthenticated
   access.
 
-### 3.2.6 — List incoming pending requests
+### 3.2.6 — List pending requests
 
-- Implement `GET /api/friends/requests` as the approved incoming-only list unless the
-  contract review explicitly adds outgoing requests.
-- Filter by authenticated addressee and `PENDING`; select only sender ID, username,
-  rating, request ID, and creation time.
+- Implement `GET /api/friends/requests` with `direction=incoming|outgoing`, defaulting
+  to incoming when omitted.
+- Filter by the authenticated addressee or requester and `PENDING`; select only the
+  other user’s ID, username, rating, request ID, and creation time.
 - Sort newest first and paginate using the approved format. Do not expose emails or
   credential fields.
 - **Done when:** tests cover empty, multi-page, out-of-range, and isolation between

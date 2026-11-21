@@ -28,6 +28,9 @@ The `Friendship` model represents a friendship request between two users.
 - `id`: Unique auto-incrementing identifier.
 - `requesterId`: ID of the user who sends the request.
 - `addresseeId`: ID of the user who receives the request.
+- `pairLowId` and `pairHighId`: the lower and higher IDs for the unordered user pair.
+  A check constraint keeps them canonical, and their unique index prevents a second
+  row for an opposing-direction request.
 - `status`: Friendship status (`PENDING`, `ACCEPTED`, `DECLINED`, or `BLOCKED`), defaults to `PENDING`.
 - `createdAt`: Request creation timestamp.
 - `respondedAt`: Optional timestamp recording when the request was answered.
@@ -37,7 +40,10 @@ Each friendship has two explicit relations with `User`:
 - `Requested`: The user who sent the request.
 - `Received`: The user who received the request.
 
-The combination of `requesterId` and `addresseeId` is unique to prevent duplicate requests in the same direction.
+The combination of `requesterId` and `addresseeId` is unique to prevent duplicate
+requests in the same direction. The canonical pair is unique across both directions.
+When a declined pair requests again, the existing row is reopened with the new sender
+and recipient orientation.
 
 ### Paragraph
 
