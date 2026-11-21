@@ -31,9 +31,8 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - .:/app
-      - /app/node_modules
       - uploads:/app/uploads
+      - .:/app
 
 volumes:
   postgres_data:

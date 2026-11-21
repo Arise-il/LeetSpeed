@@ -4,13 +4,72 @@ import { AppException } from '../common/app.exception.js';
 import { toOwnProfile, toPublicProfile } from './mappers/user-profile.mapper.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { paginated, toPaginationOptions } from '../common/pagination.js';
+import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { basename, join } from 'node:path';
+import { fileTypeFromBuffer } from 'file-type';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
-  async findAll() {
-    return this.prisma.user.findMany();
+  async uploadOwnAvatar(id: number, file: Express.Multer.File) {
+    const detected = await fileTypeFromBuffer(file.buffer);
+    const extensionByMime: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+    };
+
+    if (
+      !detected ||
+      !extensionByMime[detected.mime] ||
+      detected.mime !== file.mimetype
+    ) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_AVATAR',
+        'Avatar must be a valid JPEG, PNG, or WebP image.',
+      );
+    }
+    const uploadDir = process.env.UPLOAD_DIR || './uploads/';
+    const extension = extensionByMime[detected.mime];
+    const filename = `${randomUUID()}${extension}`;
+    const avatarUrl = `/uploads/${filename}`;
+    const newFilePath = join(uploadDir, filename);
+
+    try {
+      await mkdir(uploadDir, { recursive: true });
+      await writeFile(newFilePath, file.buffer);
+
+      const oldAvatar = await this.prisma.user.findUnique({
+        where: { id },
+        select: { avatarUrl: true },
+      });
+
+      await this.prisma.user.update({
+        where: { id },
+        data: { avatarUrl },
+      });
+
+      const oldAvatarUrl = oldAvatar?.avatarUrl;
+      const oldAvatarFilename = oldAvatarUrl?.startsWith('/uploads/')
+        ? oldAvatarUrl.slice('/uploads/'.length)
+        : undefined;
+      const oldAvatarPath =
+        oldAvatarFilename && basename(oldAvatarFilename) === oldAvatarFilename
+          ? join(uploadDir, oldAvatarFilename)
+          : undefined;
+
+      if (oldAvatarPath) {
+        await unlink(oldAvatarPath).catch(() => {});
+      }
+
+      return { avatarUrl };
+    } catch (error) {
+      await unlink(newFilePath).catch(() => {});
+      throw error;
+    }
   }
 
   async findPublicProfileById(id: number) {

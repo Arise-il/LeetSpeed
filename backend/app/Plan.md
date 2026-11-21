@@ -440,12 +440,12 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 1.5 Remove the Tournament models (cleanup) *(added)*
 
 **Phase 2 — Auth**
-- [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
-- [ ] 2.2 Roles decorator and RolesGuard
-- [ ] 2.3 Google OAuth strategy and callback
+- [x] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
+- [x] 2.2 Roles decorator and RolesGuard
+- [x] 2.3 Google OAuth strategy and callback
 
 **Phase 3 — Users & Social**
-- [ ] 3.1 Profile endpoints and avatar upload
+- [x] 3.1 Profile endpoints and avatar upload
 - [ ] 3.2 Friend requests: send, accept, decline, remove
 - [ ] 3.3 Match history and leaderboard endpoints
 
