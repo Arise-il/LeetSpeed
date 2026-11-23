@@ -46,7 +46,6 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
     try {
       const profile = await getCurrentUser();
-
       if (version === sessionVersion.current) {
         setUser(profile);
       }

@@ -1,0 +1,62 @@
+# compiled output
+/backend/app/dist
+/backend/app/node_modules
+/backend/app/build
+
+# TypeScript build cache
+/backend/app/*.tsbuildinfo
+/backend/app/**/*.tsbuildinfo
+
+# Logs
+/backend/app/logs
+/backend/app/*.log
+/backend/app/**/*.log
+/backend/app/npm-debug.log*
+/backend/app/pnpm-debug.log*
+/backend/app/yarn-debug.log*
+/backend/app/yarn-error.log*
+/backend/app/lerna-debug.log*
+
+# OS
+/backend/app/.DS_Store
+/backend/app/**/.DS_Store
+
+# Tests
+/backend/app/coverage
+/backend/app/.nyc_output
+
+# IDEs and editors
+/backend/app/.idea
+/backend/app/.project
+/backend/app/.classpath
+/backend/app/.c9/
+/backend/app/*.launch
+/backend/app/.settings/
+/backend/app/*.sublime-workspace
+
+# IDE - VSCode
+/backend/app/.vscode/*
+!/backend/app/.vscode/settings.json
+!/backend/app/.vscode/tasks.json
+!/backend/app/.vscode/launch.json
+!/backend/app/.vscode/extensions.json
+
+# dotenv environment variable files
+/backend/app/.env
+/backend/app/.env.development.local
+/backend/app/.env.test.local
+/backend/app/.env.production.local
+/backend/app/.env.local
+
+# temp directory
+/backend/app/.temp
+/backend/app/.tmp
+
+# Runtime data
+/backend/app/pids
+/backend/app/*.pid
+/backend/app/*.seed
+/backend/app/*.pid.lock
+
+# Diagnostic reports (https://nodejs.org/api/report.html)
+/backend/app/report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
