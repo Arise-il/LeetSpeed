@@ -39,6 +39,8 @@ import {
 import 'multer';
 import { avatarUploadConfig } from './avatar-upload.config.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
+import { FriendsService } from '../friends/friends.service.js';
+import { SearchPlayersDto } from '../friends/dto/search-players.dto.js';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -46,7 +48,10 @@ import { SearchUsersDto } from './dto/search-users.dto.js';
 @UseGuards(AuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly friendsService: FriendsService,
+  ) { }
 
   @ApiOperation({ summary: 'Search users (admin only)' })
   @ApiOkResponse({ description: 'Paginated public user profiles.' })
@@ -76,6 +81,20 @@ export class UsersController {
   @Patch('me')
   updateMe(@Req() req: AuthenticatedRequest, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateCallerUsername(req.user.id, dto.username);
+  }
+
+  @ApiOperation({ summary: 'Search active players and show relationship state' })
+  @ApiOkResponse({ description: 'Paginated public player search results.' })
+  @ApiBadRequestResponse({ description: 'Search text or pagination is invalid.' })
+  @ApiQuery({ name: 'search', required: true, type: String, minLength: 2 })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @Get('search')
+  searchPlayers(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: SearchPlayersDto,
+  ) {
+    return this.friendsService.searchPlayers(req.user.id, query);
   }
 
   @ApiOperation({ summary: 'Get a public user profile' })

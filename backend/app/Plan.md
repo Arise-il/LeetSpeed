@@ -101,7 +101,7 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 | Model | Fields | Relations / constraints |
 |---|---|---|
 | **User** | id, username (unique), email (unique), passwordHash?, googleId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
-| **Friendship** | id, requesterId, addresseeId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; `@@unique([requesterId, addresseeId])` |
+| **Friendship** | id, requesterId, addresseeId, pairLowId, pairHighId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; unique directed and canonical user pairs |
 | **Room** | id, roomCode (unique, 6 chars), ownerId, maxPlayers (2–4), paragraphMode `ParagraphMode`, difficulty `Difficulty`?, customParagraph?, maxTime (seconds), status `RoomStatus`, currentMatchId?, createdAt | owner User, participants, matches |
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
 | **Paragraph** | id, text, difficulty `Difficulty`, language, createdById?, createdAt | used by matches |
@@ -281,7 +281,7 @@ Each step names its Notion task. Estimates are from Notion.
 | POST | `/api/friends/requests/:id/accept` | only the addressee |
 | POST | `/api/friends/requests/:id/decline` | only the addressee |
 | GET | `/api/friends` | accepted friends, paginated |
-| DELETE | `/api/friends/:userId` | remove an accepted friendship |
+| DELETE | `/api/friends/:id` | remove an accepted friendship |
 - Friends are found with an `OR` over requester and addressee. Document the states (`PENDING → ACCEPTED / DECLINED`).
 - **README:** `src/friends/README.md` with a small state diagram.
 
@@ -446,7 +446,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 
 **Phase 3 — Users & Social**
 - [x] 3.1 Profile endpoints and avatar upload
-- [ ] 3.2 Friend requests: send, accept, decline, remove
+- [x] 3.2 Friend requests: send, accept, decline, remove
 - [ ] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**

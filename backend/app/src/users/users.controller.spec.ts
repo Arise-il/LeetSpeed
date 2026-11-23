@@ -4,6 +4,7 @@ import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { FriendsService } from '../friends/friends.service.js';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -25,6 +26,10 @@ describe('UsersController', () => {
         {
           provide: UsersService,
           useValue: usersService,
+        },
+        {
+          provide: FriendsService,
+          useValue: { searchPlayers: vi.fn() },
         },
       ],
     });
