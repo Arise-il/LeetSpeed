@@ -8,7 +8,7 @@ export type AuthContextType = {
   authLoading: boolean;
   userLoading: boolean;
   login: (token: string) => void;
-  logout: () => Promise<void>;
+  logout: (accessToken: string) => Promise<void>;
 };
 
 export const AuthContext = createContext<

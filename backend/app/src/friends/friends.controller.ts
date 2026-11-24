@@ -45,7 +45,7 @@ import { FriendsService } from './friends.service.js';
 @UseGuards(AuthGuard)
 @Controller('friends')
 export class FriendsController {
-  constructor(private readonly friendsService: FriendsService) {}
+  constructor(private readonly friendsService: FriendsService) { }
 
   @Get()
   @ApiOperation({ summary: 'List the caller’s accepted friends' })

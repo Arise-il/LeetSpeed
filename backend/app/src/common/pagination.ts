@@ -15,7 +15,7 @@ export interface PaginationOptions {
 }
 
 export interface PaginatedResponse<T> {
-  data: T[];
+  items: T[];
   page: number;
   limit: number;
   total: number;
@@ -41,7 +41,7 @@ export function paginated<T>(
   options: Pick<PaginationOptions, 'page' | 'limit'>,
 ): PaginatedResponse<T> {
   return {
-    data,
+    items: data,
     page: options.page,
     limit: options.limit,
     total,

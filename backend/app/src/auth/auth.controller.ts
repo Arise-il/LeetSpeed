@@ -83,7 +83,7 @@ export class AuthController {
     );
     this.setCookies(res, tokens.refreshToken);
 
-    return { message: 'Session refreshed successfully' };
+    return { message: 'Session refreshed successfully', accessToken: tokens.accessToken };
   }
 
   @UseGuards(AuthGuard)

@@ -12,5 +12,5 @@ export class SearchPlayersDto extends PaginationQueryDto {
   @IsString()
   @MinLength(2)
   @MaxLength(30)
-  search!: string;
+  username!: string;
 }
