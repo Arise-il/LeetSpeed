@@ -3,17 +3,17 @@ import { CreateRoomDto } from './create-room.dto.js';
 import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString } from 'class-validator';
 
-export class UpdateRoomDto extends PartialType(CreateRoomDto) {
-        @Transform(({ value }) =>
-        typeof value === 'string' ? value.trim() : value
-        )
-        @IsString()
-        @IsNotEmpty()
-        roomCode?: string;
-}
+export class UpdateRoomDto extends PartialType(CreateRoomDto) {  }
 
 export class playerStatusDto {
   @IsString()
   @IsNotEmpty()
   isReady: string;
+}
+
+export class RoomCodeDto {
+  @Transform(({ value }) => value.trim())
+  @IsString()
+  @IsNotEmpty()
+  roomCode: string;
 }
