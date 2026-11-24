@@ -45,7 +45,7 @@ export function refreshAccessToken(): Promise<RefreshResponse> {
           refreshPromise = null;
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   return refreshPromise;
@@ -75,6 +75,10 @@ export async function apiClient(
     const headers = new Headers(options.headers);
 
     headers.set("Authorization", `Bearer ${token}`);
+
+    if (options.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
 
     return fetch(url, {
       ...options,

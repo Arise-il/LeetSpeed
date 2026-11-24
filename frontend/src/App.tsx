@@ -19,6 +19,7 @@ import QuickRacePage from "./pages/QuickRacePage";
 import MatchFoundPage from "./pages/MatchFoundPage";
 import MatchPage from "./pages/MatchPage";
 import RacePage from "./pages/RacePage";
+import FriendsPage from "./pages/FriendsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import GoogleCallback from "./components/auth/GoogleCallback";
 
@@ -41,6 +42,7 @@ export default function App() {
         <Route element={<ProtectedRoutes />}>
           <Route path="/placement-tests" element={<PlacementTestsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/friends" element={<FriendsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/race/private/create" element={<PrivateRacePage />} />
           <Route path="/room/:roomId" element={<RoomPage />} />

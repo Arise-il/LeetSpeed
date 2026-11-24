@@ -17,7 +17,7 @@ const SEARCH_MIN_LENGTH = 2;
 
 @Injectable()
 export class FriendsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async sendRequest(senderId: number, receiverUserId: number) {
     if (senderId === receiverUserId) {
@@ -179,7 +179,7 @@ export class FriendsService {
   }
 
   async searchPlayers(userId: number, query: SearchPlayersDto) {
-    const search = query.search.trim();
+    const search = query.username.trim();
     if (search.length < SEARCH_MIN_LENGTH) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -214,14 +214,14 @@ export class FriendsService {
 
       const relationships = users.length
         ? await tx.friendship.findMany({
-            where: {
-              OR: [
-                { requesterId: userId, addresseeId: { in: users.map((u) => u.id) } },
-                { addresseeId: userId, requesterId: { in: users.map((u) => u.id) } },
-              ],
-            },
-            select: { requesterId: true, addresseeId: true, status: true },
-          })
+          where: {
+            OR: [
+              { requesterId: userId, addresseeId: { in: users.map((u) => u.id) } },
+              { addresseeId: userId, requesterId: { in: users.map((u) => u.id) } },
+            ],
+          },
+          select: { requesterId: true, addresseeId: true, status: true },
+        })
         : [];
 
       return { users, total, relationships };
