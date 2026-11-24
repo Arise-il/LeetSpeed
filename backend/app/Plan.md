@@ -26,14 +26,14 @@
 
 ## 2. Conventions (apply everywhere)
 
-**Stack:** NestJS (REST), Prisma, PostgreSQL, Passport (JWT + 42 OAuth), `class-validator` / `class-transformer`, Jest + Supertest, `@nestjs/swagger`, plain WebSocket (`ws` / `@nestjs/platform-ws`) for real-time.
+**Stack:** NestJS (REST), Prisma, PostgreSQL, Passport (JWT + Google OAuth), `class-validator` / `class-transformer`, Jest + Supertest, `@nestjs/swagger`, plain WebSocket (`ws` / `@nestjs/platform-ws`) for real-time.
 
 **Folder layout**
 ```
 src/
   config/  prisma/  common/  health/
   auth/  users/  friends/  paragraphs/  rooms/  matches/
-  realtime/  bots/  tournaments/  admin/
+  realtime/  admin/
 Dockerfile  docker-compose.yml  docker/entrypoint.sh
 prisma/    schema.prisma, migrations/, seed.ts, README.md
 docs/      design notes and proposals
@@ -100,18 +100,15 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 
 | Model | Fields | Relations / constraints |
 |---|---|---|
-| **User** | id, username (unique), email (unique), passwordHash?, fortyTwoId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations, tournament registrations |
-| **Friendship** | id, requesterId, addresseeId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; `@@unique([requesterId, addresseeId])` |
+| **User** | id, username (unique), email (unique), passwordHash?, googleId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
+| **Friendship** | id, requesterId, addresseeId, pairLowId, pairHighId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; unique directed and canonical user pairs |
 | **Room** | id, roomCode (unique, 6 chars), ownerId, maxPlayers (2–4), paragraphMode `ParagraphMode`, difficulty `Difficulty`?, customParagraph?, maxTime (seconds), status `RoomStatus`, currentMatchId?, createdAt | owner User, participants, matches |
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
 | **Paragraph** | id, text, difficulty `Difficulty`, language, createdById?, createdAt | used by matches |
-| **Match** | id, roomId, paragraphId? (null for custom text), paragraphText (exact text used), maxTime, status `MatchStatus`, startedAt?, endedAt?, winnerId?, tournamentId? | room, paragraph?, tournament?, participants |
-| **MatchParticipant** | id, matchId, userId?, botId?, wpm (default 0), accuracy (default 0), position?, finishedAt? | exactly one of userId/botId (raw-SQL CHECK) |
-| **AIBot** | id, name, difficulty `Difficulty`, targetWpm | participations |
-| **Tournament** | id, name, status `TournamentStatus`, maxPlayers, startsAt | participants, matches |
-| **TournamentParticipant** | id, tournamentId, userId, registeredAt, seed? | `@@unique([tournamentId, userId])` |
+| **Match** | id, roomId, paragraphId? (null for custom text), paragraphText (exact text used), maxTime, status `MatchStatus`, startedAt?, endedAt?, winnerId? | room, paragraph?, participants |
+| **MatchParticipant** | id, matchId, userId (required), wpm (default 0), accuracy (default 0), position?, finishedAt? | match, user; `@@unique([matchId, userId])` (a player appears once per match) |
 
-**Enums:** `UserRole {PLAYER, ADMIN}`, `AccountStatus {ACTIVE, SUSPENDED, BANNED}`, `FriendshipStatus {PENDING, ACCEPTED, DECLINED, BLOCKED}`, `ParagraphMode {RANDOM, CUSTOM}`, `Difficulty {EASY, MEDIUM, HARD}`, `RoomStatus {WAITING, STARTING, RACING, CLOSED}`, `MatchStatus {STARTING, RACING, FINISHED, ABORTED}`, `TournamentStatus {REGISTRATION, RUNNING, FINISHED}`.
+**Enums:** `UserRole {PLAYER, ADMIN}`, `AccountStatus {ACTIVE, SUSPENDED, BANNED}`, `FriendshipStatus {PENDING, ACCEPTED, DECLINED, BLOCKED}`, `ParagraphMode {RANDOM, CUSTOM}`, `Difficulty {EASY, MEDIUM, HARD}`, `RoomStatus {WAITING, STARTING, RACING, CLOSED}`, `MatchStatus {STARTING, RACING, FINISHED, ABORTED}`.
 
 **Rooms are persistent lobbies** (accepted decision): one Room hosts many sequential Matches, so a room is not closed when a match ends.
 
@@ -139,11 +136,11 @@ Each step names its Notion task. Estimates are from Notion.
 #### Step 0.2 — docker-compose with PostgreSQL and env files  · Notion: **Done** · 2h
 **In plain words:** a database you can start with one command.
 - `docker-compose.yml` with a `postgres` service, a named volume, and a healthcheck.
-- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `FORTYTWO_CLIENT_ID`, `FORTYTWO_CLIENT_SECRET`, `FORTYTWO_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`, `ELO_PRIVATE_MATCHES`. Copy to `.env` (git-ignored).
+- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`, `ELO_PRIVATE_MATCHES`. Copy to `.env` (git-ignored).
 - **Verify:** `docker compose up -d` and you can connect with `psql`.
 - **README:** add a "Database" section to the root README.
 
-#### Step 0.3 — prisma init, PrismaModule and PrismaService  · Notion: **Done** · 2h
+#### Step 0.3 — prisma init, PrismaModule and PrismaService  · Notion  · 2h
 **In plain words:** how the app talks to the database.
 - Install `prisma` and `@prisma/client`; `npx prisma init`; point it at `DATABASE_URL`.
 - `src/prisma/`: a **global** `PrismaModule` exporting `PrismaService` (extends `PrismaClient`, connects on module init, disconnects on shutdown).
@@ -207,28 +204,26 @@ Each step names its Notion task. Estimates are from Notion.
 - Migration: `rooms_paragraphs_matches`.
 - **README:** extend `prisma/README.md` (explain "active participant" and "persistent lobby").
 
-#### Step 1.3 — Prisma models: MatchParticipant, AIBot, Tournament, TournamentParticipant  · Notion: Backlog · 4h
-**In plain words:** race results, bots, and tournaments.
-- Add the four models. Migration: `results_bots_tournaments`.
+#### Step 1.3 — Prisma model: MatchParticipant  · Notion: Backlog · 3h
+**In plain words:** race results. Every participant is a real user.
+- Add `MatchParticipant` exactly as in section 4. `userId` is **required** and the pair `(matchId, userId)` is unique. Migration: `results_tournaments`.
+- *History note:* this step originally also created the Tournament models. The team dropped tournaments, so step 1.5 removes them from the schema with a new migration.
 - **README:** extend `prisma/README.md`; add a Mermaid or text ER overview of all models.
 
-#### Step 1.4 — Raw SQL CHECK on MatchParticipant (exactly one of userId/botId)  · Notion: Backlog · 1h
-**In plain words:** a database rule that a result belongs to either a user or a bot, never both, never neither. Prisma cannot express this, so we add SQL by hand.
-- `npx prisma migrate dev --create-only --name match_participant_user_xor_bot`, then add:
-```sql
-ALTER TABLE "MatchParticipant"
-  ADD CONSTRAINT "match_participant_user_xor_bot"
-  CHECK (("userId" IS NULL) <> ("botId" IS NULL));
-```
-- **Verify:** an insert with both ids, and one with neither, both fail.
-- **README:** explain why the rule is raw SQL in `prisma/README.md`.
-
-#### Step 1.5 — Seed script: users, paragraphs, sample room  · Notion: Backlog · 3h
+#### Step 1.4 — Seed script: users, paragraphs, sample room  · Notion: Backlog · 3h
 **In plain words:** realistic data so every later endpoint has something to show.
-- Install `argon2`. `prisma/seed.ts` (idempotent, uses upserts): one admin (password from env), 5 players, 10 paragraphs across easy/medium/hard and two languages, 2 bots, one room with two players, and one finished match with results for both.
+- Install `argon2`. `prisma/seed.ts` (idempotent, uses upserts): one admin (password from env), 5 players, 10 paragraphs across easy/medium/hard and two languages, one room with two players, and one finished match with results for both.
 - Configure `prisma.seed` in `package.json`.
 - **Verify:** `npx prisma migrate reset` runs cleanly and the data is there.
 - **README:** how to reset and reseed, and the seed accounts.
+
+#### Step 1.5 — Remove the Tournament models (cleanup)  · *added, not in Notion* · ~1h
+**In plain words:** the team decided there are no tournaments. Step 1.3 already created their tables, so we remove them with a **new migration**. Never edit or delete the old migration files.
+- In `schema.prisma`, delete `Tournament`, `TournamentParticipant`, the `TournamentStatus` enum, `Match.tournamentId` (and its relation), and the tournament relation on `User`.
+- Run `npx prisma migrate dev --name remove_tournaments` and read the generated SQL: it should drop the two tables, the `tournamentId` column, and the enum type, and nothing else. If the database holds tournament rows they are deleted; that is expected (development data only).
+- Search the whole repo for any other mention (`grep -ri tournament` over `src/`, `prisma/`, `test/`, `docs/`, README files, `.env.example`, Swagger tags) and remove what you find, including the seed script.
+- **Verify:** `npx prisma migrate reset` completes and seeds cleanly; `npm run build`, lint and tests pass; the search above returns nothing outside the old migration files.
+- **README:** update `prisma/README.md` (models list and ER overview) and note the removal.
 
 ---
 
@@ -256,12 +251,12 @@ ALTER TABLE "MatchParticipant"
 - **Verify:** e2e test with a throwaway admin-only test route (remove it afterwards).
 - **README:** add a "Roles" section to `src/auth/README.md`.
 
-#### Step 2.3 — 42 OAuth strategy and callback  · Notion: Backlog · 6h
-**In plain words:** "Login with 42".
-- `GET /api/auth/42` redirects to 42; `GET /api/auth/42/callback` finds or creates the user by `fortyTwoId` (resolve username clashes by suffixing), then issues the same tokens as sign-in.
+#### Step 2.3 — Google OAuth strategy and callback  · Notion: Backlog · 6h
+**In plain words:** "Login with Google".
+- `GET /api/auth/google` redirects to Google; `GET /api/auth/google/callback` finds or creates the user by `googleId` (resolve username clashes by suffixing), then issues the same tokens as sign-in.
 - Decision to document: after the callback, redirect to `FRONTEND_URL/auth/callback` with the tokens in the URL fragment (`#accessToken=...&refreshToken=...`). Confirm with the frontend team.
-- **Verify:** unit test for find-or-create; manual test notes (OAuth cannot be fully automated). Mock the 42 profile in tests.
-- **README:** setup instructions (creating the 42 app, callback URL, env vars).
+- **Verify:** unit test for find-or-create; manual test notes (OAuth cannot be fully automated). Mock the Google profile in tests.
+- **README:** setup instructions (creating the Google app, callback URL, env vars).
 
 ---
 
@@ -286,7 +281,7 @@ ALTER TABLE "MatchParticipant"
 | POST | `/api/friends/requests/:id/accept` | only the addressee |
 | POST | `/api/friends/requests/:id/decline` | only the addressee |
 | GET | `/api/friends` | accepted friends, paginated |
-| DELETE | `/api/friends/:userId` | remove an accepted friendship |
+| DELETE | `/api/friends/:id` | remove an accepted friendship |
 - Friends are found with an `OR` over requester and addressee. Document the states (`PENDING → ACCEPTED / DECLINED`).
 - **README:** `src/friends/README.md` with a small state diagram.
 
@@ -397,8 +392,8 @@ The contract says a separate match socket contract is still needed. **Do not inv
 
 ---
 
-### Phase 6 — Bot, Tournaments, Admin
-*Goal: the extra features, easiest first.*
+### Phase 6 — Admin
+*Goal: the admin tools.*
 
 #### Step 6.1 — Admin: ban/suspend player and manage paragraphs  · Notion: Backlog · 4h
 | Method | Path | Notes |
@@ -410,22 +405,6 @@ The contract says a separate match socket contract is still needed. **Do not inv
 | GET/POST/PATCH/DELETE | `/api/paragraphs` and `/api/paragraphs/:id` | ADMIN only; delete is refused if a match used it |
 - An admin cannot suspend, ban or delete themselves or another admin.
 - **README:** `src/admin/README.md` and `src/paragraphs/README.md`.
-
-#### Step 6.2 — AI bot participant  · Notion: Backlog · 6h
-- Admin CRUD for `AIBot` (name, difficulty, targetWpm). A bot can be added to a match as a `MatchParticipant` with `botId`. Its progress is simulated by the server from `targetWpm` with some randomness; bots never change Elo.
-- The contract has no bot endpoint. Before building any new route, write the proposed shape in `docs/BOT_PROPOSAL.md` and stop for frontend agreement.
-- **README:** `src/bots/README.md`.
-
-#### Step 6.3 — Tournament registration and bracket generation  · Notion: Backlog · 8h
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/api/tournaments` | ADMIN |
-| GET | `/api/tournaments`, `/api/tournaments/:id` | list (filter by status), detail with participants |
-| POST / DELETE | `/api/tournaments/:id/register` | during `REGISTRATION`, respects `maxPlayers`; DELETE withdraws before start |
-| POST | `/api/tournaments/:id/start` | ADMIN; seeds players and creates the first-round matches |
-| GET | `/api/tournaments/:id/bracket` | rounds and matches |
-- The LeetSpeed contract excludes tournaments, so propose the match flow in `docs/TOURNAMENT_PROPOSAL.md` first and stop for agreement.
-- **README:** `src/tournaments/README.md`.
 
 ---
 
@@ -449,25 +428,25 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 0 — Foundations**
 - [x] 0.1 Init repo and NestJS project *(Done in Notion; verify only)*
 - [x] 0.2 docker-compose with PostgreSQL and env files *(Done in Notion; verify only)*
-- [x] 0.3 prisma init, PrismaModule and PrismaService *(Done in Notion; verify only)*
-- [ ] 0.4 App conventions *(added)*
-- [ ] 0.5 Containerize the backend *(added)*
+- [x] 0.3 prisma init, PrismaModule and PrismaService *( in Notion)*
+- [x] 0.4 App conventions *(added)*
+- [x] 0.5 Containerize the backend *(added)*
 
 **Phase 1 — Schema**
-- [ ] 1.1 Prisma models: User, Friendship + first migration
-- [ ] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
-- [ ] 1.3 Prisma models: MatchParticipant, AIBot, Tournament, TournamentParticipant
-- [ ] 1.4 Raw SQL CHECK on MatchParticipant
-- [ ] 1.5 Seed script
+- [x] 1.1 Prisma models: User, Friendship + first migration
+- [x] 1.2 Prisma models: Room, RoomParticipant, Paragraph, Match
+- [x] 1.3 Prisma model: MatchParticipant *(also built the Tournament models; removed in 1.5)*
+- [x] 1.4 Seed script
+- [x] 1.5 Remove the Tournament models (cleanup) *(added)*
 
 **Phase 2 — Auth**
-- [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
-- [ ] 2.2 Roles decorator and RolesGuard
-- [ ] 2.3 42 OAuth strategy and callback
+- [x] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
+- [x] 2.2 Roles decorator and RolesGuard
+- [x] 2.3 Google OAuth strategy and callback
 
 **Phase 3 — Users & Social**
-- [ ] 3.1 Profile endpoints and avatar upload
-- [ ] 3.2 Friend requests: send, accept, decline, remove
+- [x] 3.1 Profile endpoints and avatar upload
+- [x] 3.2 Friend requests: send, accept, decline, remove
 - [ ] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**
@@ -480,10 +459,8 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
-**Phase 6 — Bot, Tournaments, Admin**
+**Phase 6 — Admin**
 - [ ] 6.1 Admin: ban/suspend player and manage paragraphs
-- [ ] 6.2 AI bot participant
-- [ ] 6.3 Tournament registration and bracket generation
 
 **Phase 7 — Hardening**
 - [ ] 7.1 Validation pipes and rate limiting
@@ -505,6 +482,6 @@ The contract says a separate match socket contract is still needed. **Do not inv
 | 7 | Rejoin after leaving | Allowed while `waiting`; goes to the back of the line |
 | 8 | Join when already inside | Idempotent: return the room |
 | 9 | Disconnect grace and forfeit | Proposed in step 5.1b |
-| 10 | 42 OAuth hand-off to the frontend | Redirect with tokens in the URL fragment |
+| 10 | Google OAuth hand-off to the frontend | Redirect with tokens in the URL fragment |
 | 11 | Error codes beyond the contract | `MATCH_NOT_FINISHED`, `NO_PARAGRAPH_AVAILABLE`, `ACCOUNT_SUSPENDED`, `VALIDATION_ERROR`, `CONFLICT`, `NOT_FOUND` |
 | 12 | Friend invitations, public room list | Deferred (not in the contract) |
