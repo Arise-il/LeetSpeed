@@ -11,3 +11,9 @@ export class UpdateRoomDto extends PartialType(CreateRoomDto) {
         @IsNotEmpty()
         roomCode?: string;
 }
+
+export class playerStatusDto {
+  @IsString()
+  @IsNotEmpty()
+  isReady: string;
+}
