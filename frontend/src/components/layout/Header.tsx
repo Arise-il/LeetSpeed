@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
-  replace,
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { Bell, ChevronDown, Menu, Users, X, Zap } from "lucide-react";
+import { ChevronDown, Menu, Users, X, Zap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 import RaceDropdown from "./header/RaceDropdown";
 import PrivateRaceModal from "./header/PrivateRaceModal";
 import UserMenu, { type HeaderUser } from "./header/UserMenu";
+import NotificationBell from "../notifications/NotificationBell";
 
 export default function Header() {
   const navigate = useNavigate();
@@ -25,14 +25,9 @@ export default function Header() {
   const raceRef = useRef<HTMLDivElement>(null);
 
   const {
-    accessToken,
     user: currentUser,
-    authLoading,
-    userLoading,
     logout,
   } = useAuth();
-
-  const isAuthenticated = Boolean(accessToken);
 
   const user: HeaderUser | null = currentUser
     ? {
@@ -40,11 +35,6 @@ export default function Header() {
         rating: currentUser.rating,
       }
     : null;
-
-  // const [user] = useState<HeaderUser | null>({
-  //   name: "Othman",
-  //   rating: 1200,
-  // });
 
   useEffect(() => {
     setMobileOpen(false);
@@ -158,14 +148,7 @@ export default function Header() {
           <div className="hidden items-center gap-4 lg:flex">
             {user ? (
               <>
-                <button
-                  type="button"
-                  aria-label="Notifications (not connected yet)"
-                  disabled
-                  className="rounded-xl p-2 text-foreground opacity-60"
-                >
-                  <Bell size={23} />
-                </button>
+                <NotificationBell />
 
                 <UserMenu user={user} onSignOut={handleSignOut} />
               </>
@@ -188,7 +171,9 @@ export default function Header() {
             )}
           </div>
 
-          <button
+          <div className="flex items-center gap-2 lg:hidden">
+            {user && <NotificationBell />}
+            <button
             type="button"
             aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={mobileOpen}
@@ -197,7 +182,8 @@ export default function Header() {
             className="flex size-11 cursor-pointer items-center justify-center rounded-xl border border-border text-foreground hover:bg-accent lg:hidden"
           >
             {mobileOpen ? <X size={23} /> : <Menu size={23} />}
-          </button>
+            </button>
+          </div>
         </div>
 
         <div className="h-px w-full bg-border" />

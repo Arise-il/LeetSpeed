@@ -22,9 +22,13 @@ import {
   startMatch,
 } from "../services/roomApi";
 import { getErrorMessage } from "../services/apiError";
+import { getFriends } from "../services/friendsApi";
+import { sendRoomInvite } from "../services/notificationApi";
 import { useAuth } from "../context/AuthContext";
 
 import type { Room, RoomConfig } from "../types/room";
+
+type InviteFriend = Awaited<ReturnType<typeof getFriends>>["items"][number];
 
 const avatarColors = [
   "bg-[#84A98C]",
@@ -43,6 +47,12 @@ export default function RoomPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [inviteFriends, setInviteFriends] = useState<InviteFriend[]>([]);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteBusyId, setInviteBusyId] = useState<number | null>(null);
+  const [invitedIds, setInvitedIds] = useState<number[]>([]);
 
   const [readyLoading, setReadyLoading] = useState(false);
   const [readyError, setReadyError] = useState<string | null>(null);
@@ -174,6 +184,41 @@ export default function RoomPage() {
 
     setShowConfig(false);
     setSaveError(null);
+  }
+
+  useEffect(() => {
+    if (!showInvite) return;
+    let cancelled = false;
+
+    async function loadFriends() {
+      setInviteLoading(true);
+      setInviteError(null);
+      try {
+        const response = await getFriends(1, 100);
+        if (!cancelled) setInviteFriends(response.items);
+      } catch (err) {
+        if (!cancelled) setInviteError(getErrorMessage(err));
+      } finally {
+        if (!cancelled) setInviteLoading(false);
+      }
+    }
+
+    void loadFriends();
+    return () => { cancelled = true; };
+  }, [showInvite]);
+
+  async function handleInviteFriend(receiverUserId: number) {
+    if (!room || inviteBusyId !== null || invitedIds.includes(receiverUserId)) return;
+    setInviteBusyId(receiverUserId);
+    setInviteError(null);
+    try {
+      await sendRoomInvite(room.roomId, receiverUserId);
+      setInvitedIds((previous) => [...previous, receiverUserId]);
+    } catch (err) {
+      setInviteError(getErrorMessage(err));
+    } finally {
+      setInviteBusyId(null);
+    }
   }
 
   async function copyRoomCode() {
@@ -361,23 +406,33 @@ export default function RoomPage() {
           {Array.from({ length: config.maxPlayers }, (_, index) => {
             const player = players[index];
 
-            {
-              /* Empty player slot */
-            }
+            // Clicking an empty slot opens invitations for the host.
             if (!player) {
+              const canInvite = isHost && room.status === "waiting";
+
               return (
-                <div
+                <button
                   key={`empty-${index}`}
-                  className="flex min-h-[110px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-foreground/30 bg-background/20 p-4 text-center"
+                  type="button"
+                  disabled={!canInvite}
+                  onClick={() => {
+                    setInviteError(null);
+                    setShowInvite(true);
+                  }}
+                  aria-label={canInvite ? "Invite a friend to this room" : "Empty player slot"}
+                  className={`flex min-h-[110px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-foreground/30 bg-background/20 p-4 text-center transition-colors ${
+                    canInvite
+                      ? "cursor-pointer hover:border-brand hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      : "cursor-default"
+                  }`}
                 >
-                  <span className="flex size-9 items-center justify-center rounded-full bg-foreground/25 text-foreground">
+                  <span className={`flex size-9 items-center justify-center rounded-full bg-foreground/25 text-foreground ${canInvite ? "hover:bg-brand/30" : ""}`}>
                     <Plus size={20} />
                   </span>
-
-                  <p className="text-sm text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     Waiting for a player...
-                  </p>
-                </div>
+                  </span>
+                </button>
               );
             }
 
@@ -517,6 +572,107 @@ export default function RoomPage() {
           </p>
         )}
       </div>
+
+      {/* Invite Friends modal — based on the Figma Private Race design. */}
+      {showInvite && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 p-4 backdrop-blur-[5px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowInvite(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-friends-title"
+            className="flex max-h-[min(636px,90dvh)] w-full max-w-[540px] flex-col overflow-hidden rounded-[20px] border border-[#354F52] bg-[#1D3438] shadow-2xl"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-4 px-6 pb-3 pt-5 sm:px-9 sm:pt-6">
+              <h2
+                id="invite-friends-title"
+                className="text-[27px] font-normal text-[#D8E5CF] sm:text-[34px]"
+              >
+                Invite Friends
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowInvite(false)}
+                aria-label="Close invite friends"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-[#D8E5CF] transition-colors hover:bg-white/10"
+              >
+                <X size={26} strokeWidth={1.5} />
+              </button>
+            </div>
+
+            {inviteError && (
+              <p
+                role="alert"
+                className="mx-6 mb-3 rounded-lg border border-red-400/40 bg-red-400/10 px-3 py-2 text-sm text-red-300 sm:mx-9"
+              >
+                {inviteError}
+              </p>
+            )}
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-9 sm:pb-8">
+              {inviteLoading ? (
+                <p className="py-12 text-center text-muted-foreground">
+                  Loading friends...
+                </p>
+              ) : inviteFriends.filter(
+                  (friend) => !players.some((player) => player.id === friend.userId),
+                ).length === 0 ? (
+                <p className="py-12 text-center text-muted-foreground">
+                  No friends available to invite.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#354F52]/70">
+                  {inviteFriends
+                    .filter(
+                      (friend) => !players.some((player) => player.id === friend.userId),
+                    )
+                    .map((friend, index) => {
+                      const invited = invitedIds.includes(friend.userId);
+                      const avatarColor = avatarColors[index % avatarColors.length];
+
+                      return (
+                        <div
+                          key={friend.userId}
+                          className="flex min-h-[100px] items-center gap-3 py-3 sm:gap-4"
+                        >
+                          <span
+                            className={`flex size-12 shrink-0 items-center justify-center rounded-full text-2xl font-normal text-[#14282C] sm:size-16 sm:text-[34px] ${avatarColor}`}
+                          >
+                            {friend.username.charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-lg font-normal text-[#D8E5CF] sm:text-[24px]">
+                              {friend.username}
+                            </p>
+                            <p className="text-sm text-[#898989] sm:text-lg">
+                              {friend.rating} rating
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleInviteFriend(friend.userId)}
+                            disabled={invited || inviteBusyId !== null}
+                            className="inline-flex h-11 min-w-[90px] shrink-0 items-center justify-center rounded-[10px] border border-[#84A98C] bg-[#14282C] px-3 text-sm font-medium text-[#D8E5CF] transition-colors hover:bg-[#284447] disabled:cursor-not-allowed disabled:opacity-50 sm:h-[54px] sm:min-w-[120px] sm:text-base"
+                          >
+                            {invited
+                              ? "Invited"
+                              : inviteBusyId === friend.userId
+                                ? "Sending..."
+                                : "Invite"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Configuration modal - existing functionality */}
       {showConfig && (

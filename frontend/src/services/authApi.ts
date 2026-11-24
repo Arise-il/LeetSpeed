@@ -48,7 +48,7 @@ export async function signup(
 }
 
 export async function getCurrentUser(): Promise<User> {
-  const response = await apiClient("http://localhost:3000/api/users/me");
+  const response = await apiClient("/users/me");
 
   if (!response.ok) {
     await throwApiError(response);
