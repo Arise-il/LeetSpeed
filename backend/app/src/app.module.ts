@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { configValidationSchema } from './config/config.validation.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
+import { RoomsModule } from './rooms/rooms.module.js';
 import { FriendsModule } from './friends/friends.module.js';
 
 @Module({
@@ -20,6 +21,7 @@ import { FriendsModule } from './friends/friends.module.js';
     AuthModule,
     FriendsModule,
     UsersModule,
+    RoomsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
