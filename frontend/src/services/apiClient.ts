@@ -25,7 +25,7 @@ export function configureApiClient(handlers: AuthHandlers) {
 export function refreshAccessToken(): Promise<RefreshResponse> {
   if (!refreshPromise) {
     const request = (async () => {
-      const response = await fetch("http://localhost:3000/api/auth/refresh", {
+      const response = await fetch("/auth/refresh", {
         method: "POST",
         credentials: "include",
       });
