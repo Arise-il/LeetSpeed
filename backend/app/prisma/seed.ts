@@ -18,15 +18,17 @@ const prisma = new PrismaClient({
 async function seedUsers() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   const playerPassword = process.env.SEED_PLAYER_PASSWORD;
+  const abdellatifPassword = process.env.SEED_ABDELLATIF_PASSWORD;
 
-  if (!adminPassword || !playerPassword) {
+  if (!adminPassword || !playerPassword || !abdellatifPassword) {
     throw new Error(
-      'SEED_ADMIN_PASSWORD and SEED_PLAYER_PASSWORD are required.',
+      'SEED_ADMIN_PASSWORD, SEED_PLAYER_PASSWORD, and SEED_ABDELLATIF_PASSWORD are required.',
     );
   }
 
   const adminPasswordHash = await argon2.hash(adminPassword);
   const playerPasswordHash = await argon2.hash(playerPassword);
+  const abdellatifPasswordHash = await argon2.hash(abdellatifPassword);
 
   await prisma.user.upsert({
     where: { username: 'seed-admin' },
@@ -40,6 +42,21 @@ async function seedUsers() {
       email: 'seed-admin@example.test',
       passwordHash: adminPasswordHash,
       role: 'ADMIN',
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { username: 'abdellatif' },
+    update: {
+      email: 'user@example.com',
+      passwordHash: abdellatifPasswordHash,
+      role: 'PLAYER',
+    },
+    create: {
+      username: 'abdellatif',
+      email: 'user@example.com',
+      passwordHash: abdellatifPasswordHash,
+      role: 'PLAYER',
     },
   });
 

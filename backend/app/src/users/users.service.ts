@@ -4,6 +4,7 @@ import { AppException } from '../common/app.exception.js';
 import { toOwnProfile, toPublicProfile } from './mappers/user-profile.mapper.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { paginated, toPaginationOptions } from '../common/pagination.js';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, join } from 'node:path';
@@ -231,5 +232,74 @@ export class UsersService {
     });
 
     return paginated(data, total, options);
+  }
+
+  async getMatchHistory(userId: number, query: PaginationQueryDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!user) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'User not found.');
+    }
+
+    const options = toPaginationOptions(query);
+    const where = {
+      userId,
+      match: { status: 'FINISHED' as const },
+    };
+    const [participations, total] = await this.prisma.$transaction([
+      this.prisma.matchParticipant.findMany({
+        where,
+        select: {
+          matchId: true,
+          wpm: true,
+          accuracy: true,
+          position: true,
+          finishedAt: true,
+          match: {
+            select: {
+              roomId: true,
+              endedAt: true,
+            },
+          },
+        },
+        orderBy: [
+          { match: { endedAt: 'desc' } },
+          { matchId: 'desc' },
+        ],
+        skip: options.skip,
+        take: options.take,
+      }),
+      this.prisma.matchParticipant.count({ where }),
+    ]);
+
+    const data = participations.map(({ match, ...result }) => ({
+      ...result,
+      roomId: match.roomId,
+      endedAt: match.endedAt,
+    }));
+    return paginated(data, total, options);
+  }
+
+  async getLeaderboard(query: PaginationQueryDto) {
+    const options = toPaginationOptions(query);
+    const where = {};
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+          eloRating: true,
+        },
+        orderBy: [{ eloRating: 'desc' }, { id: 'asc' }],
+        skip: options.skip,
+        take: options.take,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return paginated(users, total, options);
   }
 }
