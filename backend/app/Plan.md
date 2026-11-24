@@ -101,7 +101,7 @@ All join tables are **explicit models** because they carry data. Prisma enums ar
 | Model | Fields | Relations / constraints |
 |---|---|---|
 | **User** | id, username (unique), email (unique), passwordHash?, googleId? (unique), avatarUrl?, role `UserRole`, eloRating (default 1000), status `AccountStatus`, suspendedUntil?, refreshTokenHash?, createdAt | has many friendships (two named relations), owned rooms, room memberships, match participations |
-| **Friendship** | id, requesterId, addresseeId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; `@@unique([requesterId, addresseeId])` |
+| **Friendship** | id, requesterId, addresseeId, pairLowId, pairHighId, status `FriendshipStatus`, createdAt, respondedAt? | two relations to User named `"Requested"` and `"Received"`; unique directed and canonical user pairs |
 | **Room** | id, roomCode (unique, 6 chars), ownerId, maxPlayers (2–4), paragraphMode `ParagraphMode`, difficulty `Difficulty`?, customParagraph?, maxTime (seconds), status `RoomStatus`, currentMatchId?, createdAt | owner User, participants, matches |
 | **RoomParticipant** | id, roomId, userId, isReady (default false), joinedAt, leftAt? | `@@unique([roomId, userId])`; "active" means `leftAt IS NULL` |
 | **Paragraph** | id, text, difficulty `Difficulty`, language, createdById?, createdAt | used by matches |
@@ -281,7 +281,7 @@ Each step names its Notion task. Estimates are from Notion.
 | POST | `/api/friends/requests/:id/accept` | only the addressee |
 | POST | `/api/friends/requests/:id/decline` | only the addressee |
 | GET | `/api/friends` | accepted friends, paginated |
-| DELETE | `/api/friends/:userId` | remove an accepted friendship |
+| DELETE | `/api/friends/:id` | remove an accepted friendship |
 - Friends are found with an `OR` over requester and addressee. Document the states (`PENDING → ACCEPTED / DECLINED`).
 - **README:** `src/friends/README.md` with a small state diagram.
 
@@ -386,7 +386,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 #### Step 5.2 — Persist MatchParticipant results and update Elo  · Notion: Backlog · 5h
 **In plain words:** save who won and adjust ratings.
 - **`GET /api/matches/:matchId/results`** → `{ matchId, roomId, status: "finished", winnerId, endedAt, results: [{ userId, username, wpm, accuracy, position, finishedAt }] }`; participants only. If the match is unfinished, return `409 MATCH_NOT_FINISHED` (not in the contract; note it as a Contract concern).
-- **Internal `MatchesService.finalizeMatch(matchId, results)`** (not an HTTP endpoint): save wpm, accuracy, position and finishedAt; compute positions; set `winnerId` (position 1, or `null` if nobody finished); mark the match `finished` with `endedAt`; set the room back to `waiting`, clear `currentMatchId`, set every active player's `isReady = false` (so the same room can **replay**); publish `match:finished` then `room:updated`.
+- **Internal `MatchesService.finalizeMatch(matchId, results)`** (not an HTTP endpoint): save wpm, accuracy, position and finishedAt; compute positions; set `winnerId` (position 1, or `null` if nobody finished); set `endedAt` before setting the match status to `finished`; set the room back to `waiting`, clear `currentMatchId`, set every active player's `isReady = false` (so the same room can **replay**); publish `match:finished` then `room:updated`.
 - **Elo:** a pure function with unit tests (K-factor 32, applied pairwise by finishing position). Private matches only change Elo when `ELO_PRIVATE_MATCHES=true` (default `false`) until the team decides.
 - **README:** extend `src/matches/README.md` (include the replay flow).
 
@@ -440,14 +440,14 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 1.5 Remove the Tournament models (cleanup) *(added)*
 
 **Phase 2 — Auth**
-- [ ] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
-- [ ] 2.2 Roles decorator and RolesGuard
-- [ ] 2.3 Google OAuth strategy and callback
+- [x] 2.1 JWT issue/refresh and auth guard *(In review in Notion; verify, then complete)*
+- [x] 2.2 Roles decorator and RolesGuard
+- [x] 2.3 Google OAuth strategy and callback
 
 **Phase 3 — Users & Social**
-- [ ] 3.1 Profile endpoints and avatar upload
-- [ ] 3.2 Friend requests: send, accept, decline, remove
-- [ ] 3.3 Match history and leaderboard endpoints
+- [x] 3.1 Profile endpoints and avatar upload
+- [x] 3.2 Friend requests: send, accept, decline, remove
+- [x] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**
 - [ ] 4.1 Room REST: create, join, leave (RoomParticipant)

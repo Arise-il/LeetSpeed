@@ -85,7 +85,7 @@ export default function Header() {
   async function handleSignOut() {
     try {
       navigate("/", { replace: true });
-      await logout();
+      await logout(accessToken!);
     } catch (error) {
       console.error("Sign-out failed:", error);
     }

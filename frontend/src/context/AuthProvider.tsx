@@ -122,11 +122,11 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     void loadProfile(version);
   }
 
-  async function logout() {
+  async function logout(accessToken : string) {
     clearSession();
 
     try {
-      await signout();
+      await signout(accessToken);
     } catch (error) {
       console.error("Failed to revoke refresh session:", error);
       throw error;

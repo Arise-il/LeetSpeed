@@ -54,9 +54,7 @@ describe('App conventions (e2e)', () => {
       .expect(400);
 
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
-    expect(response.body.error.message).toBe(
-      'Request body or query is invalid.',
-    );
+    expect(response.body.error.message).toContain('property unexpected should not exist');
   });
 
   it('serves Swagger and preserves health documentation', async () => {

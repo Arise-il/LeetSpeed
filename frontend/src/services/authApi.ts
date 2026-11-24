@@ -13,7 +13,7 @@ import { throwApiError } from "./apiError";
 export async function signin(
   credentials: SigninRequest,
 ): Promise<SigninResponse> {
-  const response = await fetch("/auth/signin", {
+  const response = await fetch("http://localhost:3000/api/auth/signin", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -32,7 +32,7 @@ export async function signin(
 export async function signup(
   credentials: SignupRequest,
 ): Promise<SignupResponse> {
-  const response = await fetch("/auth/signup", {
+  const response = await fetch("http://localhost:3000/api/auth/signup", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -57,11 +57,18 @@ export async function getCurrentUser(): Promise<User> {
   return (await response.json()) as User;
 }
 
-export async function signout(): Promise<void> {
-  const response = await fetch("/auth/logout", {
-    method: "POST",
-    credentials: "include",
-  });
+export async function signout(
+  accessToken: string
+): Promise<void> {
+  const response = await fetch("http://localhost:3000/api/auth/logout",
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
 
   if (!response.ok) {
     await throwApiError(response);
