@@ -22,10 +22,11 @@ import { use } from 'passport';
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
-  @UseGuards(AuthGuard)
-  @Get('hello')
-  hello() {
-    return { message: 'Hello from AuthController!' };
+
+  @Get('google')
+  @UseGuards(PassportAuthGuard('google'))
+  @Header('Cache-Control', 'no-store')
+  async googleLogin() {
   }
 
   @Get('google/callback')
@@ -33,18 +34,17 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   async googleCallback(
     @Req() req: GoogleAuthenticatedRequest,
-    @Res({ passthrough: true }) res: Response,
+    @Res() res: Response,
   ) {
     const tokens = await this.authService.createSession(req.user);
 
     this.setCookies(res, tokens.refreshToken);
 
-    return {
-      message: 'Signed in successfully',
-      accessToken: tokens.accessToken,
-    };
+    return res.redirect(
+      303,
+      `${process.env.FRONTEND_URL}/auth/google/callback`,
+    );
   }
-
   @Post('signup')
   @HttpCode(201)
   @Header('Cache-Control', 'no-store')
@@ -83,7 +83,10 @@ export class AuthController {
     );
     this.setCookies(res, tokens.refreshToken);
 
-    return { message: 'Session refreshed successfully' };
+    return {
+      message: 'Session refreshed successfully',
+      accessToken: tokens.accessToken
+    };
   }
 
   @UseGuards(AuthGuard)
@@ -125,3 +128,4 @@ export class AuthController {
     });
   }
 }
+
