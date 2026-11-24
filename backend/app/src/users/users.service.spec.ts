@@ -17,6 +17,10 @@ describe('UsersService', () => {
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    matchParticipant: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
     $transaction: vi.fn(),
   };
 
@@ -163,6 +167,85 @@ describe('UsersService', () => {
         total: 1,
       });
 
+      expect(result.data[0]).not.toHaveProperty('email');
+      expect(result.data[0]).not.toHaveProperty('passwordHash');
+    });
+  });
+
+  describe('getMatchHistory', () => {
+    it('returns paginated finished match results for the requested user', async () => {
+      const endedAt = new Date('2026-01-02T00:00:00.000Z');
+      const finishedAt = new Date('2026-01-01T23:59:00.000Z');
+      const participation = {
+        matchId: 22,
+        wpm: 85,
+        accuracy: 98.5,
+        position: 1,
+        finishedAt,
+        match: { roomId: 9, endedAt },
+      };
+      prisma.user.findUnique.mockResolvedValue({ id: 7 });
+      prisma.$transaction.mockResolvedValue([[participation], 1]);
+
+      const result = await service.getMatchHistory(7, { page: 2, limit: 5 });
+
+      expect(result).toEqual({
+        data: [{
+          matchId: 22,
+          roomId: 9,
+          wpm: 85,
+          accuracy: 98.5,
+          position: 1,
+          finishedAt,
+          endedAt,
+        }],
+        page: 2,
+        limit: 5,
+        total: 1,
+      });
+      expect(prisma.matchParticipant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 7, match: { status: 'FINISHED' } },
+          skip: 5,
+          take: 5,
+        }),
+      );
+      expect(prisma.matchParticipant.count).toHaveBeenCalledWith({
+        where: { userId: 7, match: { status: 'FINISHED' } },
+      });
+    });
+
+    it('throws NOT_FOUND when the requested user does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getMatchHistory(999, { page: 1, limit: 20 }),
+      ).rejects.toMatchObject({
+        response: { error: { code: 'NOT_FOUND', message: 'User not found.' } },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getLeaderboard', () => {
+    it('returns paginated public users ordered by rating', async () => {
+      const entries = [
+        { id: 3, username: 'top-player', avatarUrl: null, eloRating: 1600 },
+        { id: 4, username: 'next-player', avatarUrl: '/uploads/avatar.png', eloRating: 1500 },
+      ];
+      prisma.$transaction.mockResolvedValue([entries, 12]);
+
+      const result = await service.getLeaderboard({ page: 2, limit: 2 });
+
+      expect(result).toEqual({ data: entries, page: 2, limit: 2, total: 12 });
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: { id: true, username: true, avatarUrl: true, eloRating: true },
+          orderBy: [{ eloRating: 'desc' }, { id: 'asc' }],
+          skip: 2,
+          take: 2,
+        }),
+      );
       expect(result.data[0]).not.toHaveProperty('email');
       expect(result.data[0]).not.toHaveProperty('passwordHash');
     });

@@ -15,6 +15,7 @@ describe('UsersController', () => {
     updateCallerUsername: vi.fn(),
     searchUsers: vi.fn(),
     uploadOwnAvatar: vi.fn(),
+    getMatchHistory: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -45,5 +46,18 @@ describe('UsersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('delegates match history with the user ID and pagination DTO', async () => {
+    const expected = { data: [], page: 2, limit: 10, total: 0 };
+    usersService.getMatchHistory.mockResolvedValue(expected);
+
+    await expect(
+      controller.userMatchHistory(42, { page: 2, limit: 10 }),
+    ).resolves.toBe(expected);
+    expect(usersService.getMatchHistory).toHaveBeenCalledWith(42, {
+      page: 2,
+      limit: 10,
+    });
   });
 });

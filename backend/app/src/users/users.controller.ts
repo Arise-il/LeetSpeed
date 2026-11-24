@@ -41,6 +41,7 @@ import { avatarUploadConfig } from './avatar-upload.config.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { FriendsService } from '../friends/friends.service.js';
 import { SearchPlayersDto } from '../friends/dto/search-players.dto.js';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -105,6 +106,21 @@ export class UsersController {
   @Get(':id')
   publicProfile(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.findPublicProfileById(id);
+  }
+
+  @ApiOperation({ summary: 'Get a user’s finished match history' })
+  @ApiOkResponse({ description: 'Paginated finished match results for the user.' })
+  @ApiParam({ name: 'id', type: Number, description: 'User ID' })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 20 })
+  @ApiBadRequestResponse({ description: 'The user ID or pagination values are invalid.' })
+  @ApiNotFoundResponse({ description: 'The user was not found.' })
+  @Get(':id/matches')
+  userMatchHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.usersService.getMatchHistory(id, query);
   }
 
   @ApiOperation({ summary: 'Upload user avatar' })
