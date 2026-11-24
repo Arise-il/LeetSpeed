@@ -21,6 +21,8 @@ and served by the app at `/uploads`.
 | PATCH | `/api/users/me` | Bearer token | User | Changes the caller’s username |
 | POST | `/api/users/me/avatar` | Bearer token | User | Uploads or replaces the caller’s avatar |
 | GET | `/api/users/:id` | Bearer token | User | Returns a public profile |
+| GET | `/api/users/:id/matches` | Bearer token | User | Paginated finished match history for a user |
+| GET | `/api/leaderboard` | Bearer token | User | Paginated users ordered by Elo rating |
 
 ### `GET /api/users`
 
@@ -56,10 +58,68 @@ Returns `id`, `username`, `avatarUrl`, `eloRating`, and basic match statistics. 
 does not return email. The `id` must be an integer. Errors: `400 BAD_REQUEST`,
 `401 UNAUTHENTICATED`, `404 NOT_FOUND`.
 
+### `GET /api/users/:id/matches`
+
+Optional query: `page` (default `1`), `limit` (default `20`, maximum `100`). Returns
+`{ data, page, limit, total }`. Each `data` entry contains `matchId`, `roomId`,
+`wpm`, `accuracy`, `position`, `finishedAt`, and `endedAt`. Only finished matches
+are included, ordered newest first; ties use descending match ID. A valid user with
+no finished matches receives an empty `data` array. Errors: `400 BAD_REQUEST` for
+an invalid ID, `400 VALIDATION_ERROR` for invalid pagination, `401 UNAUTHENTICATED`,
+and `404 NOT_FOUND` for an unknown user.
+
+Example response:
+
+```json
+{
+  "data": [
+    {
+      "matchId": 22,
+      "roomId": 9,
+      "wpm": 85,
+      "accuracy": 98.5,
+      "position": 1,
+      "finishedAt": "2026-01-01T23:59:00.000Z",
+      "endedAt": "2026-01-02T00:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+### `GET /api/leaderboard`
+
+Optional query: `page` (default `1`), `limit` (default `20`, maximum `100`). Returns
+`{ data, page, limit, total }`; entries contain `id`, `username`, `avatarUrl`, and
+`eloRating`, ordered by rating descending and then user ID ascending. The response
+contains public profile fields only. Errors: `400 VALIDATION_ERROR` for invalid
+pagination and `401 UNAUTHENTICATED`.
+
+Example response:
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "username": "top-player",
+      "avatarUrl": null,
+      "eloRating": 1600
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 5
+}
+```
+
 ## Data model
 
-Uses the Prisma `User` and `MatchParticipant` models. Profile match statistics count
-only participations in finished matches.
+Uses the Prisma `User`, `Match`, and `MatchParticipant` models. Profile match
+statistics and match history count only participations in finished matches. The
+leaderboard reads public user fields and Elo ratings.
 
 ## Rules
 
@@ -69,6 +129,9 @@ only participations in finished matches.
 4. Username uniqueness is enforced by the database; duplicate values return `409`.
 5. Avatar files have generated names, and only local `/uploads/` avatars are removed
    during replacement.
+6. Match history is scoped to the requested user and includes no unrelated
+   participants or private account fields.
+7. Leaderboard ordering is deterministic when Elo ratings tie.
 
 ## Decisions / Contract concerns
 
@@ -85,6 +148,12 @@ curl -H 'Authorization: Bearer <admin-token>' \
 
 curl -H 'Authorization: Bearer <access-token>' \
   http://localhost:3000/api/users/me
+
+curl -H 'Authorization: Bearer <access-token>' \
+  'http://localhost:3000/api/users/12/matches?page=1&limit=20'
+
+curl -H 'Authorization: Bearer <access-token>' \
+  'http://localhost:3000/api/leaderboard?page=1&limit=20'
 
 curl -X POST -H 'Authorization: Bearer <access-token>' \
   -F 'file=@avatar.png' http://localhost:3000/api/users/me/avatar

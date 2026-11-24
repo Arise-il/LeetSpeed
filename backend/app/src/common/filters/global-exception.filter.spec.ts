@@ -45,6 +45,25 @@ describe('CatchEverythingFilter', () => {
     });
   });
 
+  it('preserves the VALIDATION_ERROR envelope at HTTP 400', () => {
+    const { host, response } = createHost();
+    const exception = new AppException(
+      HttpStatus.BAD_REQUEST,
+      'VALIDATION_ERROR',
+      'limit must not be greater than 100',
+    );
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(400);
+    expect(response.json).toHaveBeenCalledWith({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'limit must not be greater than 100',
+      },
+    });
+  });
+
   it('should handle unknown exceptions', () => {
     const { host, response } = createHost();
 

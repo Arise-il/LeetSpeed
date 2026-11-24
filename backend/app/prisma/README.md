@@ -101,12 +101,17 @@ To run only the seed after migrations are already applied:
 npx prisma db seed
 ```
 
-The seed requires `SEED_ADMIN_PASSWORD` and `SEED_PLAYER_PASSWORD` in `.env`. It creates these local-development accounts:
+The seed requires `SEED_ADMIN_PASSWORD`, `SEED_PLAYER_PASSWORD`, and
+`SEED_ABDELLATIF_PASSWORD` in `.env`. Set `SEED_ABDELLATIF_PASSWORD` to the
+requested local seed password in your untracked `.env`; the password hash is
+stored in the database, not in the seed source. The seed creates these
+local-development accounts:
 
 | Account | Username | Password source |
 | --- | --- | --- |
 | Administrator | `seed-admin` | `SEED_ADMIN_PASSWORD` |
 | Players | `seed-player-1` through `seed-player-5` | `SEED_PLAYER_PASSWORD` |
+| Player | `abdellatif` (`user@example.com`) | `SEED_ABDELLATIF_PASSWORD` |
 
 It also creates ten paragraphs, a persistent waiting room with two members, and one finished match with results for both players.
 

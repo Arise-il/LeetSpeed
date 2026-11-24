@@ -447,7 +447,7 @@ The contract says a separate match socket contract is still needed. **Do not inv
 **Phase 3 — Users & Social**
 - [x] 3.1 Profile endpoints and avatar upload
 - [x] 3.2 Friend requests: send, accept, decline, remove
-- [ ] 3.3 Match history and leaderboard endpoints
+- [x] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**
 - [ ] 4.1 Room REST: create, join, leave (RoomParticipant)
