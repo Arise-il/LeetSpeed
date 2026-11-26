@@ -228,7 +228,7 @@ async function seedRoomAndMatch(paragraph: {
       difficulty: 'MEDIUM',
       customParagraph: null,
       maxTime: 60,
-      status: 'WAITING',
+      status: 'CLOSED',
       currentMatchId: null,
     },
     create: {
@@ -238,11 +238,12 @@ async function seedRoomAndMatch(paragraph: {
       paragraphMode: 'RANDOM',
       difficulty: 'MEDIUM',
       maxTime: 60,
-      status: 'WAITING',
+      status: 'CLOSED',
     },
   });
 
   const joinedAt = new Date('2026-01-01T10:00:00.000Z');
+  const leftAt = new Date('2026-01-01T10:01:00.000Z');
 
   for (const user of [player1, player2]) {
     await prisma.roomParticipant.upsert({
@@ -255,16 +256,18 @@ async function seedRoomAndMatch(paragraph: {
       update: {
         isReady: true,
         joinedAt,
-        leftAt: null,
+        leftAt,
       },
       create: {
         roomId: room.id,
         userId: user.id,
         isReady: true,
         joinedAt,
+        leftAt,
       },
     });
   }
+}
 
   // --------------------------------------------------
   // 4. Finished match and results
