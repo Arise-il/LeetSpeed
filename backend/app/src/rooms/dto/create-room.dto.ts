@@ -34,7 +34,7 @@ export class CreateRoomDto {
         : value
     )
     @IsEnum(Difficulty)
-    difficulty!: Difficulty;
+    difficulty: Difficulty;
 
     @IsNumber()
     @Min(1)

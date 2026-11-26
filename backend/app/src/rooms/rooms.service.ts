@@ -25,7 +25,9 @@ export class RoomsService {
       where: {
         userId: id,
         room: {
-          status: RoomStatus.WAITING,
+          status: {
+            not: RoomStatus.CLOSED,
+          },
         },
       },
     });
@@ -47,7 +49,7 @@ export class RoomsService {
         status: RoomStatus.WAITING,
       },
     });
-    
+
     const participant = await this.prisma.roomParticipant.create({
       data: {
         roomId: room.id,
@@ -115,19 +117,19 @@ export class RoomsService {
         maxPlayers: room?.maxPlayers,
       },
       players: room?.participants.map((participant) => ({
-          id: participant.user.id,
-          name: participant.user.username,
-          rating: participant.user.eloRating,
-          avatar: participant.user.avatarUrl,
-          isReady: participant.isReady,
-        })),
+        id: participant.user.id,
+        name: participant.user.username,
+        rating: participant.user.eloRating,
+        avatar: participant.user.avatarUrl,
+        isReady: participant.isReady,
+      })),
       currentMatchId: null,
     };
   }
 
   async join(updateRoomDto: RoomCodeDto, userId: number) {
     const room = await this.prisma.room.findUnique(
-      { where:{roomCode: updateRoomDto.roomCode} }
+      { where: { roomCode: updateRoomDto.roomCode } }
     );
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
@@ -150,7 +152,9 @@ export class RoomsService {
       where: {
         userId: userId,
         room: {
-          status: RoomStatus.WAITING,
+          status: {
+            not: RoomStatus.CLOSED,
+          },
         },
       },
     });
@@ -183,7 +187,12 @@ export class RoomsService {
     const updatedRoom = await this.prisma.room.update({
       where: { id: room.id },
       data: {
-        ...updateRoomDto,
+        difficulty: updateRoomDto?.difficulty,
+        paragraphMode: updateRoomDto.paragraphMode,
+        maxTime: updateRoomDto.maxTime,
+        maxPlayers: updateRoomDto.maxPlayers,
+        customParagraph: updateRoomDto.paragraph,
+        status: RoomStatus.WAITING,
       },
     });
 
