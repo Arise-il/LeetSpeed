@@ -14,7 +14,7 @@ type AuthCardProps = {
 
 function handleGoogleSignIn() {
   window.location.assign(
-    "http://localhost:3000/api/auth/google"
+    "/api/auth/google"
   );
 }
 

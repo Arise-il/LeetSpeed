@@ -47,6 +47,10 @@ function getPageLimits() {
   return { friends: 5, requests: 2 };
 }
 
+function calculateTotalPages(total: number, limit: number) {
+  return Math.max(1, Math.ceil(total / limit));
+}
+
 function getInitial(username: string) {
   return username.charAt(0).toUpperCase();
 }
@@ -243,18 +247,21 @@ export default function FriendsPage() {
         setRequests(requestsData);
         setError("");
 
-        if (
-          friendsData.totalPages > 0 &&
-          friendsPage > friendsData.totalPages
-        ) {
-          setFriendsPage(friendsData.totalPages);
+        const friendsTotalPages = calculateTotalPages(
+          friendsData.total,
+          limits.friends
+        );
+        const requestsTotalPages = calculateTotalPages(
+          requestsData.total,
+          limits.requests
+        );
+
+        if (friendsPage > friendsTotalPages) {
+          setFriendsPage(friendsTotalPages);
         }
 
-        if (
-          requestsData.totalPages > 0 &&
-          requestsPage > requestsData.totalPages
-        ) {
-          setRequestsPage(requestsData.totalPages);
+        if (requestsPage > requestsTotalPages) {
+          setRequestsPage(requestsTotalPages);
         }
       } catch {
         if (!cancelled) {
@@ -303,11 +310,13 @@ export default function FriendsPage() {
         setSearchResults(result);
         setError("");
 
-        if (
-          result.totalPages > 0 &&
-          searchPage > result.totalPages
-        ) {
-          setSearchPage(result.totalPages);
+        const searchTotalPages = calculateTotalPages(
+          result.total,
+          limits.friends
+        );
+
+        if (searchPage > searchTotalPages) {
+          setSearchPage(searchTotalPages);
         }
       } catch {
         if (!cancelled) {
@@ -493,7 +502,7 @@ export default function FriendsPage() {
                 {searchResults && (
                   <Pagination
                     page={searchPage}
-                    totalPages={searchResults.totalPages}
+                    totalPages={calculateTotalPages(searchResults.total, limits.friends)}
                     onChange={setSearchPage}
                   />
                 )}
@@ -611,10 +620,10 @@ export default function FriendsPage() {
                           Showing{" "}
                           {friends.total === 0
                             ? 0
-                            : (friends.page - 1) * friends.limit + 1}
+                            : (friendsPage - 1) * limits.friends + 1}
                           –
                           {Math.min(
-                            friends.page * friends.limit,
+                            friendsPage * limits.friends,
                             friends.total
                           )}{" "}
                           of {friends.total} friends
@@ -622,7 +631,7 @@ export default function FriendsPage() {
 
                         <Pagination
                           page={friendsPage}
-                          totalPages={friends.totalPages}
+                          totalPages={calculateTotalPages(friends.total, limits.friends)}
                           onChange={setFriendsPage}
                         />
                       </div>
@@ -704,10 +713,10 @@ export default function FriendsPage() {
                           Showing{" "}
                           {requests.total === 0
                             ? 0
-                            : (requests.page - 1) * requests.limit + 1}
+                            : (requestsPage - 1) * limits.requests + 1}
                           –
                           {Math.min(
-                            requests.page * requests.limit,
+                            requestsPage * limits.requests,
                             requests.total
                           )}{" "}
                           of {requests.total} requests
@@ -715,7 +724,7 @@ export default function FriendsPage() {
 
                         <Pagination
                           page={requestsPage}
-                          totalPages={requests.totalPages}
+                          totalPages={calculateTotalPages(requests.total, limits.requests)}
                           onChange={setRequestsPage}
                         />
                       </div>
