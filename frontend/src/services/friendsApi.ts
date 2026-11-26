@@ -29,7 +29,7 @@ export async function getFriends(
     limit: String(limit),
   });
 
-  const response = await apiClient(`http://localhost:3000/api/friends?${params}`);
+  const response = await apiClient(`/api/friends?${params}`);
 
   return handleResponse<FriendsResponse>(response);
 }
@@ -44,7 +44,7 @@ export async function getFriendRequests(
     limit: String(limit),
   });
 
-  const response = await apiClient(`http://localhost:3000/api/friends/requests?${params}`);
+  const response = await apiClient(`/api/friends/requests?${params}`);
 
   return handleResponse<FriendRequestsResponse>(response);
 }
@@ -61,7 +61,7 @@ export async function searchPlayers(
     limit: String(limit),
   });
 
-  const response = await apiClient(`http://localhost:3000/api/users/search?${params}`);
+  const response = await apiClient(`/api/users/search?${params}`);
 
   return handleResponse<PlayerSearchResponse>(response);
 }
@@ -70,7 +70,7 @@ export async function searchPlayers(
 export async function sendFriendRequest(
   receiverUserId: number
 ): Promise<SendFriendRequestResponse> {
-  const response = await apiClient("http://localhost:3000/api/friends/requests", {
+  const response = await apiClient("/api/friends/requests", {
     method: "POST",
     body: JSON.stringify({
         receiverUserId: Number(receiverUserId),
@@ -85,7 +85,7 @@ export async function acceptFriendRequest(
   requestId: number
 ): Promise<AcceptFriendRequestResponse> {
   const response = await apiClient(
-    `http://localhost:3000/api/friends/requests/${requestId}/accept`,
+    `/api/friends/requests/${requestId}/accept`,
     {
       method: "POST",
     }
@@ -99,7 +99,7 @@ export async function declineFriendRequest(
   requestId: number
 ): Promise<DeclineFriendRequestResponse> {
   const response = await apiClient(
-    `http://localhost:3000/api/friends/requests/${requestId}/decline`,
+    `/api/friends/requests/${requestId}/decline`,
     {
       method: "POST",
     }
@@ -112,7 +112,7 @@ export async function declineFriendRequest(
 export async function removeFriend(
   userId: number
 ): Promise<void> {
-  const response = await apiClient(`http://localhost:3000/api/friends/${userId}`, {
+  const response = await apiClient(`/api/friends/${userId}`, {
     method: "DELETE",
   });
 

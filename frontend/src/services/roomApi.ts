@@ -4,7 +4,7 @@ import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
 export async function createRoom(config: RoomConfig): Promise<Room> {
-  const response = await apiClient("/api/rooms", {
+  const response = await apiClient("/api/rooms/create", {
     method: "POST",
     headers: {
       "Content-Type": "application/json"

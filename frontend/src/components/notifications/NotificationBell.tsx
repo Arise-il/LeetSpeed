@@ -1,0 +1,263 @@
+
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import type { Notification } from "../../types/notification";
+
+import {
+  getNotifications,
+  markNotificationRead,
+  acceptRoomInvite,
+  declineRoomInvite,
+} from "../../services/notificationApi";
+
+import {
+  acceptFriendRequest,
+  declineFriendRequest,
+} from "../../services/friendsApi";
+
+const POLLING_INTERVAL = 5000;
+
+export default function NotificationBell() {
+  const navigate = useNavigate();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [actionId, setActionId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const data = await getNotifications();
+      setNotifications(data.items);
+      setUnreadCount(data.unreadCount);
+      setError("");
+    } catch {
+      setError("Failed to load notifications.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const initialFetch = async () => {
+      setLoading(true);
+      await fetchNotifications();
+      setLoading(false);
+    };
+
+    void initialFetch();
+
+    const interval = window.setInterval(() => {
+      void fetchNotifications();
+    }, POLLING_INTERVAL);
+
+    return () => window.clearInterval(interval);
+  }, [isOpen, fetchNotifications]);
+
+  async function handleMarkAsRead(notificationId: number) {
+    try {
+      setActionId(notificationId);
+      await markNotificationRead(notificationId);
+      await fetchNotifications();
+    } catch {
+      setError("Failed to mark notification as read.");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  async function handleAccept(notification: Notification) {
+    if (notification.status !== "PENDING") return;
+
+    try {
+      setActionId(notification.id);
+      setError("");
+
+      if (notification.type === "FRIEND_REQUEST") {
+        await acceptFriendRequest(notification.referenceId);
+      } else {
+        await acceptRoomInvite(notification.id);
+        setIsOpen(false);
+        navigate(`/room/${notification.referenceId}`);
+      }
+
+      await fetchNotifications();
+    } catch {
+      setError("Failed to accept the request.");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  async function handleDecline(notification: Notification) {
+    if (notification.status !== "PENDING") return;
+
+    try {
+      setActionId(notification.id);
+      setError("");
+
+      if (notification.type === "FRIEND_REQUEST") {
+        await declineFriendRequest(notification.referenceId);
+      } else {
+        await declineRoomInvite(notification.id);
+      }
+
+      await fetchNotifications();
+    } catch {
+      setError("Failed to decline the request.");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  function getMessage(notification: Notification) {
+    if (notification.type === "FRIEND_REQUEST") {
+      return `${notification.senderUsername} sent you a friend request.`;
+    }
+
+    return `${notification.senderUsername} invited you to room #${notification.referenceId}.`;
+  }
+
+  return (
+    <div className="relative">
+      {/* Notification bell */}
+      <button
+        type="button"
+        aria-label="Notifications"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((previous) => !previous)}
+        className="relative rounded-lg p-2 text-[#D9D9D9] transition hover:bg-white/10"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path d="M10 21h4" />
+        </svg>
+
+        {unreadCount > 0 && (
+          <span className="absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {/* Dropdown */}
+      {isOpen && (
+        <div className="absolute right-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-[#456F68] bg-[#1A3235] shadow-2xl">
+          <div className="flex items-center justify-between border-b border-[#456F68] px-4 py-3">
+            <h2 className="font-semibold text-[#D9D9D9]">
+              Notifications
+            </h2>
+
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close notifications"
+              className="text-[#898989] hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
+
+          {error && (
+            <p role="alert" className="px-4 py-2 text-sm text-red-400">
+              {error}
+            </p>
+          )}
+
+          <div className="max-h-80 overflow-y-auto">
+            {loading ? (
+              <p className="px-4 py-8 text-center text-sm text-[#898989]">
+                Loading notifications...
+              </p>
+            ) : notifications.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-[#898989]">
+                No notifications yet.
+              </p>
+            ) : (
+              notifications.map((notification) => (
+                <div
+                  key={notification.id}
+                  className={`border-b border-[#456F68]/40 p-4 last:border-b-0 ${
+                    notification.isRead
+                      ? "bg-transparent"
+                      : "bg-[#203F40]"
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    {!notification.isRead && (
+                      <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#A9C7A6]" />
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-[#D9D9D9]">
+                        {getMessage(notification)}
+                      </p>
+
+                      {notification.status === "PENDING" ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={actionId !== null}
+                            onClick={() =>
+                              void handleAccept(notification)
+                            }
+                            className="rounded-md bg-[#84A98C] px-3 py-1.5 text-xs font-semibold text-[#14282C] hover:bg-[#A9C7A6] disabled:opacity-50"
+                          >
+                            Accept
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={actionId !== null}
+                            onClick={() =>
+                              void handleDecline(notification)
+                            }
+                            className="rounded-md border border-[#456F68] px-3 py-1.5 text-xs text-[#D9D9D9] hover:bg-white/10 disabled:opacity-50"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-[#A9C7A6]">
+                          {notification.status === "ACCEPTED"
+                            ? "Accepted"
+                            : "Declined"}
+                        </p>
+                      )}
+
+                      {!notification.isRead && (
+                        <button
+                          type="button"
+                          disabled={actionId !== null}
+                          onClick={() =>
+                            void handleMarkAsRead(notification.id)
+                          }
+                          className="mt-3 text-xs text-[#A9C7A6] hover:underline disabled:opacity-50"
+                        >
+                          Mark as read
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

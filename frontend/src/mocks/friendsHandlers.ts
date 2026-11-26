@@ -1,5 +1,5 @@
-
 import { http, HttpResponse } from "msw";
+import { getMockUserFromRequest, mockAccounts } from "./mockUsers";
 
 type MockPlayer = {
   userId: number;
@@ -24,40 +24,36 @@ type MockData = {
 
 const STORAGE_KEY = "leetspeed_mock_friends";
 
-// Temporary mock identity. We will connect this to our existing
-// MSW authentication state before testing with multiple accounts.
-const CURRENT_USER_ID = 1;
-
 const initialData: MockData = {
   players: [
-    { userId: 1, username: "Othman", rating: 1240, isOnline: true },
-    { userId: 2, username: "Ilyass", rating: 1150, isOnline: true },
-    { userId: 3, username: "Aziz", rating: 1160, isOnline: true },
-    { userId: 4, username: "Yassine", rating: 1080, isOnline: false },
-    { userId: 5, username: "Abdo", rating: 1320, isOnline: true },
-    { userId: 6, username: "Hamza", rating: 1410, isOnline: false },
-    { userId: 7, username: "Nassim", rating: 1190, isOnline: true },
-    { userId: 8, username: "Sara", rating: 1250, isOnline: true },
-    { userId: 9, username: "TestPlayer", rating: 1000, isOnline: true },
+    { userId: 101, username: "Aziz", rating: 1160, isOnline: true },
+    { userId: 102, username: "Yassine", rating: 1080, isOnline: false },
+    { userId: 103, username: "Abdo", rating: 1320, isOnline: true },
+    { userId: 104, username: "Hamza", rating: 1410, isOnline: false },
+    { userId: 105, username: "Nassim", rating: 1190, isOnline: true },
+    { userId: 106, username: "Sara", rating: 1250, isOnline: true },
+    { userId: 107, username: "TestPlayer", rating: 1000, isOnline: true },
   ],
+
   friendships: [
     [1, 2],
-    [1, 3],
-    [1, 4],
-    [1, 5],
-    [1, 6],
+    [1, 101],
+    [1, 102],
+    [1, 103],
+    [1, 104],
   ],
+
   requests: [
     {
       requestId: 1,
-      senderUserId: 7,
+      senderUserId: 105,
       receiverUserId: 1,
       status: "pending",
       createdAt: "2026-11-17T12:00:00.000Z",
     },
     {
       requestId: 2,
-      senderUserId: 8,
+      senderUserId: 106,
       receiverUserId: 1,
       status: "pending",
       createdAt: "2026-11-17T13:00:00.000Z",
@@ -72,7 +68,7 @@ function getData(): MockData {
     try {
       return JSON.parse(saved) as MockData;
     } catch {
-      // Restore the initial data if storage is corrupted.
+      // Restore initial data if storage is corrupted.
     }
   }
 
@@ -84,6 +80,43 @@ function getData(): MockData {
 
 function saveData(data: MockData) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function unauthorized() {
+  return HttpResponse.json(
+    {
+      error: {
+        code: "UNAUTHENTICATED",
+        message: "Access token missing or invalid.",
+      },
+    },
+    { status: 401 },
+  );
+}
+
+function apiError(code: string, message: string, status: number) {
+  return HttpResponse.json({ error: { code, message } }, { status });
+}
+
+// Combine registered accounts and demo players.
+function getPlayers(data: MockData): MockPlayer[] {
+  const accounts: MockPlayer[] = mockAccounts.map((account) => ({
+    userId: account.id,
+    username: account.username,
+    rating: account.rating,
+    isOnline: true,
+  }));
+
+  const accountIds = new Set(accounts.map((player) => player.userId));
+
+  return [
+    ...accounts,
+    ...data.players.filter((player) => !accountIds.has(player.userId)),
+  ];
+}
+
+function getPlayer(data: MockData, userId: number) {
+  return getPlayers(data).find((player) => player.userId === userId);
 }
 
 function paginate<T>(items: T[], page: number, limit: number) {
@@ -118,55 +151,60 @@ function getPagination(url: URL, defaultLimit: number) {
 function areFriends(data: MockData, a: number, b: number) {
   return data.friendships.some(
     ([first, second]) =>
-      (first === a && second === b) ||
-      (first === b && second === a)
+      (first === a && second === b) || (first === b && second === a),
   );
 }
 
 function getPendingRequest(data: MockData, a: number, b: number) {
   return data.requests.find(
-    (request) =>
-      request.status === "pending" &&
-      ((request.senderUserId === a && request.receiverUserId === b) ||
-        (request.senderUserId === b && request.receiverUserId === a))
+    (item) =>
+      item.status === "pending" &&
+      ((item.senderUserId === a && item.receiverUserId === b) ||
+        (item.senderUserId === b && item.receiverUserId === a)),
   );
 }
 
 export const friendsHandlers = [
   // GET /friends
   http.get("*/friends", ({ request }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
+
     const pagination = getPagination(new URL(request.url), 5);
 
     if (!pagination) {
-      return HttpResponse.json(
-        { message: "Invalid pagination parameters" },
-        { status: 400 }
+      return apiError(
+        "INVALID_PAGINATION",
+        "Invalid pagination parameters.",
+        400,
       );
     }
 
     const data = getData();
 
     const friends = data.friendships
-      .filter(([a, b]) => a === CURRENT_USER_ID || b === CURRENT_USER_ID)
-      .map(([a, b]) => (a === CURRENT_USER_ID ? b : a))
-      .map((id) => data.players.find((player) => player.userId === id))
+      .filter(([a, b]) => a === account.id || b === account.id)
+      .map(([a, b]) => (a === account.id ? b : a))
+      .map((id) => getPlayer(data, id))
       .filter((player): player is MockPlayer => player !== undefined);
 
-    return HttpResponse.json(paginate(
-      friends,
-      pagination.page,
-      pagination.limit
-    ));
+    return HttpResponse.json(
+      paginate(friends, pagination.page, pagination.limit),
+    );
   }),
 
   // GET /friends/requests
   http.get("*/friends/requests", ({ request }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
+
     const pagination = getPagination(new URL(request.url), 2);
 
     if (!pagination) {
-      return HttpResponse.json(
-        { message: "Invalid pagination parameters" },
-        { status: 400 }
+      return apiError(
+        "INVALID_PAGINATION",
+        "Invalid pagination parameters.",
+        400,
       );
     }
 
@@ -175,62 +213,60 @@ export const friendsHandlers = [
     const requests = data.requests
       .filter(
         (item) =>
-          item.receiverUserId === CURRENT_USER_ID &&
-          item.status === "pending"
+          item.receiverUserId === account.id && item.status === "pending",
       )
       .map((item) => {
-        const sender = data.players.find(
-          (player) => player.userId === item.senderUserId
-        );
+        const sender = getPlayer(data, item.senderUserId);
 
-        return sender
-          ? {
-            requestId: item.requestId,
-            sender: {
-              userId: sender.userId,
-              username: sender.username,
-              rating: sender.rating,
-            },
-            createdAt: item.createdAt,
-          }
-          : null;
+        if (!sender) return null;
+
+        return {
+          requestId: item.requestId,
+          sender: {
+            userId: sender.userId,
+            username: sender.username,
+            rating: sender.rating,
+          },
+          createdAt: item.createdAt,
+        };
       })
       .filter((item) => item !== null);
 
-    return HttpResponse.json(paginate(
-      requests,
-      pagination.page,
-      pagination.limit
-    ));
+    return HttpResponse.json(
+      paginate(requests, pagination.page, pagination.limit),
+    );
   }),
 
   // GET /users/search
   http.get("*/users/search", ({ request }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
+
     const url = new URL(request.url);
-    const username = url.searchParams.get("username")?.trim() ?? "";
+
+    const username =
+      url.searchParams.get("username")?.trim().toLowerCase() ?? "";
+
     const pagination = getPagination(url, 5);
 
     if (!pagination) {
-      return HttpResponse.json(
-        { message: "Invalid pagination parameters" },
-        { status: 400 }
+      return apiError(
+        "INVALID_PAGINATION",
+        "Invalid pagination parameters.",
+        400,
       );
     }
 
     const data = getData();
 
-    const players = data.players
+    const players = getPlayers(data)
       .filter(
         (player) =>
-          player.userId !== CURRENT_USER_ID &&
-          player.username.toLowerCase().includes(username.toLowerCase())
+          player.userId !== account.id &&
+          player.username.toLowerCase().includes(username),
       )
       .map((player) => {
-        const pending = getPendingRequest(
-          data,
-          CURRENT_USER_ID,
-          player.userId
-        );
+        const pending = getPendingRequest(data, account.id, player.userId);
 
         let relationship:
           | "none"
@@ -238,11 +274,11 @@ export const friendsHandlers = [
           | "outgoing_pending"
           | "incoming_pending" = "none";
 
-        if (areFriends(data, CURRENT_USER_ID, player.userId)) {
+        if (areFriends(data, account.id, player.userId)) {
           relationship = "friends";
         } else if (pending) {
           relationship =
-            pending.senderUserId === CURRENT_USER_ID
+            pending.senderUserId === account.id
               ? "outgoing_pending"
               : "incoming_pending";
         }
@@ -255,47 +291,59 @@ export const friendsHandlers = [
         };
       });
 
-    return HttpResponse.json(paginate(
-      players,
-      pagination.page,
-      pagination.limit
-    ));
+    return HttpResponse.json(
+      paginate(players, pagination.page, pagination.limit),
+    );
   }),
 
   // POST /friends/requests
   http.post("*/friends/requests", async ({ request }) => {
-    const body = (await request.json()) as {
-      receiverUserId?: number;
-    };
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
+
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return apiError("INVALID_REQUEST", "Invalid JSON body.", 400);
+    }
+
+    const receiverId =
+      body !== null && typeof body === "object" && "receiverUserId" in body
+        ? body.receiverUserId
+        : undefined;
 
     const data = getData();
-    const receiverId = body.receiverUserId;
 
     if (
       typeof receiverId !== "number" ||
       !Number.isSafeInteger(receiverId) ||
-      !data.players.some((player) => player.userId === receiverId) ||
-      receiverId === CURRENT_USER_ID
+      receiverId === account.id ||
+      !getPlayer(data, receiverId)
     ) {
-      return HttpResponse.json(
-        { message: "Invalid receiver" },
-        { status: 400 }
+      return apiError(
+        "INVALID_RECEIVER",
+        "Invalid friend request receiver.",
+        400,
       );
     }
 
     if (
-      areFriends(data, CURRENT_USER_ID, receiverId) ||
-      getPendingRequest(data, CURRENT_USER_ID, receiverId)
+      areFriends(data, account.id, receiverId) ||
+      getPendingRequest(data, account.id, receiverId)
     ) {
-      return HttpResponse.json(
-        { message: "Friendship or request already exists" },
-        { status: 409 }
+      return apiError(
+        "REQUEST_CONFLICT",
+        "Friendship or request already exists.",
+        409,
       );
     }
 
     const newRequest: MockRequest = {
-      requestId: Math.max(0, ...data.requests.map((r) => r.requestId)) + 1,
-      senderUserId: CURRENT_USER_ID,
+      requestId:
+        Math.max(0, ...data.requests.map((item) => item.requestId)) + 1,
+      senderUserId: account.id,
       receiverUserId: receiverId,
       status: "pending",
       createdAt: new Date().toISOString(),
@@ -304,98 +352,106 @@ export const friendsHandlers = [
     data.requests.push(newRequest);
     saveData(data);
 
-    return HttpResponse.json(newRequest, { status: 201 });
+    return HttpResponse.json(newRequest, {
+      status: 201,
+    });
   }),
 
   // POST /friends/requests/:id/accept
-  http.post(
-    "*/friends/requests/:id/accept",
-    ({ params }) => {
-      const data = getData();
+  http.post("*/friends/requests/:id/accept", ({ request, params }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
 
-      const friendRequest = data.requests.find(
-        (item) =>
-          item.requestId === Number(params.id) &&
-          item.receiverUserId === CURRENT_USER_ID &&
-          item.status === "pending"
+    const data = getData();
+
+    const friendRequest = data.requests.find(
+      (item) =>
+        item.requestId === Number(params.id) &&
+        item.receiverUserId === account.id &&
+        item.status === "pending",
+    );
+
+    if (!friendRequest) {
+      return apiError(
+        "REQUEST_NOT_FOUND",
+        "Pending friend request not found.",
+        404,
       );
-
-      if (!friendRequest) {
-        return HttpResponse.json(
-          { message: "Friend request not found" },
-          { status: 404 }
-        );
-      }
-
-      friendRequest.status = "accepted";
-
-      data.friendships.push([
-        CURRENT_USER_ID,
-        friendRequest.senderUserId,
-      ]);
-
-      saveData(data);
-
-      return HttpResponse.json({
-        requestId: friendRequest.requestId,
-        status: "accepted",
-        friendUserId: friendRequest.senderUserId,
-      });
     }
-  ),
+
+    friendRequest.status = "accepted";
+
+    if (!areFriends(data, account.id, friendRequest.senderUserId)) {
+      data.friendships.push([account.id, friendRequest.senderUserId]);
+    }
+
+    saveData(data);
+
+    return HttpResponse.json({
+      requestId: friendRequest.requestId,
+      status: "accepted",
+      friendUserId: friendRequest.senderUserId,
+    });
+  }),
 
   // POST /friends/requests/:id/decline
-  http.post(
-    "*/friends/requests/:id/decline",
-    ({ params }) => {
-      const data = getData();
+  http.post("*/friends/requests/:id/decline", ({ request, params }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
 
-      const friendRequest = data.requests.find(
-        (item) =>
-          item.requestId === Number(params.id) &&
-          item.receiverUserId === CURRENT_USER_ID &&
-          item.status === "pending"
+    const data = getData();
+
+    const friendRequest = data.requests.find(
+      (item) =>
+        item.requestId === Number(params.id) &&
+        item.receiverUserId === account.id &&
+        item.status === "pending",
+    );
+
+    if (!friendRequest) {
+      return apiError(
+        "REQUEST_NOT_FOUND",
+        "Pending friend request not found.",
+        404,
       );
-
-      if (!friendRequest) {
-        return HttpResponse.json(
-          { message: "Friend request not found" },
-          { status: 404 }
-        );
-      }
-
-      friendRequest.status = "declined";
-      saveData(data);
-
-      return HttpResponse.json({
-        requestId: friendRequest.requestId,
-        status: "declined",
-      });
     }
-  ),
+
+    friendRequest.status = "declined";
+    saveData(data);
+
+    return HttpResponse.json({
+      requestId: friendRequest.requestId,
+      status: "declined",
+    });
+  }),
 
   // DELETE /friends/:userId
-  http.delete("*/friends/:userId", ({ params }) => {
+  http.delete("*/friends/:userId", ({ request, params }) => {
+    const account = getMockUserFromRequest(request);
+    if (!account) return unauthorized();
+
     const friendId = Number(params.userId);
     const data = getData();
 
-    if (!areFriends(data, CURRENT_USER_ID, friendId)) {
-      return HttpResponse.json(
-        { message: "Friend not found" },
-        { status: 404 }
-      );
+    if (
+      !Number.isSafeInteger(friendId) ||
+      !areFriends(data, account.id, friendId)
+    ) {
+      return apiError("FRIEND_NOT_FOUND", "Friend not found.", 404);
     }
 
     data.friendships = data.friendships.filter(
       ([a, b]) =>
         !(
-          (a === CURRENT_USER_ID && b === friendId) ||
-          (a === friendId && b === CURRENT_USER_ID)
-        )
+          (a === account.id && b === friendId) ||
+          (a === friendId && b === account.id)
+        ),
     );
 
     saveData(data);
 
-    return new HttpResponse(null, { status: 204 });
+    return new HttpResponse(null, {
+      status: 204,
+    });
   }),
 ];
