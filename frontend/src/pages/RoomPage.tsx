@@ -1,0 +1,573 @@
+import { useEffect, useRef, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Check,
+  Copy,
+  Crown,
+  Eye,
+  Info,
+  LogOut,
+  Plus,
+  Settings2,
+  UsersRound,
+  X,
+} from "lucide-react";
+
+import RoomConfigForm from "../components/private-room/RoomConfigForm";
+import {
+  getRoom,
+  updateRoom,
+  setPlayerReady,
+  leaveRoom,
+  startMatch,
+} from "../services/roomApi";
+import { getErrorMessage } from "../services/apiError";
+import { useAuth } from "../context/AuthContext";
+
+import type { Room, RoomConfig } from "../types/room";
+
+const avatarColors = [
+  "bg-[#84A98C]",
+  "bg-[#F29A9D]",
+  "bg-[#F2C66D]",
+  "bg-[#A9A0E8]",
+];
+
+export default function RoomPage() {
+  const { roomId } = useParams();
+
+  const { user, authLoading, userLoading } = useAuth();
+  const currentUserId = user?.id ?? null;
+
+  const [room, setRoom] = useState<Room | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showConfig, setShowConfig] = useState(false);
+
+  const [readyLoading, setReadyLoading] = useState(false);
+  const [readyError, setReadyError] = useState<string | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [copied, setCopied] = useState(false);
+
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+
+  const navigate = useNavigate();
+  const leaveRef = useRef(false);
+
+  const savingRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (authLoading || userLoading) {
+      return;
+    }
+
+    async function loadRoom() {
+      setLoading(true);
+      setError(null);
+      setRoom(null);
+
+      try {
+        const id = Number(roomId);
+
+        if (!roomId || !Number.isSafeInteger(id) || id <= 0) {
+          throw new Error("Invalid room ID");
+        }
+
+        if (currentUserId === null) {
+          throw new Error("You must sign in first");
+        }
+
+        const data = await getRoom(id);
+
+        if (!cancelled) {
+          setRoom(data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadRoom();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, currentUserId, authLoading, userLoading]);
+
+  async function toggleReady(playerId: number) {
+    if (!room || playerId !== currentUserId || readyLoading) {
+      return;
+    }
+
+    if (room.status !== "waiting") return;
+
+    const player = room.players.find((player) => player.id === currentUserId);
+
+    if (!player) return;
+
+    setReadyLoading(true);
+    setReadyError(null);
+
+    try {
+      const result = await setPlayerReady(room.roomId, !player.isReady);
+
+      setRoom((previous) => {
+        if (!previous) return previous;
+
+        return {
+          ...previous,
+          players: previous.players.map((player) =>
+            player.id === result.playerId
+              ? { ...player, isReady: result.isReady }
+              : player,
+          ),
+        };
+      });
+    } catch (err) {
+      setReadyError(getErrorMessage(err));
+    } finally {
+      setReadyLoading(false);
+    }
+  }
+
+  async function handleSave(updatedConfig: RoomConfig) {
+    if (!room || room.ownerId !== currentUserId || savingRef.current) {
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+
+    try {
+      const updatedRoom = await updateRoom(room.roomId, updatedConfig);
+
+      setRoom(updatedRoom);
+      setShowConfig(false);
+    } catch (err) {
+      setSaveError(getErrorMessage(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  function openConfig() {
+    setSaveError(null);
+    setShowConfig(true);
+  }
+
+  function closeConfig() {
+    if (savingRef.current) return;
+
+    setShowConfig(false);
+    setSaveError(null);
+  }
+
+  async function copyRoomCode() {
+    if (!room) return;
+
+    try {
+      await navigator.clipboard.writeText(room.roomCode);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  async function handleLeaveRoom() {
+    if (!room || leaveRef.current) return;
+
+    leaveRef.current = true;
+    setLeaveError(null);
+    setLeaving(true);
+
+    try {
+      await leaveRoom(room.roomId);
+
+      navigate("/", { replace: true });
+    } catch (err) {
+      setLeaveError(getErrorMessage(err));
+    } finally {
+      setLeaving(false);
+      leaveRef.current = false;
+    }
+  }
+
+  function handleStartRace() {
+    if (!room) return;
+
+    const isHost = room.ownerId === currentUserId;
+
+    const canStart =
+      room.status === "waiting" &&
+      room.players.length >= 2 &&
+      room.players.every((player) => player.isReady);
+
+    if (!isHost || !canStart) return;
+
+    // TODO: Call the backend Start Race API.
+    console.log("Start Race requested");
+  }
+
+  if (loading || authLoading || userLoading) {
+    return (
+      <section className="flex h-full items-center justify-center">
+        <p className="text-foreground">Loading room...</p>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="flex h-full items-center justify-center px-4">
+        <p role="alert" className="text-center text-red-400">
+          {error}
+        </p>
+      </section>
+    );
+  }
+
+  if (!room) {
+    return (
+      <section className="h-full w-full min-w-0 overflow-y-auto px-4 py-6">
+        <p className="text-foreground">Room not found.</p>
+      </section>
+    );
+  }
+
+  const { players, ownerId, config } = room;
+
+  const isHost = ownerId === currentUserId;
+
+  const canStart =
+    room.status === "waiting" &&
+    players.length >= 2 &&
+    players.every((player) => player.isReady);
+
+  return (
+    <section className="h-full w-full min-w-0 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 lg:py-10">
+      <div className="mx-auto w-full max-w-[1120px] rounded-[18px] border border-border bg-surface/95 p-5 shadow-xl shadow-black/10 sm:p-8 lg:p-10">
+        {/* Room header */}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          {/* Room information */}
+          <div className="flex min-w-0 items-start gap-4">
+            <UsersRound
+              size={44}
+              strokeWidth={1.7}
+              className="mt-1 shrink-0 text-foreground"
+            />
+
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
+                Private Room
+              </h1>
+
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:text-base">
+                <span>Room code:</span>
+
+                <span className="font-semibold tracking-wider text-foreground">
+                  {room.roomCode}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={copyRoomCode}
+                  aria-label="Copy room code"
+                  title="Copy room code"
+                  className="ml-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-brand"
+                >
+                  {copied ? (
+                    <Check size={18} className="text-brand" />
+                  ) : (
+                    <Copy size={18} />
+                  )}
+                </button>
+
+                {copied && (
+                  <span role="status" className="text-xs text-brand">
+                    Copied!
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Room actions */}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Host status */}
+            {isHost && (
+              <span className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E3C37E]/60 bg-background/40 px-3 text-xs font-semibold text-[#E3C37E] sm:text-sm">
+                <Crown size={16} />
+                You are the Host
+              </span>
+            )}
+
+            {/* Configuration */}
+            <button
+              type="button"
+              onClick={openConfig}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-brand/70 px-4 text-sm font-medium text-foreground transition-colors hover:bg-background"
+            >
+              {isHost ? <Settings2 size={17} /> : <Eye size={17} />}
+
+              {isHost ? "Settings" : "View Settings"}
+            </button>
+
+            {/* Leave Room */}
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={handleLeaveRoom}
+              title="Leave Room will be available soon"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-500/70 px-4 text-sm font-medium text-red-400 opacity-70 disabled:cursor-not-allowed"
+            >
+              <LogOut size={17} />
+              {leaving ? "Leaving..." : "Leave Room"}
+            </button>
+          </div>
+        </div>
+
+        {leaveError && (
+          <p role="alert" className="mt-4 text-sm text-red-400">
+            {leaveError}
+          </p>
+        )}
+        <div className="my-7 h-px bg-border" />
+
+        {/* Players heading */}
+        <div className="mb-6 flex items-center gap-3">
+          <UsersRound size={27} strokeWidth={1.7} className="text-foreground" />
+
+          <h2 className="text-xl font-medium text-foreground">
+            Players ({players.length}/{config.maxPlayers})
+          </h2>
+        </div>
+
+        {/* Players grid */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+          {Array.from({ length: config.maxPlayers }, (_, index) => {
+            const player = players[index];
+
+            {
+              /* Empty player slot */
+            }
+            if (!player) {
+              return (
+                <div
+                  key={`empty-${index}`}
+                  className="flex min-h-[110px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-foreground/30 bg-background/20 p-4 text-center"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-full bg-foreground/25 text-foreground">
+                    <Plus size={20} />
+                  </span>
+
+                  <p className="text-sm text-muted-foreground">
+                    Waiting for a player...
+                  </p>
+                </div>
+              );
+            }
+
+            const isCurrentUser = player.id === currentUserId;
+            const isPlayerHost = player.id === ownerId;
+            const isReady = player.isReady;
+
+            const avatarColor =
+              avatarColors[(player.id - 1) % avatarColors.length];
+
+            return (
+              <div
+                key={player.id}
+                className="flex min-h-[110px] min-w-0 items-center gap-3 rounded-xl border border-brand/50 bg-background/30 p-4 transition-colors sm:gap-4 sm:p-5"
+              >
+                {/* Avatar */}
+                <div
+                  className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-xl font-semibold text-primary-foreground sm:size-14 ${avatarColor}`}
+                >
+                  {player.avatarUrl ? (
+                    <img
+                      src={player.avatarUrl}
+                      alt={`${player.name}'s avatar`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{player.name.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+
+                {/* Player information */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate text-sm font-medium text-foreground sm:text-base">
+                      {player.name}
+                      {isCurrentUser && (
+                        <span className="text-[#E3C37E]"> (You)</span>
+                      )}
+                    </p>
+
+                    {isPlayerHost && (
+                      <Crown
+                        size={14}
+                        className="shrink-0 text-[#E3C37E]"
+                        aria-label="Room host"
+                      />
+                    )}
+                  </div>
+
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    {player.rating} rating
+                  </p>
+                </div>
+
+                {/* Ready / Not Ready */}
+                <button
+                  type="button"
+                  disabled={
+                    !isCurrentUser || room.status !== "waiting" || readyLoading
+                  }
+                  onClick={() => toggleReady(player.id)}
+                  aria-pressed={isCurrentUser ? isReady : undefined}
+                  className={`
+                      flex min-h-10 min-w-[92px] shrink-0
+                      items-center justify-center gap-1.5
+                      rounded-lg border px-3 text-xs
+                      font-medium transition-colors sm:text-sm
+                      ${
+                        isReady
+                          ? "border-brand bg-brand text-primary-foreground"
+                          : "border-foreground/40 bg-surface text-foreground"
+                      }
+                      ${
+                        isCurrentUser &&
+                        room.status === "waiting" &&
+                        !readyLoading
+                          ? "cursor-pointer hover:border-primary"
+                          : "cursor-default"
+                      }
+                      disabled:cursor-not-allowed
+                    `}
+                >
+                  {isCurrentUser && readyLoading ? (
+                    "Updating..."
+                  ) : isReady ? (
+                    <>
+                      Ready
+                      <Check size={16} />
+                    </>
+                  ) : (
+                    "Not Ready"
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Ready / Not Ready API error */}
+        {readyError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
+          >
+            {readyError}
+          </p>
+        )}
+
+        <div className="my-8 h-px bg-border" />
+
+        {/* Start Race */}
+        {isHost && (
+          <div className="flex flex-col items-center gap-3">
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={handleStartRace}
+              className="flex h-[54px] w-full max-w-[360px] items-center justify-center rounded-[10px] bg-brand px-6 text-base font-semibold text-primary-foreground transition-colors hover:enabled:bg-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Start Race
+            </button>
+
+            {!canStart && (
+              <p className="flex items-center gap-2 text-center text-sm text-muted-foreground">
+                <Info size={16} className="shrink-0" />
+                {players.length < 2
+                  ? "At least two players are required to start."
+                  : "All players must be ready to start."}
+              </p>
+            )}
+          </div>
+        )}
+
+        {!isHost && (
+          <p className="text-center text-sm text-muted-foreground">
+            Waiting for the host to start the race...
+          </p>
+        )}
+      </div>
+
+      {/* Configuration modal - existing functionality */}
+      {showConfig && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="room-config-title"
+            aria-busy={saving}
+            className="max-h-[90dvh] w-full max-w-[600px] overflow-y-auto rounded-[35px] border border-border bg-surface p-5 sm:p-8"
+          >
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <h2
+                id="room-config-title"
+                className="text-xl font-semibold text-foreground"
+              >
+                {isHost ? "Edit Configuration" : "Room Configuration"}
+              </h2>
+
+              <button
+                type="button"
+                onClick={closeConfig}
+                disabled={saving}
+                aria-label="Close configuration"
+                className="flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-border disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            {saveError && (
+              <p
+                role="alert"
+                className="mb-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
+              >
+                {saveError}
+              </p>
+            )}
+
+            <fieldset disabled={saving} className="min-w-0 disabled:opacity-60">
+              <RoomConfigForm
+                mode={isHost ? "edit" : "view"}
+                initialConfig={config}
+                currentPlayers={players.length}
+                saving={saving}
+                onSave={handleSave}
+              />
+            </fieldset>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
