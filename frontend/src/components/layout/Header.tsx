@@ -25,6 +25,7 @@ export default function Header() {
   const raceRef = useRef<HTMLDivElement>(null);
 
   const {
+    accessToken,
     user: currentUser,
     logout,
   } = useAuth();
