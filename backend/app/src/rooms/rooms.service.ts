@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { CreateRoomDto } from './dto/create-room.dto.js';
-import { playerStatusDto, UpdateRoomDto } from './dto/update-room.dto.js';
+import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
 
 @Injectable()
 export class RoomsService {
-
   constructor(private readonly prisma: PrismaService) { }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
+
+    const user = await this.prisma.user.findUnique({ where: { id } });
+
     let roomCode = generateRoomCode();
 
     while (await this.prisma.room.findUnique({
@@ -19,7 +21,19 @@ export class RoomsService {
       roomCode = generateRoomCode();
     }
 
-    const user = await this.prisma.user.findUnique({ where: { id } });
+    const existingParticipant = await this.prisma.roomParticipant.findFirst({
+      where: {
+        userId: id,
+        room: {
+          status: RoomStatus.WAITING,
+        },
+      },
+    });
+
+    if (existingParticipant) {
+      throw new AppException(400, 'ALREADY_IN_ROOM', `User is already in a room.`);
+    }
+
 
     const room = await this.prisma.room.create({
       data: {
@@ -33,7 +47,7 @@ export class RoomsService {
         status: RoomStatus.WAITING,
       },
     });
-
+    
     const participant = await this.prisma.roomParticipant.create({
       data: {
         roomId: room.id,
@@ -42,7 +56,29 @@ export class RoomsService {
       },
     });
 
-    return await this.findOne(room.id);
+    return {
+      roomId: room.id,
+      roomCode: room.roomCode,
+      ownerId: room.ownerId,
+      status: room.status,
+      config: {
+        paragraphMode: room.paragraphMode,
+        difficulty: room.difficulty,
+        paragraph: room.customParagraph ?? '',
+        maxTime: room.maxTime,
+        maxPlayers: room.maxPlayers,
+      },
+      players: [
+        {
+          id: user?.id,
+          name: user?.username,
+          rating: user?.eloRating,
+          avatar: user?.avatarUrl,
+          isReady: false,
+        },
+      ],
+      currentMatchId: null,
+    };
   }
 
   async findOne(id: number) {
@@ -79,22 +115,25 @@ export class RoomsService {
         maxPlayers: room?.maxPlayers,
       },
       players: room?.participants.map((participant) => ({
-        id: participant.user.id,
-        name: participant.user.username,
-        rating: participant.user.eloRating,
-        avatar: participant.user.avatarUrl,
-        isReady: participant.isReady,
-      })),
+          id: participant.user.id,
+          name: participant.user.username,
+          rating: participant.user.eloRating,
+          avatar: participant.user.avatarUrl,
+          isReady: participant.isReady,
+        })),
       currentMatchId: null,
     };
   }
 
-  async join(updateRoomDto: UpdateRoomDto, userId: number) {
+  async join(updateRoomDto: RoomCodeDto, userId: number) {
     const room = await this.prisma.room.findUnique(
-      { where: { roomCode: updateRoomDto.roomCode } }
+      { where:{roomCode: updateRoomDto.roomCode} }
     );
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
+    }
+    if (room.status === RoomStatus.CLOSED) {
+      throw new AppException(400, 'ROOM_NOT_JOINABLE', `Room is closed.`);
     }
     if (room.maxPlayers <= (await this.prisma.roomParticipant.count({ where: { roomId: room.id } }))) {
       throw new AppException(400, 'ROOM_FULL', `Room is full.`);
@@ -129,12 +168,16 @@ export class RoomsService {
     return await this.findOne(room.id);
   }
 
-  async edit(id: number, updateRoomDto: UpdateRoomDto) {
+  async edit(id: number, updateRoomDto: UpdateRoomDto, userId: number) {
     const room = await this.prisma.room.findUnique({
       where: { id: id }
     });
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
+    }
+
+    if (room.ownerId !== userId) {
+      throw new AppException(403, 'FORBIDDEN', `User is not the owner of the room.`);
     }
 
     const updatedRoom = await this.prisma.room.update({
@@ -216,8 +259,9 @@ export class RoomsService {
       },
     });
     if (roomOwner) {
-      await this.prisma.room.delete({
+      await this.prisma.room.update({
         where: { id },
+        data: { status: RoomStatus.CLOSED },
       });
     }
     return {
@@ -243,7 +287,7 @@ export class RoomsService {
     if (readyParticipantsCount < 2) {
       throw new AppException(400, 'NOT_ENOUGH_PLAYERS', `Not enough players are ready to start the game.`);
     }
-    if (readyParticipantsCount < room.maxPlayers) {
+    if (readyParticipantsCount < await this.prisma.roomParticipant.count({ where: { roomId: id } })) {
       throw new AppException(400, 'NOT_ALL_READY', `Not all players are ready to start the game.`);
     }
     const updatedRoom = await this.prisma.room.update({
