@@ -30,11 +30,11 @@ export class CreateRoomDto {
 
   @Transform(({ value }) =>
     typeof value === 'string'
-      ? value.trim().toUpperCase()
-      : value
-  )
-  @IsEnum(Difficulty)
-  difficulty?: Difficulty;
+        ? value.trim().toUpperCase()
+        : value
+    )
+    @IsEnum(Difficulty)
+    difficulty: Difficulty;
 
   @IsNumber()
   @Min(1)
