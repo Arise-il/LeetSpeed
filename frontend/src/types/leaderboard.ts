@@ -6,7 +6,7 @@ export interface LeaderboardEntry {
 }
 
 export interface Leaderboard {
-  data: LeaderboardEntry[];
+  items: LeaderboardEntry[];
   page: number;
   limit: number;
   total: number;

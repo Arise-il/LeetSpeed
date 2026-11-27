@@ -27,7 +27,7 @@ export default function LeaderboardPage() {
   const isSignedIn = Boolean(accessToken);
   const requiresSignIn = !authLoading && !isSignedIn;
   const loading = authLoading || (!requiresSignIn && !result && !error);
-  const players = requiresSignIn ? [] : (result?.data ?? []);
+  const players = requiresSignIn ? [] : (result?.items ?? []);
 
   useEffect(() => {
     if (authLoading || !isSignedIn) return;
