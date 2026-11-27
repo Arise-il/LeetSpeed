@@ -82,7 +82,7 @@ export default function ProfilePage() {
       icon: averageWpmIcon,
     },
     {
-      label: "Accuracy",
+      label: "Average Accuracy",
       value: accuracy == null ? "Null" : `${accuracy.toFixed(1)}%`,
       icon: accuracyIcon,
     },
