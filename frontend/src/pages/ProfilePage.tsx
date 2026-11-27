@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
 import NotFoundPage from "./NotFoundPage";
 import { EditProfileModal } from '../components/EditProfileModal'
 
@@ -46,6 +47,15 @@ export default function ProfilePage() {
 
 function ProfileView({ userId }: { userId?: number }) {
   const isOwnProfile = userId === undefined;
+  const backToFriends = !isOwnProfile && (
+    <Link
+      to="/friends"
+      className="inline-flex items-center gap-2 self-start rounded-lg px-3 py-2 text-sm text-[#CAD2C5] hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF]"
+    >
+      <ArrowLeft size={18} aria-hidden="true" />
+      Back to friends
+    </Link>
+  );
   const [player, setPlayer] = useState<PlayerProfile | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -77,7 +87,8 @@ function ProfileView({ userId }: { userId?: number }) {
   }
 
   if (!player) return (
-    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]" aria-busy={!loadError}>
+    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]">
+      {backToFriends}
       <p role={loadError ? "alert" : "status"}>{loadError || "Loading profile…"}</p>
       {loadError && <button type="button" className="rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>Retry</button>}
     </div>
@@ -119,6 +130,7 @@ function ProfileView({ userId }: { userId?: number }) {
     >
 
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
+        {backToFriends}
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
           {isOwnProfile && isEditing && (
