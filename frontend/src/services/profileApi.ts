@@ -47,6 +47,23 @@ export async function updateProfile(update: ProfileUpdate): Promise<ProfileUpdat
   return { username: data.username };
 }
 
+export async function uploadProfileAvatar(file: File): Promise<string> {
+  const body = new FormData();
+  body.set("file", file);
+
+  const response = await apiClient("/api/users/me/avatar", {
+    method: "POST",
+    body,
+  });
+  if (!response.ok) await throwApiError(response);
+
+  const data: unknown = await response.json();
+  if (!isObject(data) || typeof data.avatarUrl !== "string" || !data.avatarUrl) {
+    throw new Error("Profile API returned an invalid avatar URL.");
+  }
+  return data.avatarUrl;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

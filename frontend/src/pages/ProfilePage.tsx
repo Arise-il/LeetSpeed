@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { EditProfileModal } from '../components/EditProfileModal'
 
-import { fetchProfile, updateProfile } from "../services/profileApi";
+import { fetchProfile, updateProfile, uploadProfileAvatar } from "../services/profileApi";
 import type { PlayerProfile } from "../types/profile";
 
 import bestWpmIcon from "../assets/profile/best-wpm.svg";
@@ -48,10 +48,16 @@ export default function ProfilePage() {
     return () => controller.abort();
   }, [retry]);
 
-  async function saveProfile(username: string) {
-    // Only display confirmed server data. A rejection keeps the modal open.
-    const updated = await updateProfile({ username });
-    setPlayer((current) => current && { ...current, username: updated.username });
+  async function saveProfile(username: string, avatar: File | null) {
+    if (username !== player?.username) {
+      const updated = await updateProfile({ username });
+      setPlayer((current) => current && { ...current, username: updated.username });
+    }
+
+    if (avatar) {
+      const avatarUrl = await uploadProfileAvatar(avatar);
+      setPlayer((current) => current && { ...current, avatarUrl });
+    }
     setIsEditing(false);
   }
 

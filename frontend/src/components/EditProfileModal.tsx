@@ -5,7 +5,7 @@ type EditProfileModalProps = {
   username: string;
   avatarUrl: string | null;
   onClose: () => void;
-  onSave: (username: string) => Promise<void>;
+  onSave: (username: string, avatar: File | null) => Promise<void>;
 };
 
 
@@ -16,6 +16,7 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
 
   // Draft values only become part of the profile when Save is clicked.
   const [draftName, setDraftName] = useState(username);
+  const [avatar, setAvatar] = useState<File | null>(null);
   const [error, setError] = useState("");
 
   
@@ -39,12 +40,17 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
       return;
     }
 
+    if (avatar && (!["image/jpeg", "image/png", "image/webp"].includes(avatar.type) || avatar.size > 2 * 1024 * 1024)) {
+      setError("Choose a JPG, PNG, or WebP image up to 2 MB.");
+      return;
+    }
+
     if (savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
     setError("");
     try {
-      await onSave(trimmedName);
+      await onSave(trimmedName, avatar);
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "Could not save profile. Please retry.");
     } finally {
@@ -105,6 +111,24 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
             )}
           </div>
 
+          <label htmlFor="profile-avatar" className="text-sm font-medium">
+            Profile image
+          </label>
+          <input
+            id="profile-avatar"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="profile-avatar-help"
+            disabled={isSaving}
+            onChange={(event) => {
+              setAvatar(event.target.files?.[0] ?? null);
+              setError("");
+            }}
+            className="w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#A9C7A6] file:px-3 file:py-2 file:text-[#14282C]"
+          />
+          <p id="profile-avatar-help" className="text-xs text-[#AEACAC]">
+            JPG, PNG, or WebP up to 2 MB.
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
