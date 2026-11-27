@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import NotFoundPage from "./NotFoundPage";
 import { EditProfileModal } from '../components/EditProfileModal'
 
 import { fetchProfile, updateProfile, uploadProfileAvatar } from "../services/profileApi";
@@ -31,6 +33,19 @@ function formatDate(date: string) {
 
 
 export default function ProfilePage() {
+  const { userId } = useParams<"userId">();
+  if (userId === undefined) return <ProfileView key="me" />;
+
+  const id = Number(userId);
+  if (!/^\d+$/.test(userId) || !Number.isSafeInteger(id) || id < 1) {
+    return <NotFoundPage />;
+  }
+
+  return <ProfileView key={id} userId={id} />;
+}
+
+function ProfileView({ userId }: { userId?: number }) {
+  const isOwnProfile = userId === undefined;
   const [player, setPlayer] = useState<PlayerProfile | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -39,14 +54,14 @@ export default function ProfilePage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoadError("");
-    fetchProfile(controller.signal).then((profile) => {
+    fetchProfile(controller.signal, userId).then((profile) => {
       if (!controller.signal.aborted) setPlayer(profile);
     }).catch((error: unknown) => {
       if (!controller.signal.aborted)
         setLoadError(error instanceof Error ? error.message : "Could not load profile.");
     });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, userId]);
 
   async function saveProfile(username: string, avatar: File | null) {
     if (username !== player?.username) {
@@ -106,7 +121,7 @@ export default function ProfilePage() {
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
-          {isEditing && (
+          {isOwnProfile && isEditing && (
             <EditProfileModal
               username={player.username}
               avatarUrl={player.avatarUrl}
@@ -138,13 +153,15 @@ export default function ProfilePage() {
                 </h1>
 
 
-                <button
-                  type="button"
-                  className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
-                  onClick={() => setIsEditing(true)}
-                >
-                  Edit profile
-                </button>
+                {isOwnProfile && (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit profile
+                  </button>
+                )}
               </div>
 
               {/* Country, join date, and rank */}
