@@ -3,29 +3,48 @@ services:
     build:
       context: .
       dockerfile: nginx/dockerfile
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.5
     ports:
-      - "443:8443"   # CHANGED
+      - "443:8443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
       - backend
     networks:
-      - app-network
+      - proxy-network
 
   backend:
     build: ./backend
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
     environment:
       DB_HOST: database
       DB_PORT: 5432
       DB_NAME: transcendence
-      DB_USER: postgres
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USER: app_user
+      DB_PASSWORD: ${APP_DB_PASSWORD}
     depends_on:
       database:
         condition: service_healthy
     networks:
-      - app-network
+    - proxy-network
+    - database-network
 
   database:
     image: postgres:16
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
     environment:
       POSTGRES_DB: transcendence
       POSTGRES_USER: postgres
@@ -38,11 +57,14 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - app-network
+    - database-network
 
 volumes:
   postgres_data:
 
 networks:
-  app-network:
+  proxy-network:
     driver: bridge
+  database-network:
+    driver: bridge
+    internal: true
