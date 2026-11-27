@@ -1,6 +1,9 @@
 import {useRef, useState, useEffect} from "react";
 import type { FormEvent } from "react";
 
+const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxAvatarSize = 2 * 1024 * 1024;
+
 type EditProfileModalProps = {
   username: string;
   avatarUrl: string | null;
@@ -17,7 +20,11 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
   // Draft values only become part of the profile when Save is clicked.
   const [draftName, setDraftName] = useState(username);
   const [avatar, setAvatar] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState("");
   const [error, setError] = useState("");
+  const isCheckingAvatar = avatar !== null && !previewUrl && !avatarError;
+  const displayedAvatarUrl = previewUrl ?? avatarUrl;
 
   
   // A native modal dialog appears above the layout and traps keyboard focus.
@@ -29,9 +36,54 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
       dialog?.close();
     };
   }, []);
-  
+
+  useEffect(() => {
+    if (!avatar) return;
+
+    const url = URL.createObjectURL(avatar);
+    const image = new Image();
+    let isCurrent = true;
+    image.src = url;
+
+    void image.decode().then(
+      () => {
+        if (isCurrent) setPreviewUrl(url);
+      },
+      () => {
+        if (isCurrent) setAvatarError("This image could not be opened. Choose another photo.");
+      },
+    );
+
+    return () => {
+      isCurrent = false;
+      URL.revokeObjectURL(url);
+    };
+  }, [avatar]);
+
+  function chooseAvatar(file: File | null) {
+    setPreviewUrl(null);
+    setAvatarError("");
+    setError("");
+
+    if (file) {
+      if (!avatarTypes.includes(file.type)) {
+        setAvatar(null);
+        setAvatarError("Choose a JPG, PNG, or WebP image.");
+        return;
+      }
+      if (file.size > maxAvatarSize) {
+        setAvatar(null);
+        setAvatarError("Choose an image no larger than 2 MB.");
+        return;
+      }
+    }
+
+    setAvatar(file);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingRef.current || avatarError || isCheckingAvatar) return;
 
     const trimmedName = draftName.trim();
 
@@ -40,12 +92,6 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
       return;
     }
 
-    if (avatar && (!["image/jpeg", "image/png", "image/webp"].includes(avatar.type) || avatar.size > 2 * 1024 * 1024)) {
-      setError("Choose a JPG, PNG, or WebP image up to 2 MB.");
-      return;
-    }
-
-    if (savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
     setError("");
@@ -95,12 +141,11 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
           </button>
         </div>
 
-        {/* Current profile image */}
         <div className="flex flex-col items-center gap-3">
           <div className="size-24 overflow-hidden rounded-full bg-[#CAD2C5]">
-            {avatarUrl ? (
+            {displayedAvatarUrl ? (
               <img
-                src={avatarUrl}
+                src={displayedAvatarUrl}
                 alt="Profile preview"
                 className="h-full w-full object-cover"
               />
@@ -117,18 +162,21 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
           <input
             id="profile-avatar"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-describedby="profile-avatar-help"
+            accept={avatarTypes.join(",")}
+            aria-describedby={avatarError ? "profile-avatar-help profile-avatar-error" : "profile-avatar-help"}
+            aria-invalid={avatarError ? true : undefined}
             disabled={isSaving}
-            onChange={(event) => {
-              setAvatar(event.target.files?.[0] ?? null);
-              setError("");
-            }}
+            onChange={(event) => chooseAvatar(event.target.files?.[0] ?? null)}
             className="w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#A9C7A6] file:px-3 file:py-2 file:text-[#14282C]"
           />
           <p id="profile-avatar-help" className="text-xs text-[#AEACAC]">
             JPG, PNG, or WebP up to 2 MB.
           </p>
+          {avatarError && (
+            <p id="profile-avatar-error" role="alert" className="text-sm text-[#F5A3A3]">
+              {avatarError}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -173,7 +221,7 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
 
           <button
             type="submit"
-            disabled={isSaving || !draftName.trim()}
+            disabled={isSaving || isCheckingAvatar || !!avatarError || !draftName.trim()}
             className="
               rounded-xl bg-[#A9C7A6] px-4 py-2.5
               font-medium text-[#14282C]
