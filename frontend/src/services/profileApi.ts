@@ -2,8 +2,9 @@ import type { PlayerProfile, ProfileUpdate } from "../types/profile";
 import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
-export async function fetchProfile(signal?: AbortSignal): Promise<PlayerProfile> {
-  const response = await apiClient("/api/users/me", { signal });
+export async function fetchProfile(signal?: AbortSignal, userId?: number): Promise<PlayerProfile> {
+  const path = userId === undefined ? "/api/users/me" : `/api/users/${userId}`;
+  const response = await apiClient(path, { signal });
   if (!response.ok) await throwApiError(response);
 
   const data: unknown = await response.json();
