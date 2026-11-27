@@ -68,30 +68,32 @@ export default function ProfilePage() {
     </div>
   );
 
+  const accuracy = player.stats?.accuracy;
+  const recentGames = player.recentGames;
   const stats = [
     {
       label: "Best WPM",
-      value: player.stats.bestWpm,
+      value: player.stats?.bestWpm ?? "Null",
       icon: bestWpmIcon,
     },
     {
       label: "Average WPM",
-      value: player.stats.averageWpm,
+      value: player.stats?.averageWpm ?? "Null",
       icon: averageWpmIcon,
     },
     {
-      label: "Accuracy",
-      value: `${player.stats.accuracy.toFixed(1)}%`,
+      label: "Average Accuracy",
+      value: accuracy == null ? "Null" : `${accuracy.toFixed(1)}%`,
       icon: accuracyIcon,
     },
     {
       label: "Races won",
-      value: player.stats.racesWon,
+      value: player.stats?.wins ?? "Null",
       icon: trophyIcon,
     },
     {
       label: "Total races",
-      value: player.stats.totalRaces,
+      value: player.stats?.matchesPlayed ?? "Null",
       icon: totalRacesIcon,
     },
   ];
@@ -118,12 +120,12 @@ export default function ProfilePage() {
               {player.avatarUrl ? (
                 <img
                   src={player.avatarUrl}
-                  alt={`${player.displayName}'s avatar`}
+                  alt={`${player.username}'s avatar`}
                   className="h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-4xl font-semibold text-[#1D3438]">
-                  {player.displayName.charAt(0).toUpperCase()}
+                  {player.username.charAt(0).toUpperCase()}
                 </div>
               )}
             </div>
@@ -132,7 +134,7 @@ export default function ProfilePage() {
               {/* Name and edit button */}
               <div className="flex min-w-0 flex-col items-center justify-center text-center sm:items-start sm:text-left lg:pr-6">
                 <h1 className="max-w-full text-2xl text-white [overflow-wrap:anywhere] xl:text-4xl">
-                  {player.displayName}
+                  {player.username}
                 </h1>
 
                 <p className="mt-2 max-w-full text-base text-[#898989] [overflow-wrap:anywhere] xl:text-xl">
@@ -157,7 +159,7 @@ export default function ProfilePage() {
                     className="size-8 shrink-0 object-contain xl:size-10"
                   />
                   <span className="min-w-0 break-words">
-                    {player.country.name}
+                    {player.country?.name ?? "Null"}
                   </span>
                 </div>
 
@@ -169,9 +171,11 @@ export default function ProfilePage() {
                   />
                   <span className="min-w-0">
                     Joined{" "}
-                    <time dateTime={player.joinedAt}>
-                      {formatDate(player.joinedAt)}
-                    </time>
+                    {player.createdAt ? (
+                      <time dateTime={player.createdAt}>
+                        {formatDate(player.createdAt)}
+                      </time>
+                    ) : "Null"}
                   </span>
                 </div>
 
@@ -183,7 +187,7 @@ export default function ProfilePage() {
                   />
                   <span className="min-w-0">
                     <strong>
-                      #{player.globalRank.toLocaleString("en-US")}
+                      {player.globalRank == null ? "Null" : `#${player.globalRank.toLocaleString("en-US")}`}
                     </strong>{" "}
                     Global Rank
                   </span>
@@ -269,7 +273,7 @@ export default function ProfilePage() {
                 </thead>
               
                 <tbody>
-                  {player.recentGames.slice(0, 10).map((game) => (
+                  {recentGames?.slice(0, 10).map((game) => (
                     <tr
                       key={game.id}
                       className="border-b border-[#40595B]"
@@ -312,13 +316,13 @@ export default function ProfilePage() {
                     </tr>
                   ))}
 
-                  {player.recentGames.length === 0 && (
+                  {!recentGames?.length && (
                     <tr>
                       <td
                         colSpan={4}
                         className="px-4 py-10 text-center text-[#AEACAC]"
                       >
-                        No games played yet.
+                        {recentGames == null ? "Null" : "No games played yet."}
                       </td>
                     </tr>
                   )}
