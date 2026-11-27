@@ -34,4 +34,4 @@ export interface PlayerProfile {
 }
 
 
-export type ProfileUpdate = Pick<PlayerProfile, "displayName" | "avatarUrl">;
+export type ProfileUpdate = Pick<PlayerProfile, "username">;

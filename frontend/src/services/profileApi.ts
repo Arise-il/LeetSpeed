@@ -1,8 +1,10 @@
 import type { PlayerProfile, ProfileUpdate } from "../types/profile";
+import { apiClient } from "./apiClient";
+import { throwApiError } from "./apiError";
 
 const endpoint = import.meta.env.VITE_PROFILE_API_URL;
 
-async function requestProfile(method: "GET" | "PATCH", update?: ProfileUpdate, signal?: AbortSignal): Promise<PlayerProfile> {
+export async function fetchProfile(signal?: AbortSignal): Promise<PlayerProfile> {
   if (!endpoint) throw new Error("Set VITE_PROFILE_API_URL in .env.local and restart Vite.");
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -12,10 +14,8 @@ async function requestProfile(method: "GET" | "PATCH", update?: ProfileUpdate, s
   const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
   try {
     const response = await fetch(endpoint, {
-      method,
       signal: controller.signal,
-      headers: { Accept: "application/json", ...(update ? { "Content-Type": "application/json" } : {}) },
-      ...(update ? { body: JSON.stringify(update) } : {}),
+      headers: { Accept: "application/json" },
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
@@ -26,7 +26,7 @@ async function requestProfile(method: "GET" | "PATCH", update?: ProfileUpdate, s
     if (!isPlayerProfile(data)) throw new Error("Profile API returned invalid profile data.");
     return data;
   } catch (error) {
-    if (timedOut) throw new Error("Profile request timed out. Please retry; if saving, the change may already have reached the server.");
+    if (timedOut) throw new Error("Profile request timed out. Please retry.");
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -34,8 +34,35 @@ async function requestProfile(method: "GET" | "PATCH", update?: ProfileUpdate, s
   }
 }
 
-export const fetchProfile = (signal?: AbortSignal) => requestProfile("GET", undefined, signal);
-export const updateProfile = (update: ProfileUpdate) => requestProfile("PATCH", update);
+export async function updateProfile(update: ProfileUpdate): Promise<ProfileUpdate> {
+  const response = await apiClient("/api/users/me", {
+    method: "PATCH",
+    body: JSON.stringify(update),
+  });
+  if (!response.ok) await throwApiError(response);
+  const data: unknown = await response.json();
+  if (!isObject(data) || typeof data.username !== "string") {
+    throw new Error("Profile API returned an invalid username.");
+  }
+  return { username: data.username };
+}
+
+export async function uploadProfileAvatar(file: File): Promise<string> {
+  const body = new FormData();
+  body.set("file", file);
+
+  const response = await apiClient("/api/users/me/avatar", {
+    method: "POST",
+    body,
+  });
+  if (!response.ok) await throwApiError(response);
+
+  const data: unknown = await response.json();
+  if (!isObject(data) || typeof data.avatarUrl !== "string" || !data.avatarUrl) {
+    throw new Error("Profile API returned an invalid avatar URL.");
+  }
+  return data.avatarUrl;
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
