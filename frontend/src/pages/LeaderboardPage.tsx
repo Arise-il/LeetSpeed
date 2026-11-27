@@ -7,7 +7,7 @@ import bronzeIcon from "../assets/leaderboard/bronze.svg";
 import { fetchLeaderboard } from "../services/leaderboardApi";
 import type { Leaderboard, Mode } from "../types/leaderboard";
 
-const modes: Mode[] = ["15s", "30s", "60s"];
+const mode: Mode = "15s";
 const podiumColors = ["#D4AF37", "#C0C0C0", "#CD7F32"];
 
 // Trophy images and rank colors for first, second, and third place
@@ -18,8 +18,6 @@ const podium = [
 ];
 
 export default function LeaderboardPage() {
-  // Changing the selected mode displays its corresponding player list.
-  const [mode, setMode] = useState<Mode>("15s");
   const [result, setResult] = useState<Leaderboard | null>(null);
   const [failure, setFailure] = useState<{ mode: Mode; message: string } | null>(null);
   const [retry, setRetry] = useState(0);
@@ -37,7 +35,7 @@ export default function LeaderboardPage() {
       if (!controller.signal.aborted) setFailure({ mode, message: error instanceof Error ? error.message : "Could not load leaderboard." });
     });
     return () => controller.abort();
-  }, [mode, retry]);
+  }, [retry]);
 
   return (
     // Fill the space provided by MainLayout and leave 10px above the footer.
@@ -45,7 +43,7 @@ export default function LeaderboardPage() {
       aria-labelledby="leaderboard-title"
       className="flex min-h-0 w-full flex-1 flex-col items-center px-4 pb-[10px] pt-3 text-[#CAD2C5]"
     >
-      {/* Page heading and controls remain outside the scrollable table */}
+      {/* Page heading remains outside the scrollable table */}
       <div className="flex shrink-0 flex-col items-center text-center">
         <h1
           id="leaderboard-title"
@@ -58,32 +56,6 @@ export default function LeaderboardPage() {
           See the fastest typists and compare results.
         </p>
 
-        {/* Duration selector: highlight and announce the selected mode */}
-        <div
-          role="group"
-          aria-label="Leaderboard duration"
-          className="
-            mt-4 flex h-9 w-full max-w-[240px] shrink-0
-            rounded-xl border border-[#354F52] bg-[#1D3438]
-            sm:h-10 sm:max-w-[280px]
-          "
-        >
-          {modes.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={mode === item}
-              onClick={() => { if (item !== mode) { setResult(null); setFailure(null); setMode(item); } }}
-              className={`flex-1 rounded-[13px] text-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A9C7A6] ${
-                mode === item
-                  ? "bg-[#A9C7A6] text-[#0E181B]"
-                  : "text-[#CAD2C5] hover:bg-white/5"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Rounded panel expands into the remaining available height */}
@@ -101,17 +73,15 @@ export default function LeaderboardPage() {
               Global Leaderboard
             </h2>
             <p className="text-xs text-[#898989] sm:text-sm">
-              Top typists · {mode}
+              Top typists
             </p>
           </div>
         </div>
 
-        {/* Scroll vertically through players and horizontally on narrow screens.
-            Changing the key resets the scroll position when the mode changes. */}
+        {/* Scroll vertically through players and horizontally on narrow screens. */}
         <div
-          key={mode}
           role="region"
-          aria-label={`${mode} leaderboard results`}
+          aria-label="Leaderboard results"
           aria-busy={loading}
           tabIndex={0}
           className="isolate mt-2 min-h-0 w-full flex-1 overflow-auto"
@@ -123,22 +93,21 @@ export default function LeaderboardPage() {
           <table className="w-full min-w-[540px] table-fixed border-separate border-spacing-0">
             {/* Describe the table for screen readers */}
             <caption className="sr-only">
-              {mode} leaderboard — {players.length} players
+              Leaderboard — {players.length} players
             </caption>
 
             {/* Keep column widths consistent across the header and player rows */}
             <colgroup>
               <col className="w-[15%]" />
-              <col className="w-[34%]" />
-              <col className="w-[19%]" />
-              <col className="w-[18%]" />
-              <col className="w-[14%]" />
+              <col className="w-[42%]" />
+              <col className="w-[21%]" />
+              <col className="w-[22%]" />
             </colgroup>
 
             {/* Individual header cells stay above the rows during scrolling */}
             <thead>
               <tr>
-                {["#", "Player", "WPM", "Accuracy", "Mode"].map((label) => (
+                {["#", "Player", "WPM", "Accuracy"].map((label) => (
                   <th
                     key={label}
                     scope="col"
@@ -152,11 +121,11 @@ export default function LeaderboardPage() {
               </tr>
             </thead>
 
-            {/* Player results for the selected duration */}
+            {/* Player results */}
             <tbody>
               {(loading || error || players.length === 0) && (
-                <tr><td colSpan={5} className="px-4 py-10 text-center text-[#CAD2C5]">
-                  <p role={error ? "alert" : "status"}>{error || (loading ? "Loading leaderboard…" : "No scores yet for this mode.")}</p>
+                <tr><td colSpan={4} className="px-4 py-10 text-center text-[#CAD2C5]">
+                  <p role={error ? "alert" : "status"}>{error || (loading ? "Loading leaderboard…" : "No scores yet.")}</p>
                   {error && <button type="button" className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setFailure(null); setRetry(value => value + 1); }}>Retry</button>}
                 </td></tr>
               )}
@@ -224,15 +193,6 @@ export default function LeaderboardPage() {
                       }`}
                     >
                       {player.accuracy.toFixed(1)}%
-                    </td>
-
-                    {/* Duration associated with these results */}
-                    <td
-                      className={`px-3 font-bold ${
-                        medal ? "" : "border-b border-[#354F52]"
-                      }`}
-                    >
-                      {mode}
                     </td>
                   </tr>
                 );
