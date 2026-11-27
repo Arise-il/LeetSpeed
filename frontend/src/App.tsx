@@ -1,0 +1,61 @@
+import { Routes, Route } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+
+import MainLayout from "./layouts/MainLayout";
+import ProtectedRoutes from "./components/auth/ProtectedRoutes";
+
+import HomePage from "./pages/HomePage";
+import SignInPage from "./pages/SignInPage";
+import SignUpPage from "./pages/SignUpPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import PlacementTestsPage from "./pages/PlacementTestsPage";
+import LeaderboardPage from "./pages/LeaderboardPage";
+import About from "./pages/AboutPage";
+import ProfilePage from "./pages/ProfilePage";
+import SettingsPage from "./pages/SettingsPage";
+import PrivateRacePage from "./pages/PrivateRacePage";
+import RoomPage from "./pages/RoomPage";
+import QuickRacePage from "./pages/QuickRacePage";
+import MatchFoundPage from "./pages/MatchFoundPage";
+import MatchPage from "./pages/MatchPage";
+import RacePage from "./pages/RacePage";
+import FriendsPage from "./pages/FriendsPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import GoogleCallback from "./components/auth/GoogleCallback";
+
+export default function App() {
+  const navigate = useNavigate();
+
+  return (
+    <Routes>
+      <Route element={<MainLayout />}>
+        {/* Public routes */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<SignInPage />} />
+        <Route path="/register" element={<SignUpPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/auth/google/callback" element={<GoogleCallback />} />
+
+        {/* Protected routes */}
+        <Route element={<ProtectedRoutes />}>
+          <Route path="/placement-tests" element={<PlacementTestsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/race/private/create" element={<PrivateRacePage />} />
+          <Route path="/room/:roomId" element={<RoomPage />} />
+          <Route path="/race/quick" element={<QuickRacePage />} />
+          <Route path="/match-found" element={<MatchFoundPage />} />
+          <Route path="/match/:matchId" element={<MatchPage />} />
+        </Route>
+
+        {/* to test the race page */}
+        <Route path="/race" element={<RacePage onExit={() => navigate("/")} />} />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
