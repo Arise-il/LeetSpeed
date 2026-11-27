@@ -137,9 +137,6 @@ export default function ProfilePage() {
                   {player.username}
                 </h1>
 
-                <p className="mt-2 max-w-full text-base text-[#898989] [overflow-wrap:anywhere] xl:text-xl">
-                  @{player.username}
-                </p>
 
                 <button
                   type="button"
