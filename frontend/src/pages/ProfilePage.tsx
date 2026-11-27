@@ -48,10 +48,10 @@ export default function ProfilePage() {
     return () => controller.abort();
   }, [retry]);
 
-  async function saveProfile(displayName: string, avatarUrl: string | null) {
+  async function saveProfile(username: string) {
     // Only display confirmed server data. A rejection keeps the modal open.
-    const updated = await updateProfile({ displayName, avatarUrl });
-    setPlayer(updated);
+    const updated = await updateProfile({ username });
+    setPlayer((current) => current && { ...current, username: updated.username });
     setIsEditing(false);
   }
 
@@ -100,7 +100,7 @@ export default function ProfilePage() {
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
           {isEditing && (
             <EditProfileModal
-              displayName={player.displayName}
+              username={player.username}
               avatarUrl={player.avatarUrl}
               onClose={() => setIsEditing(false)}
               onSave={saveProfile}
