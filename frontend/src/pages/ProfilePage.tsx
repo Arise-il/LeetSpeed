@@ -266,7 +266,7 @@ function ProfileView({ userId }: { userId?: number }) {
                 Recent activity
               </h2>
               <p className="mt-1 text-sm text-[#898989] sm:text-base">
-                Your last 10 games
+                last 10 games
               </p>
             </div>
           </div>
