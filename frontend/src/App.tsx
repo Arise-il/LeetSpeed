@@ -42,6 +42,7 @@ export default function App() {
         <Route element={<ProtectedRoutes />}>
           <Route path="/placement-tests" element={<PlacementTestsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/:userId" element={<ProfilePage />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/race/private/create" element={<PrivateRacePage />} />

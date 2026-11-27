@@ -14,24 +14,20 @@ export interface GameResult {
 
 export interface PlayerProfile {
   id: number;
-  displayName: string;
   username: string;
   avatarUrl: string | null;
-  country: {
-    name: string;
-    code: string;
-  };
-  joinedAt: string;
-  globalRank: number;
-  stats: {
-    bestWpm: number;
-    averageWpm: number;
-    accuracy: number;
-    racesWon: number;
-    totalRaces: number;
-  };
-  recentGames: GameResult[];
+  country?: { name: string } | null;
+  createdAt?: string | null;
+  globalRank?: number | null;
+  stats?: {
+    bestWpm?: number | null;
+    averageWpm?: number | null;
+    accuracy?: number | null;
+    wins?: number | null;
+    matchesPlayed?: number | null;
+  } | null;
+  recentGames?: GameResult[] | null;
 }
 
 
-export type ProfileUpdate = Pick<PlayerProfile, "displayName" | "avatarUrl">;
+export type ProfileUpdate = Pick<PlayerProfile, "username">;

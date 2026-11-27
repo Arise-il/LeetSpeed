@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import {
   getFriends,
@@ -21,12 +22,6 @@ import type {
 } from "../types/friends";
 
 type ActivePanel = "friends" | "requests";
-
-type ProfilePreview = {
-  userId: number;
-  username: string;
-  rating: number;
-};
 
 function getPageLimits() {
   if (typeof window === "undefined") {
@@ -101,77 +96,6 @@ function PlayerAvatar({ username }: { username: string }) {
   );
 }
 
-function ProfileModal({
-  player,
-  onClose,
-}: {
-  player: ProfilePreview;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-
-    window.addEventListener("keydown", handleEscape);
-
-    return () => {
-      window.removeEventListener("keydown", handleEscape);
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="friend-profile-title"
-        className="w-full max-w-sm rounded-2xl border border-[#456F68] bg-[#14282C] p-6 text-[#D9D9D9] shadow-xl"
-      >
-        <div className="flex items-start justify-between">
-          <h2 id="friend-profile-title" className="text-xl font-semibold">
-            Player Profile
-          </h2>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close profile"
-            className="text-xl text-[#898989] hover:text-white"
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="mt-6 flex flex-col items-center gap-3">
-          <div className="flex size-20 items-center justify-center rounded-full bg-[#84A98C] text-3xl font-semibold text-[#14282C]">
-            {getInitial(player.username)}
-          </div>
-
-          <h3 className="text-2xl font-semibold">{player.username}</h3>
-
-          <p className="text-[#A9C7A6]">
-            {player.rating} rating
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-7 w-full rounded-lg border border-[#456F68] py-3 transition hover:bg-[#20373B]"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function FriendsPage() {
   const [limits, setLimits] = useState(getPageLimits);
 
@@ -198,9 +122,6 @@ export default function FriendsPage() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const [selectedPlayer, setSelectedPlayer] =
-    useState<ProfilePreview | null>(null);
 
   const isSearching = search.trim().length > 0;
 
@@ -355,7 +276,7 @@ export default function FriendsPage() {
     }
   }
 
-  function handleRemove(player: ProfilePreview) {
+  function handleRemove(player: Pick<Friend, "userId" | "username">) {
     const confirmed = window.confirm(
       `Remove ${player.username} from your friends?`
     );
@@ -456,13 +377,12 @@ export default function FriendsPage() {
 
                       {player.relationship === "friends" ? (
                         <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPlayer(player)}
+                          <Link
+                            to={`/profile/${player.userId}`}
                             className="rounded-lg border border-[#84A98C] px-3 py-2 text-xs text-[#A9C7A6] transition hover:bg-[#84A98C]/10"
                           >
                             View Profile
-                          </button>
+                          </Link>
 
                           <button
                             type="button"
@@ -587,13 +507,12 @@ export default function FriendsPage() {
                           </div>
 
                           <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedPlayer(friend)}
+                            <Link
+                              to={`/profile/${friend.userId}`}
                               className="rounded-lg border border-[#84A98C] px-3 py-2 text-xs text-[#A9C7A6] transition hover:bg-[#84A98C]/10"
                             >
                               View Profile
-                            </button>
+                            </Link>
 
                             <button
                               type="button"
@@ -737,13 +656,6 @@ export default function FriendsPage() {
         )}
       </div>
 
-      {/* Profile preview */}
-      {selectedPlayer && (
-        <ProfileModal
-          player={selectedPlayer}
-          onClose={() => setSelectedPlayer(null)}
-        />
-      )}
     </div>
   );
 }

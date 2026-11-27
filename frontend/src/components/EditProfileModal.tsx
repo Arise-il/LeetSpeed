@@ -1,25 +1,30 @@
 import {useRef, useState, useEffect} from "react";
-import type { FormEvent, ChangeEvent } from "react";
+import type { FormEvent } from "react";
+
+const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxAvatarSize = 2 * 1024 * 1024;
 
 type EditProfileModalProps = {
-  displayName: string;
+  username: string;
   avatarUrl: string | null;
   onClose: () => void;
-  onSave: (displayName: string, avatarUrl: string | null) => Promise<void>;
+  onSave: (username: string, avatar: File | null) => Promise<void>;
 };
 
 
-export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: EditProfileModalProps) {
+export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: EditProfileModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const imageRequest = useRef(0);
   const savingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Draft values only become part of the profile when Save is clicked.
-  const [draftName, setDraftName] = useState(displayName);
-  const [draftAvatar, setDraftAvatar] = useState(avatarUrl);
+  const [draftName, setDraftName] = useState(username);
+  const [avatar, setAvatar] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState("");
   const [error, setError] = useState("");
-  const [isReadingImage, setIsReadingImage] = useState(false);
+  const isCheckingAvatar = avatar !== null && !previewUrl && !avatarError;
+  const displayedAvatarUrl = previewUrl ?? avatarUrl;
 
   
   // A native modal dialog appears above the layout and traps keyboard focus.
@@ -28,28 +33,70 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
     dialog?.showModal();
 
     return () => {
-      // Ignore pending image reads after the popup closes.
-      imageRequest.current += 1;
       dialog?.close();
     };
   }, []);
-  
+
+  useEffect(() => {
+    if (!avatar) return;
+
+    const url = URL.createObjectURL(avatar);
+    const image = new Image();
+    let isCurrent = true;
+    image.src = url;
+
+    void image.decode().then(
+      () => {
+        if (isCurrent) setPreviewUrl(url);
+      },
+      () => {
+        if (isCurrent) setAvatarError("This image could not be opened. Choose another photo.");
+      },
+    );
+
+    return () => {
+      isCurrent = false;
+      URL.revokeObjectURL(url);
+    };
+  }, [avatar]);
+
+  function chooseAvatar(file: File | null) {
+    setPreviewUrl(null);
+    setAvatarError("");
+    setError("");
+
+    if (file) {
+      if (!avatarTypes.includes(file.type)) {
+        setAvatar(null);
+        setAvatarError("Choose a JPG, PNG, or WebP image.");
+        return;
+      }
+      if (file.size > maxAvatarSize) {
+        setAvatar(null);
+        setAvatarError("Choose an image no larger than 2 MB.");
+        return;
+      }
+    }
+
+    setAvatar(file);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingRef.current || avatarError || isCheckingAvatar) return;
 
     const trimmedName = draftName.trim();
 
-    if (!trimmedName) {
-      setError("Please enter a display name.");
+    if (trimmedName.length < 3 || trimmedName.length > 30) {
+      setError("Enter a username between 3 and 30 characters.");
       return;
     }
 
-    if (isReadingImage || savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
     setError("");
     try {
-      await onSave(trimmedName, draftAvatar);
+      await onSave(trimmedName, avatar);
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "Could not save profile. Please retry.");
     } finally {
@@ -58,53 +105,6 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
     }
   }
 
-  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-
-    if (!file) return;
-
-    // Ignore any earlier image read if another file is selected.
-    const requestId = ++imageRequest.current;
-    setError("");
-    setIsReadingImage(false);
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Choose a JPG, PNG, or WebP image.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Choose an image smaller than 5 MB.");
-      return;
-    }
-
-    setIsReadingImage(true);
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (requestId !== imageRequest.current) return;
-
-      if (typeof reader.result === "string") {
-        setDraftAvatar(reader.result);
-      } else {
-        setError("Could not read this image. Please try another.");
-      }
-
-      setIsReadingImage(false);
-    };
-
-    reader.onerror = () => {
-      if (requestId !== imageRequest.current) return;
-
-      setError("Could not read this image. Please try another.");
-      setIsReadingImage(false);
-    };
-
-    reader.readAsDataURL(file);
-  }
-  
   return (
     <dialog
         ref={dialogRef}
@@ -141,12 +141,11 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
           </button>
         </div>
 
-        {/* Preview the selected image before saving */}
         <div className="flex flex-col items-center gap-3">
           <div className="size-24 overflow-hidden rounded-full bg-[#CAD2C5]">
-            {draftAvatar ? (
+            {displayedAvatarUrl ? (
               <img
-                src={draftAvatar}
+                src={displayedAvatarUrl}
                 alt="Profile preview"
                 className="h-full w-full object-cover"
               />
@@ -157,37 +156,32 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
             )}
           </div>
 
-          <label
-            htmlFor="profile-image"
-            className="text-sm font-medium"
-          >
+          <label htmlFor="profile-avatar" className="text-sm font-medium">
             Profile image
           </label>
-
           <input
-            disabled={isSaving}
-            id="profile-image"
+            id="profile-avatar"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleImageChange}
-            aria-describedby="profile-image-help"
-            className="
-              w-full min-w-0 text-sm text-[#CAD2C5]
-              file:mr-3 file:rounded-lg file:border-0
-              file:bg-[#A9C7A6] file:px-3 file:py-2
-              file:text-[#14282C]
-            "
+            accept={avatarTypes.join(",")}
+            aria-describedby={avatarError ? "profile-avatar-help profile-avatar-error" : "profile-avatar-help"}
+            aria-invalid={avatarError ? true : undefined}
+            disabled={isSaving}
+            onChange={(event) => chooseAvatar(event.target.files?.[0] ?? null)}
+            className="w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#A9C7A6] file:px-3 file:py-2 file:text-[#14282C]"
           />
-
-          <p id="profile-image-help" className="text-xs text-[#AEACAC]">
-            JPG, PNG, or WebP. Maximum 5 MB.
+          <p id="profile-avatar-help" className="text-xs text-[#AEACAC]">
+            JPG, PNG, or WebP up to 2 MB.
           </p>
+          {avatarError && (
+            <p id="profile-avatar-error" role="alert" className="text-sm text-[#F5A3A3]">
+              {avatarError}
+            </p>
+          )}
         </div>
 
-        {/* Editable display name; the username stays unchanged */}
         <div className="flex flex-col gap-2">
           <label htmlFor="profile-name" className="text-sm font-medium">
-            Display name
+            Username
           </label>
 
           <input
@@ -197,8 +191,9 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
             value={draftName}
             onChange={(event) => setDraftName(event.target.value)}
             required
-            maxLength={40}
-            autoComplete="nickname"
+            minLength={3}
+            maxLength={30}
+            autoComplete="username"
             className="
               w-full rounded-xl border border-[#40595B]
               bg-[#14282C] px-4 py-3 text-base text-[#CAD2C5]
@@ -226,7 +221,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
 
           <button
             type="submit"
-            disabled={isSaving || isReadingImage || !draftName.trim()}
+            disabled={isSaving || isCheckingAvatar || !!avatarError || !draftName.trim()}
             className="
               rounded-xl bg-[#A9C7A6] px-4 py-2.5
               font-medium text-[#14282C]
@@ -234,7 +229,7 @@ export function EditProfileModal({ displayName, avatarUrl, onClose, onSave, }: E
               disabled:cursor-not-allowed disabled:opacity-50
             "
           >
-            {isSaving ? "Saving…" : isReadingImage ? "Reading image…" : "Save changes"}
+            {isSaving ? "Saving…" : "Save changes"}
           </button>
         </div>
         </form>
