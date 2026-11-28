@@ -1,3 +1,7 @@
+ifeq ($(wildcard .env),)
+$(error .env file not found. Create it using: cp .env.example .env)
+endif
+
 .PHONY: all npmi pgenrate pstudio up logs stop down fclean
 
 all: npmi pgenrate up
@@ -9,7 +13,7 @@ pgenrate:
 	npx prisma generate
 
 pstudio:
-	npx prisma studio 
+	npx prisma studio
 
 up:
 	docker compose up -d
