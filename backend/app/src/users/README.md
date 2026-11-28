@@ -16,6 +16,7 @@ and served by the app at `/uploads`.
 
 | Method | Path | Auth | Role | What it does |
 |---|---|---|---|---|
+| GET | `/api/profile` | Bearer token | User | Returns the caller’s profile, race stats, and recent games |
 | GET | `/api/users` | Bearer token | Admin | Paginated search of public user data |
 | GET | `/api/users/me` | Bearer token | User | Returns the caller’s full profile |
 | PATCH | `/api/users/me` | Bearer token | User | Changes the caller’s username |
@@ -31,6 +32,51 @@ Optional query: `page` (default `1`), `limit` (default `20`, maximum `100`),
 Rows include `id`, `username`, `avatarUrl`, `eloRating`, and basic match stats; they
 do not include email or credential fields. Errors: `401 UNAUTHENTICATED`,
 `403 INSUFFICIENT_PERMISSIONS`, `400 VALIDATION_ERROR`.
+
+### `GET /api/profile`
+
+Returns the authenticated caller’s `id`, `username`, `avatarUrl`, `joinedAt`,
+`eloRating`, and `globalRank`, plus `stats` and the ten most recent finished
+`recentGames`. The caller ID comes only from the access token. Match statistics
+include finished participations only; an account with no finished races receives
+zero values and an empty recent-games list. `globalRank` orders equal Elo ratings
+by ascending user ID. A recent game’s `mode` is its room time limit formatted in
+seconds (for example, `30s`), and difficulty uses lowercase enum values or `null`
+for custom rooms. The current schema has no numbers or punctuation settings, so
+those two recent-game flags are returned as `false`. Errors: `401 UNAUTHENTICATED`,
+`404 NOT_FOUND`.
+
+Example response:
+
+```json
+{
+  "id": 42,
+  "username": "ilyas",
+  "avatarUrl": null,
+  "joinedAt": "2026-09-23T12:00:00.000Z",
+  "eloRating": 1000,
+  "globalRank": 200,
+  "stats": {
+    "bestWpm": 225,
+    "averageWpm": 156,
+    "averageaccuracy": 98.2,
+    "racesWon": 50,
+    "totalRaces": 420
+  },
+  "recentGames": [
+    {
+      "id": 10,
+      "playedAt": "2026-11-09T14:30:00.000Z",
+      "mode": "30s",
+      "difficulty": "easy",
+      "numbers": false,
+      "punctuation": false,
+      "wpm": 120,
+      "accuracy": 99.1
+    }
+  ]
+}
+```
 
 ### `GET /api/users/me`
 
