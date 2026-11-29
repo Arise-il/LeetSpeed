@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
 import { RoomsService } from './rooms.service.js';
 import { CreateRoomDto } from './dto/create-room.dto.js';
-import { playerStatusDto, UpdateRoomDto } from './dto/update-room.dto.js';
+import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 
@@ -14,23 +14,22 @@ export class RoomsController {
 
   @Post('create')
   async create(@Body() createRoomDto: CreateRoomDto, @Req() req: AuthenticatedRequest) {
-    console.log('Creating room with data:', createRoomDto, 'for user ID:', req.user.id);
     return await this.roomsService.create(createRoomDto, req.user.id);
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return await this.roomsService.findOne(+id);
+  findOne(@Param('id') id: string) {
+    return this.roomsService.findOne(+id);
   }
 
   @Post('join')
-  async join(@Body() UpdateRoomDto: UpdateRoomDto, @Req() req: AuthenticatedRequest) {
-    return await this.roomsService.join(UpdateRoomDto, req.user.id);
+  async join(@Body() roomCodeDto: RoomCodeDto, @Req() req: AuthenticatedRequest) {
+    return await this.roomsService.join(roomCodeDto, req.user.id);
   }
 
   @Patch(':id')
-  async edit(@Body() UpdateRoomDto: UpdateRoomDto, @Param('id') id: string) {
-    return await this.roomsService.edit(+id, UpdateRoomDto);
+  async edit(@Body() UpdateRoomDto: UpdateRoomDto, @Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return await this.roomsService.edit(+id, UpdateRoomDto, req.user.id);
   }
 
   @Post(':id/ready')
@@ -47,5 +46,4 @@ export class RoomsController {
   async start(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return await this.roomsService.start(+id, req.user.id);
   }
-
 }

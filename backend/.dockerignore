@@ -1,7 +1,9 @@
-node_modules/
-dist/
-.git/
-.env
-.env.*
-coverage/
-.DS_Store
+**/node_modules
+**/dist
+**/.git
+**/.env
+**/.env.*
+**/coverage
+**/.DS_Store
+**/*.pem
+**/*.key
