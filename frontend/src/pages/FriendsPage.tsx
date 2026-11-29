@@ -371,7 +371,7 @@ export default function FriendsPage() {
                         </p>
 
                         <p className="text-xs text-[#898989]">
-                          {player.rating} rating
+                          {player.eloRating} eloRating
                         </p>
                       </div>
 
@@ -496,7 +496,7 @@ export default function FriendsPage() {
                             </p>
 
                             <p className="text-xs text-[#898989]">
-                              {friend.rating} rating
+                              {friend.eloRating} eloRating
                               {" · "}
                               {friend.isOnline == null
                                 ? "Status unknown"

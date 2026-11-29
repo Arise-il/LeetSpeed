@@ -483,7 +483,7 @@ export default function RoomPage() {
                   </div>
 
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    {player.rating} rating
+                    {player.eloRating} eloRating
                   </p>
                 </div>
 
@@ -649,7 +649,7 @@ export default function RoomPage() {
                               {friend.username}
                             </p>
                             <p className="text-sm text-[#898989] sm:text-lg">
-                              {friend.rating} rating
+                              {friend.eloRating} eloRating
                             </p>
                           </div>
                           <button

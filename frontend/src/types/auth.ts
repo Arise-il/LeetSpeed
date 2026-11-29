@@ -26,5 +26,5 @@ export type User = {
   username: string;
   email: string;
   avatarUrl: string | null;
-  rating: number;
+  eloRating: number;
 };

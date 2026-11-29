@@ -104,7 +104,7 @@ export const roomHandlers = [
         {
           id: account.id,
           name: account.username,
-          rating: account.rating,
+          eloRating: account.eloRating,
           avatarUrl: account.avatarUrl,
           isReady: false,
         },
@@ -225,7 +225,7 @@ export const roomHandlers = [
     room.players.push({
       id: account.id,
       name: account.username,
-      rating: account.rating,
+      eloRating: account.eloRating,
       avatarUrl: account.avatarUrl,
       isReady: false,
     });
