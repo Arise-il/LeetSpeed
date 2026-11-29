@@ -7,16 +7,14 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '../auth/auth.guard.js';
 import { PracticeService } from './practice.service.js';
 
 @ApiTags('practice')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid access token.' })
-@UseGuards(AuthGuard)
 @Controller('practice')
 export class PracticeController {
-  constructor(private readonly practiceService: PracticeService) {}
+  constructor(private readonly practiceService: PracticeService) { }
 
   @Get('passages')
   @ApiOperation({ summary: 'Get practice passages grouped by difficulty' })
