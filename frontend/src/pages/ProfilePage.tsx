@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TrendingUp } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import NotFoundPage from "./NotFoundPage";
 import { EditProfileModal } from '../components/EditProfileModal'
@@ -12,7 +12,6 @@ import averageWpmIcon from "../assets/profile/average-wpm.svg";
 import accuracyIcon from "../assets/profile/accuracy.svg";
 import trophyIcon from "../assets/profile/trophy.svg";
 import totalRacesIcon from "../assets/profile/total-races.svg";
-import moroccoIcon from "../assets/profile/morocco.svg";
 import calendarIcon from "../assets/profile/calendar.svg";
 import globalRankIcon from "../assets/profile/global-rank.svg";
 import recentActivityIcon from "../assets/profile/recent-activity.svg";
@@ -94,8 +93,9 @@ function ProfileView({ userId }: { userId?: number }) {
     </div>
   );
 
-  const accuracy = player.stats?.accuracy;
-  const recentGames = player.recentGames;
+  const accuracy = player.stats?.averageaccuracy;
+  const joinedAt = player.joinedAt ?? player.createdAt;
+  const recentGames = player.recentGames?.slice(0, 10) ?? [];
   const stats = [
     {
       label: "Best WPM",
@@ -114,12 +114,12 @@ function ProfileView({ userId }: { userId?: number }) {
     },
     {
       label: "Races won",
-      value: player.stats?.wins ?? "Null",
+      value: player.stats?.racesWon ?? player.stats?.wins ?? "Null",
       icon: trophyIcon,
     },
     {
       label: "Total races",
-      value: player.stats?.matchesPlayed ?? "Null",
+      value: player.stats?.totalRaces ?? player.stats?.matchesPlayed ?? "Null",
       icon: totalRacesIcon,
     },
   ];
@@ -176,16 +176,16 @@ function ProfileView({ userId }: { userId?: number }) {
                 )}
               </div>
 
-              {/* Country, join date, and rank */}
+              {/* Elo rating, join date, and rank */}
               <div className="flex min-w-0 flex-col justify-center gap-4 border-t border-[#40595B] pt-5 text-base text-[#AEACAC] lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0 xl:gap-5 xl:pl-12 xl:text-lg">
                 <div className="flex items-center gap-3 sm:gap-4">
-                  <img
-                    src={moroccoIcon}
-                    alt=""
-                    className="size-8 shrink-0 object-contain xl:size-10"
+                  <TrendingUp
+                    aria-hidden="true"
+                    className="size-8 shrink-0 text-[#A9C7A6] xl:size-10"
                   />
                   <span className="min-w-0 break-words">
-                    {player.country?.name ?? "Null"}
+                    <strong>{player.eloRating?.toLocaleString("en-US") ?? "—"}</strong>{" "}
+                    Elo Rating
                   </span>
                 </div>
 
@@ -197,9 +197,9 @@ function ProfileView({ userId }: { userId?: number }) {
                   />
                   <span className="min-w-0">
                     Joined{" "}
-                    {player.createdAt ? (
-                      <time dateTime={player.createdAt}>
-                        {formatDate(player.createdAt)}
+                    {joinedAt ? (
+                      <time dateTime={joinedAt}>
+                        {formatDate(joinedAt)}
                       </time>
                     ) : "Null"}
                   </span>
@@ -265,97 +265,96 @@ function ProfileView({ userId }: { userId?: number }) {
               <h2 className="text-xl text-white sm:text-2xl">
                 Recent activity
               </h2>
-              <p className="mt-1 text-sm text-[#898989] sm:text-base">
-                last 10 games
-              </p>
+              {recentGames.length > 0 && (
+                <p className="mt-1 text-sm text-[#898989] sm:text-base">
+                  Last 10 games
+                </p>
+              )}
             </div>
           </div>
 
           {/* Fills remaining space without growing to fit all rows */}
-          <div className="relative min-h-0 flex-1">
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Recent game results"
-              className="absolute inset-0 overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-[#A9C7A6]"
-              style={scrollbarStyle}
-            >
-              <table className="w-full min-w-[640px] text-left text-sm text-white xl:text-base">
-                <thead className="sticky top-0 z-10 bg-[#1D3438] text-[#898989]">
-                  <tr>
-                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
-                      Date
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
-                      Mode
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
-                      WPM
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-normal sm:px-4">
-                      Accuracy
-                    </th>
-                  </tr>
-                </thead>
-              
-                <tbody>
-                  {recentGames?.slice(0, 10).map((game) => (
-                    <tr
-                      key={game.id}
-                      className="border-b border-[#40595B]"
-                    >
-                      <td className="whitespace-nowrap px-3 py-3 sm:px-4">
-                        {formatDate(game.playedAt)}
-                      </td>
-
-                      <td className="px-3 py-3 sm:px-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-[11px] bg-[#BAE4B6] px-3 py-0.5 text-sm text-black">
-                            {game.mode}
-                          </span>
-
-                          {game.numbers && (
-                            <span className="rounded-[11px] bg-[#E3C37E] px-3 py-0.5 text-sm text-black">
-                              Numbers
-                            </span>
-                          )}
-
-                          {game.punctuation && (
-                            <span className="rounded-[11px] bg-[#E3827E] px-3 py-0.5 text-sm text-black">
-                              Punctuation
-                            </span>
-                          )}
-
-                          <span className="rounded-[11px] bg-[#8E7EE3] px-3 py-0.5 text-sm capitalize text-black">
-                            {game.difficulty}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-3 font-semibold sm:px-4">
-                        {game.wpm}
-                      </td>
-
-                      <td className="whitespace-nowrap px-3 py-3 font-semibold sm:px-4">
-                        {game.accuracy.toFixed(1)}%
-                      </td>
-                    </tr>
-                  ))}
-
-                  {!recentGames?.length && (
+          {recentGames.length === 0 ? (
+            <p className="flex flex-1 items-center justify-center px-4 py-10 text-center text-[#AEACAC]">
+              {isOwnProfile
+                ? "You haven’t played any games yet. Play your first game to see your results here."
+                : `${player.username} hasn’t played any games yet.`}
+            </p>
+          ) : (
+            <div className="relative min-h-0 flex-1">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Recent game results"
+                className="absolute inset-0 overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-[#A9C7A6]"
+                style={scrollbarStyle}
+              >
+                <table className="w-full min-w-[640px] text-left text-sm text-white xl:text-base">
+                  <thead className="sticky top-0 z-10 bg-[#1D3438] text-[#898989]">
                     <tr>
-                      <td
-                        colSpan={4}
-                        className="px-4 py-10 text-center text-[#AEACAC]"
-                      >
-                        {recentGames == null ? "Null" : "No games played yet."}
-                      </td>
+                      <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                        Date
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                        Mode
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                        WPM
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-normal sm:px-4">
+                        Accuracy
+                      </th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+
+                  <tbody>
+                    {recentGames.map((game) => (
+                      <tr
+                        key={game.id}
+                        className="border-b border-[#40595B]"
+                      >
+                        <td className="whitespace-nowrap px-3 py-3 sm:px-4">
+                          {formatDate(game.playedAt)}
+                        </td>
+
+                        <td className="px-3 py-3 sm:px-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-[11px] bg-[#BAE4B6] px-3 py-0.5 text-sm text-black">
+                              {game.mode}
+                            </span>
+
+                            {game.numbers && (
+                              <span className="rounded-[11px] bg-[#E3C37E] px-3 py-0.5 text-sm text-black">
+                                Numbers
+                              </span>
+                            )}
+
+                            {game.punctuation && (
+                              <span className="rounded-[11px] bg-[#E3827E] px-3 py-0.5 text-sm text-black">
+                                Punctuation
+                              </span>
+                            )}
+
+                            <span className="rounded-[11px] bg-[#8E7EE3] px-3 py-0.5 text-sm capitalize text-black">
+                              {game.difficulty}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-3 font-semibold sm:px-4">
+                          {game.wpm}
+                        </td>
+
+                        <td className="whitespace-nowrap px-3 py-3 font-semibold sm:px-4">
+                          {game.accuracy.toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
 
         </section>
 

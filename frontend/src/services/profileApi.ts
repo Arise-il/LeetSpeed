@@ -3,7 +3,7 @@ import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
 export async function fetchProfile(signal?: AbortSignal, userId?: number): Promise<PlayerProfile> {
-  const path = userId === undefined ? "/api/users/me" : `/api/users/${userId}`;
+  const path = userId === undefined ? "/api/profile" : `/api/users/${userId}`;
   const response = await apiClient(path, { signal });
   if (!response.ok) await throwApiError(response);
 
