@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
 import trophyIcon from "../assets/leaderboard/trophy.svg";
 import goldIcon from "../assets/leaderboard/gold.svg";
 import silverIcon from "../assets/leaderboard/silver.svg";
@@ -19,28 +17,21 @@ const podium = [
 ];
 
 export default function LeaderboardPage() {
-  const { accessToken, authLoading } = useAuth();
   const [result, setResult] = useState<Leaderboard | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  const error = failure;
-  const isSignedIn = Boolean(accessToken);
-  const requiresSignIn = !authLoading && !isSignedIn;
-  const loading = authLoading || (!requiresSignIn && !result && !error);
-  const players = requiresSignIn ? [] : (result?.items ?? []);
+  const loading = !result && !error;
+  const players = result?.items ?? [];
 
   useEffect(() => {
-    if (authLoading || !isSignedIn) return;
     const controller = new AbortController();
-    setResult(null);
-    setFailure(null);
     fetchLeaderboard(controller.signal).then((data) => {
       if (!controller.signal.aborted) setResult(data);
     }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Could not load leaderboard.");
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Could not load leaderboard.");
     });
     return () => controller.abort();
-  }, [authLoading, isSignedIn, retry]);
+  }, [retry]);
 
   return (
     // Fill the space provided by MainLayout and leave 10px above the footer.
@@ -129,14 +120,21 @@ export default function LeaderboardPage() {
             <tbody>
               {(loading || error || players.length === 0) && (
                 <tr><td colSpan={3} className="px-4 py-10 text-center text-[#CAD2C5]">
-                  {requiresSignIn ? (
-                    <Link to="/login" state={{ from: "/leaderboard" }} className="underline">
-                      Sign in to view the leaderboard
-                    </Link>
-                  ) : (
-                    <p role={error ? "alert" : "status"}>{error || (loading ? "Loading leaderboard…" : "No players yet.")}</p>
+                  <p role={error ? "alert" : "status"}>
+                    {error || (loading ? "Loading leaderboard…" : "No players yet.")}
+                  </p>
+                  {error && (
+                    <button
+                      type="button"
+                      className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]"
+                      onClick={() => {
+                        setError(null);
+                        setRetry((value) => value + 1);
+                      }}
+                    >
+                      Retry
+                    </button>
                   )}
-                  {!requiresSignIn && error && <button type="button" className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setFailure(null); setRetry(value => value + 1); }}>Retry</button>}
                 </td></tr>
               )}
               {players.map((player, index) => {
