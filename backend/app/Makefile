@@ -6,6 +6,10 @@ endif
 
 all: npmi pgenrate up
 
+build: 
+	npm run build
+
+
 npmi:
 	npm i
 

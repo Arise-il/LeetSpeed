@@ -27,6 +27,7 @@ before `/api/users/:id`; it delegates relationship-aware lookup to `FriendsServi
 | POST | `/api/friends/requests` | Bearer token | User | Sends a friend request |
 | POST | `/api/friends/requests/:requestId/accept` | Bearer token | User | Accepts a pending incoming request |
 | POST | `/api/friends/requests/:requestId/decline` | Bearer token | User | Declines a pending incoming request |
+| POST | `/api/friends/requests/:requestId/cancel` | Bearer token | User | Cancels a pending outgoing request |
 | DELETE | `/api/friends/:userId` | Bearer token | User | Removes an accepted friend |
 
 All list endpoints use the existing pagination response:
@@ -54,6 +55,7 @@ Query: `search` (trimmed, case-insensitive, at least 2 characters), `page`, and
 `limit`. Searches active player accounts, excludes the caller and relationships
 blocked in either direction, and returns `userId`, `username`, `rating`, and
 `relationship` (`none`, `friends`, `outgoing_pending`, or `incoming_pending`).
+Outgoing pending results also include `requestId`; other relationship states omit it.
 Errors: `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`.
 
 ### `POST /api/friends/requests`
@@ -76,6 +78,15 @@ Only the request recipient can accept a pending request. Success returns
 Only the request recipient can decline a pending request. Success returns
 `{ requestId, status: "declined" }`. Errors: `400 BAD_REQUEST`,
 `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 REQUEST_ALREADY_RESOLVED`.
+
+### `POST /api/friends/requests/:requestId/cancel`
+
+The request body is empty. Only the original sender can cancel a pending request.
+Success returns `200` with `{ "requestId": 42, "status": "CANCELLED" }`. The
+request is removed from incoming pending lists and search returns relationship
+`none` afterward. Errors: `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`,
+`403 FORBIDDEN`, `404 NOT_FOUND`, or `409 CONFLICT` when the request is no longer
+pending or another resolution won a race.
 
 ### `DELETE /api/friends/:userId`
 
@@ -101,11 +112,14 @@ constraint so opposing requests cannot create separate rows.
 5. A declined pair can start a new request; the existing row is reopened and oriented
    toward the new sender.
 6. Accept and decline are allowed only for the recipient of a pending request.
-7. Accept changes the one relationship row to `ACCEPTED`, making it visible to both
-   users. Decline sets `respondedAt` and removes it from pending lists.
-8. Removing an accepted friend deletes the relationship row; either user may request
+7. The original sender may cancel only a pending request; cancellation is a
+   conditional `PENDING` transition performed in a transaction.
+8. Accept changes the one relationship row to `ACCEPTED`, making it visible to both
+   users. Decline and cancellation set `respondedAt` and remove the request from
+   pending lists.
+9. Removing an accepted friend deletes the relationship row; either user may request
    again afterward.
-9. Search and relationship responses never include email, password hashes, or refresh
+10. Search and relationship responses never include email, password hashes, or refresh
    token hashes.
 
 ## Decisions / Contract concerns
@@ -138,6 +152,9 @@ curl -X POST -H 'Authorization: Bearer <access-token>' \
   -H 'Content-Type: application/json' \
   -d '{"receiverUserId":12}' \
   http://localhost:3000/api/friends/requests
+
+curl -X POST -H 'Authorization: Bearer <access-token>' \
+  http://localhost:3000/api/friends/requests/42/cancel
 ```
 
 ## Request lifecycle
@@ -147,6 +164,8 @@ stateDiagram-v2
   [*] --> PENDING: send request
   PENDING --> ACCEPTED: recipient accepts
   PENDING --> DECLINED: recipient declines
+  PENDING --> CANCELLED: sender cancels
   DECLINED --> PENDING: new request is sent
+  CANCELLED --> PENDING: new request is sent
   ACCEPTED --> [*]: either user removes friend
 ```
