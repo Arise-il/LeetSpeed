@@ -100,8 +100,10 @@ update removes the new file and preserves the old one. Errors: `400 BAD_REQUEST`
 
 ### `GET /api/users/:id`
 
-Returns `id`, `username`, `avatarUrl`, `eloRating`, and basic match statistics. It
-does not return email. The `id` must be an integer. Errors: `400 BAD_REQUEST`,
+Returns the public profile shape shown for `GET /api/profile`: `id`, `username`,
+`avatarUrl`, `joinedAt`, `eloRating`, `globalRank`, detailed race statistics, and
+recent games. The ID comes from the route parameter. The response does not include
+email or credential fields. The `id` must be an integer. Errors: `400 BAD_REQUEST`,
 `401 UNAUTHENTICATED`, `404 NOT_FOUND`.
 
 ### `GET /api/users/:id/matches`

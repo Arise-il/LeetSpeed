@@ -4,7 +4,6 @@ import { AppException } from '../common/app.exception.js';
 import {
   toApiDifficulty,
   toOwnProfile,
-  toPublicProfile,
 } from './mappers/user-profile.mapper.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { paginated, toPaginationOptions } from '../common/pagination.js';
@@ -78,45 +77,7 @@ export class UsersService {
   }
 
   async findPublicProfileById(id: number) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        username: true,
-        avatarUrl: true,
-        eloRating: true,
-        matchParticipations: {
-          where: {
-            match: {
-              status: 'FINISHED'
-            },
-          },
-          select: {
-            match: {
-              select: {
-                winnerId: true,
-              }
-            }
-          }
-        },
-      }
-    });
-
-    if (!user)
-      throw new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "User not found");
-
-    const matches = user.matchParticipations;
-    const wins = matches.filter(
-      participation => participation.match.winnerId === user.id,
-    ).length;
-
-    const stats = {
-      matchesPlayed: matches.length,
-      wins,
-      losses: matches.length - wins,
-    }
-
-    return toPublicProfile(user, stats);
+    return this.getPlayerProfile(id);
   }
 
   async getOwnProfile(id: number) {
