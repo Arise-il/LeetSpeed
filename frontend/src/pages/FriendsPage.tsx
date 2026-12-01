@@ -9,6 +9,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   declineFriendRequest,
+  cancelOutgoingFriendRequest,
+  getOutgoingRequestIds,
   removeFriend,
 } from "../services/friendsApi";
 
@@ -114,6 +116,8 @@ export default function FriendsPage() {
 
   const [searchResults, setSearchResults] =
     useState<PlayerSearchResponse | null>(null);
+  const [outgoingRequestIds, setOutgoingRequestIds] = useState<Record<number, number>>({});
+  const [outgoingLoading, setOutgoingLoading] = useState(false);
 
   const [search, setSearch] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -206,6 +210,34 @@ export default function FriendsPage() {
     refreshKey,
   ]);
 
+  // Resolve outgoing request IDs separately from player search.
+  // Refresh after send/cancel, but not for every search keystroke.
+  useEffect(() => {
+    if (!isSearching) {
+      setOutgoingRequestIds({});
+      setOutgoingLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setOutgoingLoading(true);
+    setOutgoingRequestIds({});
+
+    async function loadOutgoing() {
+      try {
+        const ids = await getOutgoingRequestIds();
+        if (!cancelled) setOutgoingRequestIds(ids);
+      } catch {
+        if (!cancelled) setError("Failed to load outgoing friend requests.");
+      } finally {
+        if (!cancelled) setOutgoingLoading(false);
+      }
+    }
+
+    void loadOutgoing();
+    return () => { cancelled = true; };
+  }, [isSearching, refreshKey]);
+
   // Search for players with a small debounce.
   useEffect(() => {
     if (!isSearching) {
@@ -296,6 +328,10 @@ export default function FriendsPage() {
 
   function handleDecline(request: FriendRequest) {
     void runAction(() => declineFriendRequest(request.requestId));
+  }
+
+  function handleCancelOutgoingRequest(requestId: number) {
+    void runAction(() => cancelOutgoingFriendRequest(requestId));
   }
 
   return (
@@ -402,12 +438,23 @@ export default function FriendsPage() {
                         >
                           Add Friend
                         </button>
+                      ) : player.relationship === "outgoing_pending" ? (
+                        outgoingRequestIds[player.userId] !== undefined ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleCancelOutgoingRequest(outgoingRequestIds[player.userId])}
+                            className="rounded-lg border border-red-500/70 px-3 py-2 text-xs text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Cancel Request
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#A9C7A6]">
+                            {outgoingLoading ? "Loading request..." : "Request Sent"}
+                          </span>
+                        )
                       ) : (
-                        <span className="text-xs text-[#A9C7A6]">
-                          {player.relationship === "outgoing_pending"
-                            ? "Request Sent"
-                            : "Request Received"}
-                        </span>
+                        <span className="text-xs text-[#A9C7A6]">Request Received</span>
                       )}
                     </div>
                   ))}
