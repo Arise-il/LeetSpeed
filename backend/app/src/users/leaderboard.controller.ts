@@ -8,17 +8,15 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '../auth/auth.guard.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('leaderboard')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Missing or invalid access token.' })
-@UseGuards(AuthGuard)
 @Controller()
 export class LeaderboardController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @ApiOperation({ summary: 'Get users ranked by Elo rating' })
   @ApiOkResponse({ description: 'Paginated public leaderboard entries.' })

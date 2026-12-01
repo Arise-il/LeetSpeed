@@ -49,6 +49,56 @@ export async function getFriendRequests(
   return handleResponse<FriendRequestsResponse>(response);
 }
 
+// Outgoing requests include their ID and the receiver's user ID.
+export type OutgoingFriendRequest = {
+  requestId: number;
+  receiver: { userId: number; username: string; rating?: number };
+  createdAt: string;
+};
+
+type OutgoingFriendRequestsResponse = {
+  items: OutgoingFriendRequest[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+// This is separate from getFriendRequests(), which loads incoming requests.
+export async function getOutgoingFriendRequests(
+  page = 1,
+  limit = 20
+): Promise<OutgoingFriendRequestsResponse> {
+  const params = new URLSearchParams({
+    direction: "outgoing",
+    page: String(page),
+    limit: String(limit),
+  });
+
+  const response = await apiClient(`/api/friends/requests?${params}`);
+  return handleResponse<OutgoingFriendRequestsResponse>(response);
+}
+
+// Load all pages, since the searched player may not be on the first page.
+export async function getOutgoingRequestIds(): Promise<Record<number, number>> {
+  const ids: Record<number, number> = {};
+  let page = 1;
+  let loaded = 0;
+
+  while (true) {
+    const result = await getOutgoingFriendRequests(page, 20);
+
+    for (const request of result.items) {
+      ids[request.receiver.userId] = request.requestId;
+    }
+
+    loaded += result.items.length;
+    if (result.items.length === 0 || loaded >= result.total) break;
+    page += 1;
+  }
+
+  return ids;
+}
+
 // Search players by username
 export async function searchPlayers(
   username: string,
@@ -106,6 +156,18 @@ export async function declineFriendRequest(
   );
 
   return handleResponse<DeclineFriendRequestResponse>(response);
+}
+
+// Cancel an outgoing pending friend request (sender only).
+export async function cancelOutgoingFriendRequest(
+  requestId: number
+): Promise<{ requestId: number; status: "CANCELLED" }> {
+  const response = await apiClient(
+    `/api/friends/requests/${requestId}/cancel`,
+    { method: "POST" }
+  );
+
+  return handleResponse<{ requestId: number; status: "CANCELLED" }>(response);
 }
 
 // Remove an existing friend
