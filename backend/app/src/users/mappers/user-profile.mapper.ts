@@ -1,4 +1,15 @@
-import { AccountStatus, UserRole } from '../../generated/prisma/client.js';
+import { AccountStatus, Difficulty, UserRole } from '../../generated/prisma/client.js';
+import { toApiEnum } from '../../common/enum-mapper.js';
+
+const difficultyToApi = {
+  EASY: 'easy',
+  MEDIUM: 'medium',
+  HARD: 'hard',
+} as const;
+
+export function toApiDifficulty(value: Difficulty | null) {
+  return value === null ? null : toApiEnum(value, difficultyToApi);
+}
 
 export interface UserStats {
   matchesPlayed: number;

@@ -22,6 +22,7 @@ export type RequestRecord = {
 };
 
 export type RelationshipRecord = {
+  id?: number;
   requesterId: number;
   addresseeId: number;
   status: FriendshipStatus;
