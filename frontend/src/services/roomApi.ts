@@ -3,6 +3,26 @@ import type { Room, RoomConfig, ReadyResponse, leaveResponse, startResponse } fr
 import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
+/** Return the authenticated user's current room, if any. */
+export async function getActiveRoom(): Promise<{ roomId: number | null }> {
+  const response = await apiClient("/api/rooms/me");
+
+  if (!response.ok)
+    await throwApiError(response);
+
+  const data: unknown = await response.json();
+  if (
+    typeof data !== "object" || data === null ||
+    !("roomId" in data) ||
+    !(data.roomId === null ||
+      (typeof data.roomId === "number" && Number.isSafeInteger(data.roomId) && data.roomId > 0))
+  ) {
+    throw new Error("Invalid active room response");
+  }
+
+  return { roomId: data.roomId };
+}
+
 export async function createRoom(config: RoomConfig): Promise<Room> {
   const response = await apiClient("/api/rooms/create", {
     method: "POST",
