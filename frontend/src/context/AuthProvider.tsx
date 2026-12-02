@@ -7,7 +7,8 @@ import { getCurrentUser, signout } from "../services/authApi";
 import { configureApiClient, refreshAccessToken } from "../services/apiClient";
 
 import type { User } from "../types/auth";
-import { connectSocket, disconnectSocket } from "../services/socket";
+import { socket, connectSocket, disconnectSocket } from "../services/socket";
+import { ApiError } from "../services/apiError";
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -90,6 +91,102 @@ export default function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     return () => disconnectSocket();
   }, []);
+
+  // Renew authentication on the existing Socket.IO connection.
+  // The HTTP layer already deduplicates simultaneous refresh requests.
+  useEffect(() => {
+    let active = true;
+    let renewalPending = false;
+    let confirmationTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function finishRenewal() {
+      renewalPending = false;
+      if (confirmationTimer !== null) {
+        clearTimeout(confirmationTimer);
+        confirmationTimer = null;
+      }
+    }
+
+    async function handleExpiring() {
+      if (!active || renewalPending || !socket.connected || !tokenRef.current) {
+        return;
+      }
+
+      renewalPending = true;
+      const version = sessionVersion.current;
+      const connectionId = socket.id;
+      const originalToken = tokenRef.current;
+
+      try {
+        const refreshed = await refreshAccessToken();
+
+        // A logout, a new login, or component unmount invalidates this result.
+        if (!active || version !== sessionVersion.current || !tokenRef.current) {
+          finishRenewal();
+          return;
+        }
+
+        // Another HTTP caller might have already installed this fresh token.
+        const token = tokenRef.current !== originalToken
+          ? tokenRef.current
+          : refreshed.accessToken;
+
+        // Do not reconnect a socket just to renew its authentication.
+        // A later connection will pick up the new token from socket.auth.
+        updateToken(token);
+        socket.auth = { token };
+
+        if (!socket.connected || socket.id !== connectionId) {
+          finishRenewal();
+          return;
+        }
+
+        socket.emit("auth:refresh", { token });
+
+        // Bound the time spent waiting for the server acknowledgment.
+        confirmationTimer = setTimeout(() => {
+          if (!active) return;
+          console.warn("Socket.IO authentication renewal was not confirmed");
+          finishRenewal();
+        }, 10000);
+      } catch (error) {
+        finishRenewal();
+        if (!active || version !== sessionVersion.current) return;
+
+        console.error("Socket.IO HTTP token refresh failed:", error);
+
+        // A rejected refresh session means the user must sign in again.
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          clearSession();
+        }
+      }
+    }
+
+    function handleRefreshed() {
+      finishRenewal();
+    }
+
+    function handleRefreshFailed() {
+      finishRenewal();
+    }
+
+    socket.on("auth:expiring", handleExpiring);
+    socket.on("auth:refreshed", handleRefreshed);
+    socket.on("auth:refresh_failed", handleRefreshFailed);
+    socket.on("auth:expired", finishRenewal);
+    socket.on("disconnect", finishRenewal);
+
+    return () => {
+      active = false;
+      finishRenewal();
+      socket.off("auth:expiring", handleExpiring);
+      socket.off("auth:refreshed", handleRefreshed);
+      socket.off("auth:refresh_failed", handleRefreshFailed);
+      socket.off("auth:expired", finishRenewal);
+      socket.off("disconnect", finishRenewal);
+    };
+  }, []);
+
 
   // Restore authentication when the application starts.
   useEffect(() => {

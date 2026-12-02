@@ -33,3 +33,25 @@ export function disconnectSocket(): void {
   socket.disconnect();
   socket.auth = {};
 }
+
+socket.on("auth:expiring", ({ expiresAt }: { expiresAt: number }) => {
+  console.log(
+    "Socket token expiring:",
+    new Date(expiresAt * 1000)
+  );
+});
+
+socket.on("auth:refreshed", ({ expiresAt }: { expiresAt: number }) => {
+  console.log(
+    "Socket authentication renewed until:",
+    new Date(expiresAt * 1000)
+  );
+});
+
+socket.on("auth:refresh_failed", ({ message }: { message: string }) => {
+  console.error("Socket renewal failed:", message);
+});
+
+socket.on("auth:expired", () => {
+  console.warn("Socket authentication expired");
+});
