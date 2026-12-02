@@ -7,6 +7,7 @@ import { getCurrentUser, signout } from "../services/authApi";
 import { configureApiClient, refreshAccessToken } from "../services/apiClient";
 
 import type { User } from "../types/auth";
+import { connectSocket, disconnectSocket } from "../services/socket";
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -35,6 +36,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     setUser(null);
     setUserLoading(false);
     setAuthLoading(false);
+    disconnectSocket();
   }
 
   async function loadProfile(version: number) {
@@ -73,6 +75,20 @@ export default function AuthProvider({ children }: AuthProviderProps) {
         clearSession();
       },
     });
+  }, []);
+
+  // Keep one shared Socket.IO connection for the authenticated session.
+  // Changing the access token updates future handshakes without disconnecting.
+  useEffect(() => {
+    if (accessToken) {
+      connectSocket(accessToken);
+    } else {
+      disconnectSocket();
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    return () => disconnectSocket();
   }, []);
 
   // Restore authentication when the application starts.
