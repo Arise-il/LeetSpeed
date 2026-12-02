@@ -1,208 +1,247 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AuthContext } from "./AuthContext";
-
 import { getCurrentUser, signout } from "../services/authApi";
-
 import { configureApiClient, refreshAccessToken } from "../services/apiClient";
-
-import type { User } from "../types/auth";
-import { socket, connectSocket, disconnectSocket } from "../services/socket";
 import { ApiError } from "../services/apiError";
+import { socket, connectSocket, disconnectSocket } from "../services/socket";
+import type { User } from "../types/auth";
 
-type AuthProviderProps = {
-  children: ReactNode;
-};
+type AuthProviderProps = { children: ReactNode };
+type Notice = { kind: "connection" | "session"; message: string };
 
 export default function AuthProvider({ children }: AuthProviderProps) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [userLoading, setUserLoading] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   const tokenRef = useRef<string | null>(null);
-
-  // Changes when the authenticated session changes.
-  // Used to ignore outdated profile requests.
   const sessionVersion = useRef(0);
+
+  function showNotice(kind: Notice["kind"], message: string) {
+    setNotice((previous) =>
+      previous?.kind === kind && previous.message === message
+        ? previous
+        : { kind, message },
+    );
+  }
 
   function updateToken(token: string | null) {
     tokenRef.current = token;
     setAccessToken(token);
   }
 
-  function clearSession() {
+  function clearSession(expired = false) {
     sessionVersion.current += 1;
     updateToken(null);
     setUser(null);
     setUserLoading(false);
     setAuthLoading(false);
     disconnectSocket();
+    if (expired) {
+      showNotice("session", "Your session has expired. Please sign in again.");
+    } else {
+      setNotice(null);
+    }
   }
 
   async function loadProfile(version: number) {
-    if (version !== sessionVersion.current) {
-      return;
-    }
-
+    if (version !== sessionVersion.current) return;
     setUserLoading(true);
-
     try {
       const profile = await getCurrentUser();
-      if (version === sessionVersion.current) {
-        setUser(profile);
-      }
-    } catch (error) {
-      if (version === sessionVersion.current) {
-        console.error("Failed to load user profile:", error);
+      if (version === sessionVersion.current) setUser(profile);
+    } catch {
+      if (version === sessionVersion.current && tokenRef.current) {
+        showNotice("connection", "We couldn't load your profile. Please try again.");
       }
     } finally {
-      if (version === sessionVersion.current) {
-        setUserLoading(false);
-      }
+      if (version === sessionVersion.current) setUserLoading(false);
     }
   }
 
-  // Connect the centralized API client to React state.
+  // Reuse the existing HTTP client and its single-flight token refresh.
   useEffect(() => {
     return configureApiClient({
       getToken: () => tokenRef.current,
-
-      setToken: (token) => {
-        updateToken(token);
-      },
-
-      onSessionExpired: () => {
-        clearSession();
-      },
+      setToken: (token) => updateToken(token),
+      onSessionExpired: () => clearSession(true),
     });
   }, []);
 
-  // Keep one shared Socket.IO connection for the authenticated session.
-  // Changing the access token updates future handshakes without disconnecting.
+  // Token changes update future Socket.IO handshakes without interrupting
+  // the currently connected socket.
   useEffect(() => {
-    if (accessToken) {
-      connectSocket(accessToken);
-    } else {
-      disconnectSocket();
-    }
+    if (accessToken) connectSocket(accessToken);
+    else disconnectSocket();
   }, [accessToken]);
 
-  useEffect(() => {
-    return () => disconnectSocket();
-  }, []);
+  useEffect(() => () => disconnectSocket(), []);
 
-  // Renew authentication on the existing Socket.IO connection.
-  // The HTTP layer already deduplicates simultaneous refresh requests.
   useEffect(() => {
     let active = true;
     let renewalPending = false;
-    let confirmationTimer: ReturnType<typeof setTimeout> | null = null;
+    let recoveryPending = false;
+    let renewalTimer: ReturnType<typeof setTimeout> | null = null;
+    let socketRefresh: Promise<string | null> | null = null;
+    let lastRejectedHandshakeToken: string | null = null;
 
     function finishRenewal() {
       renewalPending = false;
-      if (confirmationTimer !== null) {
-        clearTimeout(confirmationTimer);
-        confirmationTimer = null;
+      if (renewalTimer !== null) {
+        clearTimeout(renewalTimer);
+        renewalTimer = null;
       }
+    }
+
+    // Shared by expiration warnings and explicit reconnects. A logout or a
+    // different login invalidates the result, even if the HTTP call completes.
+    function refreshForSocket(): Promise<string | null> {
+      if (socketRefresh) return socketRefresh;
+      const version = sessionVersion.current;
+      const previousToken = tokenRef.current;
+      if (!previousToken) return Promise.resolve(null);
+
+      const request = (async () => {
+        try {
+          const refreshed = await refreshAccessToken();
+          if (!active || version !== sessionVersion.current || !tokenRef.current) {
+            return null;
+          }
+          // HTTP requests may have installed the token from this same refresh.
+          const token = tokenRef.current !== previousToken
+            ? tokenRef.current
+            : refreshed.accessToken;
+          updateToken(token);
+          socket.auth = { token };
+          return token;
+        } catch (error) {
+          if (active && version === sessionVersion.current && tokenRef.current) {
+            if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+              clearSession(true);
+            } else {
+              showNotice("connection", "Unable to renew the live connection. We'll try again.");
+            }
+          }
+          return null;
+        }
+      })();
+
+      socketRefresh = request;
+      void request.finally(() => {
+        if (socketRefresh === request) socketRefresh = null;
+      });
+      return request;
     }
 
     async function handleExpiring() {
-      if (!active || renewalPending || !socket.connected || !tokenRef.current) {
+      if (!active || renewalPending || !socket.connected || !tokenRef.current) return;
+      renewalPending = true;
+      const connectionId = socket.id;
+      const token = await refreshForSocket();
+      if (!active || !token || !socket.connected || socket.id !== connectionId) {
+        finishRenewal();
         return;
       }
-
-      renewalPending = true;
-      const version = sessionVersion.current;
-      const connectionId = socket.id;
-      const originalToken = tokenRef.current;
-
-      try {
-        const refreshed = await refreshAccessToken();
-
-        // A logout, a new login, or component unmount invalidates this result.
-        if (!active || version !== sessionVersion.current || !tokenRef.current) {
-          finishRenewal();
-          return;
-        }
-
-        // Another HTTP caller might have already installed this fresh token.
-        const token = tokenRef.current !== originalToken
-          ? tokenRef.current
-          : refreshed.accessToken;
-
-        // Do not reconnect a socket just to renew its authentication.
-        // A later connection will pick up the new token from socket.auth.
-        updateToken(token);
-        socket.auth = { token };
-
-        if (!socket.connected || socket.id !== connectionId) {
-          finishRenewal();
-          return;
-        }
-
-        socket.emit("auth:refresh", { token });
-
-        // Bound the time spent waiting for the server acknowledgment.
-        confirmationTimer = setTimeout(() => {
-          if (!active) return;
-          console.warn("Socket.IO authentication renewal was not confirmed");
-          finishRenewal();
-        }, 10000);
-      } catch (error) {
+      socket.emit("auth:refresh", { token });
+      renewalTimer = setTimeout(() => {
+        if (!active) return;
         finishRenewal();
-        if (!active || version !== sessionVersion.current) return;
+        showNotice("connection", "Live authentication wasn't confirmed. Reconnection may be needed.");
+      }, 10000);
+    }
 
-        console.error("Socket.IO HTTP token refresh failed:", error);
-
-        // A rejected refresh session means the user must sign in again.
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-          clearSession();
+    async function recoverConnection() {
+      if (!active || recoveryPending || !tokenRef.current) return;
+      recoveryPending = true;
+      try {
+        const token = await refreshForSocket();
+        if (active && token && !socket.connected && !socket.active) {
+          connectSocket(token);
         }
+      } finally {
+        recoveryPending = false;
       }
     }
 
-    function handleRefreshed() {
+    function handleConnect() {
+      lastRejectedHandshakeToken = null;
+      setNotice((previous) => previous?.kind === "connection" ? null : previous);
+    }
+
+    function handleConnectError(error: Error) {
+      if (!active || !tokenRef.current) return;
+      if (error.message === "Unauthorized") {
+        const failedToken = tokenRef.current;
+        if (failedToken === lastRejectedHandshakeToken) {
+          showNotice("connection", "Live connection authentication failed. Please sign out and sign in again.");
+          return;
+        }
+        lastRejectedHandshakeToken = failedToken;
+        void recoverConnection();
+        return;
+      }
+      showNotice("connection", "Live connection unavailable. Reconnecting automatically…");
+    }
+
+    function handleDisconnect(reason: string) {
       finishRenewal();
+      if (!active || !tokenRef.current) return;
+      showNotice("connection", "Live connection lost. Reconnecting…");
+      if (reason === "io server disconnect") {
+        // Socket.IO will NOT reconnect automatically after this reason.
+        void recoverConnection();
+      }
+      // Transport failures are already retried by Socket.IO.
     }
 
     function handleRefreshFailed() {
       finishRenewal();
+      if (active && tokenRef.current) {
+        showNotice("connection", "Live authentication renewal was rejected. Trying to recover…");
+      }
     }
 
+    function handleExpired() {
+      finishRenewal();
+      if (active && tokenRef.current) {
+        showNotice("connection", "Your live connection expired. Reconnecting securely…");
+      }
+      // The gateway disconnects next; the disconnect handler recovers then.
+    }
+
+    socket.on("connect", handleConnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("disconnect", handleDisconnect);
     socket.on("auth:expiring", handleExpiring);
-    socket.on("auth:refreshed", handleRefreshed);
+    socket.on("auth:refreshed", finishRenewal);
     socket.on("auth:refresh_failed", handleRefreshFailed);
-    socket.on("auth:expired", finishRenewal);
-    socket.on("disconnect", finishRenewal);
+    socket.on("auth:expired", handleExpired);
 
     return () => {
       active = false;
       finishRenewal();
+      socket.off("connect", handleConnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("disconnect", handleDisconnect);
       socket.off("auth:expiring", handleExpiring);
-      socket.off("auth:refreshed", handleRefreshed);
+      socket.off("auth:refreshed", finishRenewal);
       socket.off("auth:refresh_failed", handleRefreshFailed);
-      socket.off("auth:expired", finishRenewal);
-      socket.off("disconnect", finishRenewal);
+      socket.off("auth:expired", handleExpired);
     };
   }, []);
 
-
-  // Restore authentication when the application starts.
+  // Restore the HTTP authentication session on initial load.
   useEffect(() => {
     let cancelled = false;
     const version = sessionVersion.current;
-
     async function restoreSession() {
       try {
         const tokens = await refreshAccessToken();
-
-        if (cancelled || version !== sessionVersion.current) {
-          return;
-        }
-
+        if (cancelled || version !== sessionVersion.current) return;
         updateToken(tokens.accessToken);
-
         await loadProfile(version);
       } catch {
         if (!cancelled && version === sessionVersion.current) {
@@ -210,54 +249,54 @@ export default function AuthProvider({ children }: AuthProviderProps) {
           setUser(null);
         }
       } finally {
-        if (!cancelled && version === sessionVersion.current) {
-          setAuthLoading(false);
-        }
+        if (!cancelled && version === sessionVersion.current) setAuthLoading(false);
       }
     }
-
     void restoreSession();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   function login(token: string) {
     sessionVersion.current += 1;
-
     const version = sessionVersion.current;
-
+    setNotice(null);
     updateToken(token);
     setUser(null);
     setAuthLoading(false);
-
     void loadProfile(version);
   }
 
-  async function logout(accessToken : string) {
+  async function logout(token: string) {
     clearSession();
-
     try {
-      await signout(accessToken);
+      await signout(token);
     } catch (error) {
-      console.error("Failed to revoke refresh session:", error);
+      showNotice("session", "Signed out locally, but the server couldn't confirm logout.");
       throw error;
     }
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        accessToken,
-        user,
-        authLoading,
-        userLoading,
-        login,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{
+      accessToken, user, authLoading, userLoading, login, logout,
+    }}>
       {children}
+      {notice && (
+        <div
+          role={notice.kind === "session" ? "alert" : "status"}
+          className="fixed right-4 top-4 z-[200] flex max-w-sm items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-xl"
+        >
+          <span className="flex-1">{notice.message}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="shrink-0 rounded px-1 text-muted-foreground hover:text-foreground"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 }
