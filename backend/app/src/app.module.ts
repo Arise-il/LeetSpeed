@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { RoomsModule } from './rooms/rooms.module.js';
 import { FriendsModule } from './friends/friends.module.js';
+import { SocketModule } from './socket/socket.module.js';
 import { PracticeModule } from './practice/practice.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { PracticeModule } from './practice/practice.module.js';
     FriendsModule,
     UsersModule,
     RoomsModule,
+    SocketModule,
     PracticeModule,
   ],
   controllers: [AppController],

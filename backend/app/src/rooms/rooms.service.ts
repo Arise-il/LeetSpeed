@@ -284,6 +284,24 @@ export class RoomsService {
     };
   }
 
+  async getMyActiveRoom(userId: number) {
+    const participant = await this.prisma.roomParticipant.findFirst({
+      where: {
+        userId,
+        room: {
+          status: { not: 'CLOSED'},
+        },
+      },
+      select: {
+        roomId: true,
+      },
+    });
+
+    return {
+      roomId: participant?.roomId ?? null,
+    };
+  }
+
   async start(id: number, userId: number) {
     const result = await this.prisma.$transaction(async (tx) => {
       const room = await tx.room.findUnique({ where: { id } });
@@ -385,7 +403,6 @@ export class RoomsService {
 
     return result;
   }
-
 }
 
 
