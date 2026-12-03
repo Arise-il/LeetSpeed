@@ -1,0 +1,42 @@
+groups:
+  - name: infrastructure_alerts
+    rules:
+      - alert: ExporterDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Metrics endpoint is down"
+          description: "{{ $labels.instance }} is unreachable"
+
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NGINX is down"
+
+      - alert: PostgreSQLDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL is down"
+
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            container_memory_working_set_bytes{image!=""}
+            /
+            container_spec_memory_limit_bytes{image!=""}
+          ) * 100 > 85
+          and container_spec_memory_limit_bytes{image!=""} > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High container memory usage"
+          description: "{{ $labels.name }} exceeds 85% memory usage"
