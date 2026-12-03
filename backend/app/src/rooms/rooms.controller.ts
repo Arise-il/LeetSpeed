@@ -10,7 +10,12 @@ import type { AuthenticatedRequest } from '../auth/types.js';
 export class RoomsController {
   constructor(
     private readonly roomsService: RoomsService,
-  ) {}
+  ) { }
+
+  @Get('me')
+  async getMyActiveRoom(@Req() req: AuthenticatedRequest) {
+    return this.roomsService.getMyActiveRoom(req.user.id);
+  }
 
   @Post('create')
   async create(@Body() createRoomDto: CreateRoomDto, @Req() req: AuthenticatedRequest) {
