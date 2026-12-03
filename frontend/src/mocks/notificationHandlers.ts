@@ -372,7 +372,7 @@ export const notificationHandlers = [
         room.players.push({
           id: user.id,
           name: user.username,
-          rating: user.rating,
+          eloRating: user.eloRating,
           avatarUrl: user.avatarUrl,
           isReady: false,
         });

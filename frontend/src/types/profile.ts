@@ -16,13 +16,16 @@ export interface PlayerProfile {
   id: number;
   username: string;
   avatarUrl: string | null;
-  country?: { name: string } | null;
+  eloRating?: number | null;
+  joinedAt?: string | null;
   createdAt?: string | null;
   globalRank?: number | null;
   stats?: {
     bestWpm?: number | null;
     averageWpm?: number | null;
-    accuracy?: number | null;
+    averageaccuracy?: number | null;
+    racesWon?: number | null;
+    totalRaces?: number | null;
     wins?: number | null;
     matchesPlayed?: number | null;
   } | null;

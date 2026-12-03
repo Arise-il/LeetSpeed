@@ -1,4 +1,6 @@
-{
+import type { PracticePassages } from "../../types/practice";
+
+export const practiceFallback: PracticePassages = {
   "easy": [
     "the quick brown fox jumps over a lazy dog while a tiny bird chirps from a tree branch high above the green grass and a gentle breeze blows across the   field",
     "the sun is warm and the sky is blue we walk down the road to see a small lake near our home and sit with friends under a tall tree",
@@ -12,4 +14,4 @@
     "extraordinary perseverance transforms ambitious objectives into measurable achievements while thoughtful experimentation strengthens adaptability and encourages independent investigation",
     "asynchronous communication requires explicit synchronization mechanisms sophisticated architectures balance computational efficiency against maintainability observability and unpredictable dependencies"
   ]
-}
+};
