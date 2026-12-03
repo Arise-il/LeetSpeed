@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import NotFoundPage from "./NotFoundPage";
 import { EditProfileModal } from '../components/EditProfileModal'
 
-import { fetchProfile, updateProfile } from "../services/profileApi";
+import { fetchProfile, updateProfile, uploadProfileAvatar } from "../services/profileApi";
 import type { PlayerProfile } from "../types/profile";
 
 import bestWpmIcon from "../assets/profile/best-wpm.svg";
@@ -31,6 +34,28 @@ function formatDate(date: string) {
 
 
 export default function ProfilePage() {
+  const { userId } = useParams<"userId">();
+  if (userId === undefined) return <ProfileView key="me" />;
+
+  const id = Number(userId);
+  if (!/^\d+$/.test(userId) || !Number.isSafeInteger(id) || id < 1) {
+    return <NotFoundPage />;
+  }
+
+  return <ProfileView key={id} userId={id} />;
+}
+
+function ProfileView({ userId }: { userId?: number }) {
+  const isOwnProfile = userId === undefined;
+  const backToFriends = !isOwnProfile && (
+    <Link
+      to="/friends"
+      className="inline-flex items-center gap-2 self-start rounded-lg px-3 py-2 text-sm text-[#CAD2C5] hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF]"
+    >
+      <ArrowLeft size={18} aria-hidden="true" />
+      Back to friends
+    </Link>
+  );
   const [player, setPlayer] = useState<PlayerProfile | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -39,53 +64,62 @@ export default function ProfilePage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoadError("");
-    fetchProfile(controller.signal).then((profile) => {
+    fetchProfile(controller.signal, userId).then((profile) => {
       if (!controller.signal.aborted) setPlayer(profile);
     }).catch((error: unknown) => {
       if (!controller.signal.aborted)
         setLoadError(error instanceof Error ? error.message : "Could not load profile.");
     });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, userId]);
 
-  async function saveProfile(displayName: string, avatarUrl: string | null) {
-    // Only display confirmed server data. A rejection keeps the modal open.
-    const updated = await updateProfile({ displayName, avatarUrl });
-    setPlayer(updated);
+  async function saveProfile(username: string, avatar: File | null) {
+    if (username !== player?.username) {
+      const updated = await updateProfile({ username });
+      setPlayer((current) => current && { ...current, username: updated.username });
+    }
+
+    if (avatar) {
+      const avatarUrl = await uploadProfileAvatar(avatar);
+      setPlayer((current) => current && { ...current, avatarUrl });
+    }
     setIsEditing(false);
   }
 
   if (!player) return (
-    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]" aria-busy={!loadError}>
+    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]">
+      {backToFriends}
       <p role={loadError ? "alert" : "status"}>{loadError || "Loading profile…"}</p>
       {loadError && <button type="button" className="rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>Retry</button>}
     </div>
   );
 
+  const accuracy = player.stats?.accuracy;
+  const recentGames = player.recentGames;
   const stats = [
     {
       label: "Best WPM",
-      value: player.stats.bestWpm,
+      value: player.stats?.bestWpm ?? "Null",
       icon: bestWpmIcon,
     },
     {
       label: "Average WPM",
-      value: player.stats.averageWpm,
+      value: player.stats?.averageWpm ?? "Null",
       icon: averageWpmIcon,
     },
     {
-      label: "Accuracy",
-      value: `${player.stats.accuracy.toFixed(1)}%`,
+      label: "Average Accuracy",
+      value: accuracy == null ? "Null" : `${accuracy.toFixed(1)}%`,
       icon: accuracyIcon,
     },
     {
       label: "Races won",
-      value: player.stats.racesWon,
+      value: player.stats?.wins ?? "Null",
       icon: trophyIcon,
     },
     {
       label: "Total races",
-      value: player.stats.totalRaces,
+      value: player.stats?.matchesPlayed ?? "Null",
       icon: totalRacesIcon,
     },
   ];
@@ -96,11 +130,12 @@ export default function ProfilePage() {
     >
 
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
+        {backToFriends}
         {/* Profile information */}
         <section className="shrink-0 rounded-3xl border border-[#354F52] bg-[#1D3438] p-5 sm:p-7 xl:rounded-[35px] xl:px-10">
-          {isEditing && (
+          {isOwnProfile && isEditing && (
             <EditProfileModal
-              displayName={player.displayName}
+              username={player.username}
               avatarUrl={player.avatarUrl}
               onClose={() => setIsEditing(false)}
               onSave={saveProfile}
@@ -112,12 +147,12 @@ export default function ProfilePage() {
               {player.avatarUrl ? (
                 <img
                   src={player.avatarUrl}
-                  alt={`${player.displayName}'s avatar`}
+                  alt={`${player.username}'s avatar`}
                   className="h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-4xl font-semibold text-[#1D3438]">
-                  {player.displayName.charAt(0).toUpperCase()}
+                  {player.username.charAt(0).toUpperCase()}
                 </div>
               )}
             </div>
@@ -126,20 +161,19 @@ export default function ProfilePage() {
               {/* Name and edit button */}
               <div className="flex min-w-0 flex-col items-center justify-center text-center sm:items-start sm:text-left lg:pr-6">
                 <h1 className="max-w-full text-2xl text-white [overflow-wrap:anywhere] xl:text-4xl">
-                  {player.displayName}
+                  {player.username}
                 </h1>
 
-                <p className="mt-2 max-w-full text-base text-[#898989] [overflow-wrap:anywhere] xl:text-xl">
-                  @{player.username}
-                </p>
 
-                <button
-                  type="button"
-                  className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
-                  onClick={() => setIsEditing(true)}
-                >
-                  Edit profile
-                </button>
+                {isOwnProfile && (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-[14px] border border-[#D8E5CF] bg-[#14282C] px-6 py-2.5 text-sm text-[#D8E5CF] transition-colors hover:bg-[#284549] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5CF] sm:px-8 sm:text-base"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit profile
+                  </button>
+                )}
               </div>
 
               {/* Country, join date, and rank */}
@@ -151,7 +185,7 @@ export default function ProfilePage() {
                     className="size-8 shrink-0 object-contain xl:size-10"
                   />
                   <span className="min-w-0 break-words">
-                    {player.country.name}
+                    {player.country?.name ?? "Null"}
                   </span>
                 </div>
 
@@ -163,9 +197,11 @@ export default function ProfilePage() {
                   />
                   <span className="min-w-0">
                     Joined{" "}
-                    <time dateTime={player.joinedAt}>
-                      {formatDate(player.joinedAt)}
-                    </time>
+                    {player.createdAt ? (
+                      <time dateTime={player.createdAt}>
+                        {formatDate(player.createdAt)}
+                      </time>
+                    ) : "Null"}
                   </span>
                 </div>
 
@@ -177,7 +213,7 @@ export default function ProfilePage() {
                   />
                   <span className="min-w-0">
                     <strong>
-                      #{player.globalRank.toLocaleString("en-US")}
+                      {player.globalRank == null ? "Null" : `#${player.globalRank.toLocaleString("en-US")}`}
                     </strong>{" "}
                     Global Rank
                   </span>
@@ -230,7 +266,7 @@ export default function ProfilePage() {
                 Recent activity
               </h2>
               <p className="mt-1 text-sm text-[#898989] sm:text-base">
-                Your last 10 games
+                last 10 games
               </p>
             </div>
           </div>
@@ -263,7 +299,7 @@ export default function ProfilePage() {
                 </thead>
               
                 <tbody>
-                  {player.recentGames.slice(0, 10).map((game) => (
+                  {recentGames?.slice(0, 10).map((game) => (
                     <tr
                       key={game.id}
                       className="border-b border-[#40595B]"
@@ -306,13 +342,13 @@ export default function ProfilePage() {
                     </tr>
                   ))}
 
-                  {player.recentGames.length === 0 && (
+                  {!recentGames?.length && (
                     <tr>
                       <td
                         colSpan={4}
                         className="px-4 py-10 text-center text-[#AEACAC]"
                       >
-                        No games played yet.
+                        {recentGames == null ? "Null" : "No games played yet."}
                       </td>
                     </tr>
                   )}

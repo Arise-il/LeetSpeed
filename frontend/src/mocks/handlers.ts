@@ -12,6 +12,28 @@ import {
 const COOKIE_NAME = "leetspeed_mock_refresh";
 
 export const handlers = [
+  http.get("/api/leaderboard", ({ request }) => {
+    if (!getMockUserFromRequest(request)) {
+      return HttpResponse.json(
+        { error: { code: "UNAUTHENTICATED", message: "Sign in to view the leaderboard." } },
+        { status: 401 },
+      );
+    }
+
+    const data = mockAccounts
+      .slice()
+      .sort((a, b) => b.rating - a.rating || a.id - b.id)
+      .slice(0, 20)
+      .map(({ id, username, avatarUrl, rating }) => ({
+        id,
+        username,
+        avatarUrl,
+        eloRating: rating,
+      }));
+
+    return HttpResponse.json({ data, page: 1, limit: 20, total: mockAccounts.length });
+  }),
+
   // POST /auth/signin
   http.post("/auth/signin", async ({ request }) => {
     const { email, password } = (await request.json()) as {

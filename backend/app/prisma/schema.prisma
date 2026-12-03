@@ -22,6 +22,7 @@ enum FriendshipStatus {
   PENDING
   ACCEPTED
   DECLINED
+  CANCELLED
   BLOCKED
 }
 

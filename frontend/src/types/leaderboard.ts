@@ -1,12 +1,13 @@
-export type Mode = "15s" | "30s" | "60s";
-export interface LeaderboardPlayer {
+export interface LeaderboardEntry {
   id: number;
-  rank: number;
-  name: string;
-  wpm: number;
-  accuracy: number;
+  username: string;
+  avatarUrl: string | null;
+  eloRating: number;
 }
+
 export interface Leaderboard {
-  mode: Mode;
-  players: LeaderboardPlayer[];
+  items: LeaderboardEntry[];
+  page: number;
+  limit: number;
+  total: number;
 }

@@ -1,7 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AppException } from '../common/app.exception.js';
-import { toOwnProfile, toPublicProfile } from './mappers/user-profile.mapper.js';
+import {
+  toApiDifficulty,
+  toOwnProfile,
+} from './mappers/user-profile.mapper.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { paginated, toPaginationOptions } from '../common/pagination.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
@@ -74,45 +77,7 @@ export class UsersService {
   }
 
   async findPublicProfileById(id: number) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        username: true,
-        avatarUrl: true,
-        eloRating: true,
-        matchParticipations: {
-          where: {
-            match: {
-              status: 'FINISHED'
-            },
-          },
-          select: {
-            match: {
-              select: {
-                winnerId: true,
-              }
-            }
-          }
-        },
-      }
-    });
-
-    if (!user)
-      throw new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "User not found");
-
-    const matches = user.matchParticipations;
-    const wins = matches.filter(
-      participation => participation.match.winnerId === user.id,
-    ).length;
-
-    const stats = {
-      matchesPlayed: matches.length,
-      wins,
-      losses: matches.length - wins,
-    }
-
-    return toPublicProfile(user, stats);
+    return this.getPlayerProfile(id);
   }
 
   async getOwnProfile(id: number) {
@@ -301,5 +266,102 @@ export class UsersService {
       this.prisma.user.count({ where }),
     ]);
     return paginated(users, total, options);
+  }
+
+  async getPlayerProfile(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+        createdAt: true,
+        eloRating: true,
+      },
+    });
+    if (!user) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'User not found.');
+    }
+
+    const finishedParticipationWhere = {
+      userId,
+      match: { status: 'FINISHED' as const },
+    };
+    const [aggregate, racesWon, recentParticipations, usersAhead] =
+      await this.prisma.$transaction([
+        this.prisma.matchParticipant.aggregate({
+          where: finishedParticipationWhere,
+          _avg: { wpm: true, accuracy: true },
+          _max: { wpm: true },
+          _count: { _all: true },
+        }),
+        this.prisma.matchParticipant.count({
+          where: { ...finishedParticipationWhere, position: 1 },
+        }),
+        this.prisma.matchParticipant.findMany({
+          where: {
+            ...finishedParticipationWhere,
+            match: {
+              status: 'FINISHED',
+              endedAt: { not: null },
+            },
+          },
+          select: {
+            matchId: true,
+            wpm: true,
+            accuracy: true,
+            match: {
+              select: {
+                endedAt: true,
+                maxTime: true,
+                paragraph: {
+                  select: {
+                    difficulty: true,
+                  },
+                },
+              },
+            },
+          },
+          orderBy: [{ match: { endedAt: 'desc' } }, { matchId: 'desc' }],
+          take: 10,
+        }),
+        this.prisma.user.count({
+          where: {
+            OR: [
+              { eloRating: { gt: user.eloRating } },
+              { eloRating: user.eloRating, id: { lt: user.id } },
+            ],
+          },
+        }),
+      ]);
+
+    const roundToOneDecimal = (value: number | null) =>
+      value === null ? 0 : Math.round(value * 10) / 10;
+
+    return {
+      id: user.id,
+      username: user.username,
+      avatarUrl: user.avatarUrl,
+      joinedAt: user.createdAt,
+      eloRating: user.eloRating,
+      globalRank: usersAhead + 1,
+      stats: {
+        bestWpm: aggregate._max.wpm ?? 0,
+        averageWpm: roundToOneDecimal(aggregate._avg.wpm),
+        averageaccuracy: roundToOneDecimal(aggregate._avg.accuracy),
+        racesWon,
+        totalRaces: aggregate._count._all,
+      },
+      recentGames: recentParticipations.map(({ matchId, wpm, accuracy, match }) => ({
+        id: matchId,
+        playedAt: match.endedAt,
+        mode: `${match.maxTime}s`,
+        difficulty: toApiDifficulty(match.paragraph?.difficulty ?? null),
+        numbers: false,
+        punctuation: false,
+        wpm,
+        accuracy,
+      })),
+    };
   }
 }
