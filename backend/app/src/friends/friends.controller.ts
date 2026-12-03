@@ -32,6 +32,7 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
 import { CreateFriendRequestDto } from './dto/create-friend-request.dto.js';
+import { CancelFriendRequestParamsDto } from './dto/cancel-friend-request-params.dto.js';
 import { FriendRequestsQueryDto } from './dto/friend-requests-query.dto.js';
 import { FriendsService } from './friends.service.js';
 
@@ -45,7 +46,7 @@ import { FriendsService } from './friends.service.js';
 @UseGuards(AuthGuard)
 @Controller('friends')
 export class FriendsController {
-  constructor(private readonly friendsService: FriendsService) {}
+  constructor(private readonly friendsService: FriendsService) { }
 
   @Get()
   @ApiOperation({ summary: 'List the caller’s accepted friends' })
@@ -107,6 +108,21 @@ export class FriendsController {
     @Param('requestId', ParseIntPipe) requestId: number,
   ) {
     return this.friendsService.declineRequest(req.user.id, requestId);
+  }
+
+  @Post('requests/:requestId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel an outgoing pending friend request' })
+  @ApiParam({ name: 'requestId', type: Number, description: 'Positive friend request ID.' })
+  @ApiOkResponse({
+    description: 'The outgoing request was cancelled.',
+    schema: { example: { requestId: 42, status: 'CANCELLED' } },
+  })
+  cancelRequest(
+    @Req() req: AuthenticatedRequest,
+    @Param() params: CancelFriendRequestParamsDto,
+  ) {
+    return this.friendsService.cancelRequest(req.user.id, params.requestId);
   }
 
   @Delete(':userId')

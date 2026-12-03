@@ -17,7 +17,7 @@ const SEARCH_MIN_LENGTH = 2;
 
 @Injectable()
 export class FriendsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async sendRequest(senderId: number, receiverUserId: number) {
     if (senderId === receiverUserId) {
@@ -72,7 +72,10 @@ export class FriendsService {
     let request: { id: number; requesterId: number; addresseeId: number; createdAt: Date };
     if (existing) {
       const reopened = await this.prisma.friendship.updateMany({
-        where: { id: existing.id, status: 'DECLINED' },
+        where: {
+          id: existing.id,
+          status: { in: ['DECLINED', 'CANCELLED'] },
+        },
         data: {
           requesterId: senderId,
           addresseeId: receiverUserId,
@@ -179,7 +182,7 @@ export class FriendsService {
   }
 
   async searchPlayers(userId: number, query: SearchPlayersDto) {
-    const search = query.search.trim();
+    const search = query.username.trim();
     if (search.length < SEARCH_MIN_LENGTH) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -214,27 +217,37 @@ export class FriendsService {
 
       const relationships = users.length
         ? await tx.friendship.findMany({
-            where: {
-              OR: [
-                { requesterId: userId, addresseeId: { in: users.map((u) => u.id) } },
-                { addresseeId: userId, requesterId: { in: users.map((u) => u.id) } },
-              ],
-            },
-            select: { requesterId: true, addresseeId: true, status: true },
-          })
+          where: {
+            OR: [
+              { requesterId: userId, addresseeId: { in: users.map((u) => u.id) } },
+              { addresseeId: userId, requesterId: { in: users.map((u) => u.id) } },
+            ],
+          },
+          select: { id: true, requesterId: true, addresseeId: true, status: true },
+        })
         : [];
 
       return { users, total, relationships };
     });
 
-    const data = result.users.map((user) => ({
-      ...toUserSummary(user),
-      relationship: toRelationshipState(
-        userId,
-        user.id,
-        result.relationships as RelationshipRecord[],
-      ),
-    }));
+    const data = result.users.map((user) => {
+      const relationships = result.relationships as RelationshipRecord[];
+      const relationship = toRelationshipState(userId, user.id, relationships);
+      const outgoingRequestId = relationships.find(
+        (item) =>
+          item.requesterId === userId &&
+          item.addresseeId === user.id &&
+          item.status === 'PENDING',
+      )?.id;
+
+      return {
+        ...toUserSummary(user),
+        relationship,
+        ...(relationship === 'outgoing_pending' && outgoingRequestId !== undefined
+          ? { requestId: outgoingRequestId }
+          : {}),
+      };
+    });
 
     return paginated(data, result.total, options);
   }
@@ -246,6 +259,57 @@ export class FriendsService {
   async declineRequest(userId: number, requestId: number) {
     await this.resolveRequest(userId, requestId, 'DECLINED');
     return { requestId, status: 'declined' as const };
+  }
+
+  async cancelRequest(userId: number, requestId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await tx.friendship.findUnique({
+        where: { id: requestId },
+        select: { requesterId: true, status: true },
+      });
+      if (!request) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Friend request not found',
+        );
+      }
+      if (request.requesterId !== userId) {
+        throw new AppException(
+          HttpStatus.FORBIDDEN,
+          'FORBIDDEN',
+          'Only the sender can cancel this request',
+        );
+      }
+      if (request.status !== 'PENDING') {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'CONFLICT',
+          'Only pending friend requests can be cancelled',
+        );
+      }
+
+      const updated = await tx.friendship.updateMany({
+        where: {
+          id: requestId,
+          requesterId: userId,
+          status: 'PENDING',
+        },
+        data: {
+          status: FriendshipStatus.CANCELLED,
+          respondedAt: new Date(),
+        },
+      });
+      if (updated.count !== 1) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'CONFLICT',
+          'Only pending friend requests can be cancelled',
+        );
+      }
+
+      return { requestId, status: 'CANCELLED' as const };
+    });
   }
 
   async removeFriend(userId: number, otherUserId: number): Promise<void> {

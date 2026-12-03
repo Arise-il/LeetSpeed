@@ -99,7 +99,27 @@ export class UsersController {
   }
 
   @ApiOperation({ summary: 'Get a public user profile' })
-  @ApiOkResponse({ description: 'Public profile fields and basic match statistics.' })
+  @ApiOkResponse({
+    description: 'Public profile fields, race statistics, and recent games.',
+    schema: {
+      example: {
+        id: 1,
+        username: 'ilyas',
+        avatarUrl: 'https://example.com/alex.jpg',
+        joinedAt: '2024-09-12T10:30:00.000Z',
+        eloRating: 1450,
+        globalRank: 128,
+        stats: {
+          bestWpm: 0,
+          averageWpm: 0,
+          averageaccuracy: 0,
+          racesWon: 0,
+          totalRaces: 0,
+        },
+        recentGames: [],
+      },
+    },
+  })
   @ApiParam({ name: 'id', type: Number, description: 'User ID' })
   @ApiBadRequestResponse({ description: 'The user ID is not a valid integer.' })
   @ApiNotFoundResponse({ description: 'The user was not found.' })
