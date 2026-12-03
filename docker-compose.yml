@@ -3,29 +3,48 @@ services:
     build:
       context: .
       dockerfile: nginx/dockerfile
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.5
     ports:
-      - "443:8443"   # CHANGED
+      - "443:8443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
       - backend
     networks:
-      - app-network
+      - proxy-network
 
   backend:
     build: ./backend
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
     environment:
       DB_HOST: database
       DB_PORT: 5432
       DB_NAME: transcendence
-      DB_USER: postgres
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USER: app_user
+      DB_PASSWORD: ${APP_DB_PASSWORD}
     depends_on:
       database:
         condition: service_healthy
     networks:
-      - app-network
+    - proxy-network
+    - database-network
 
   database:
     image: postgres:16
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
     environment:
       POSTGRES_DB: transcendence
       POSTGRES_USER: postgres
@@ -38,11 +57,117 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - app-network
+    - database-network
+
+  prometheus:
+      image: prom/prometheus:v3.10.0
+      restart: unless-stopped
+      ports:
+        - "127.0.0.1:9090:9090"
+      volumes:
+        - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+        - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+        - prometheus_data:/prometheus
+      networks:
+        - monitoring-network
+      security_opt:
+        - no-new-privileges:true
+      cap_drop:
+        - ALL
+      mem_limit: 512m
+      cpus: 0.5
+
+
+  grafana:
+    image: grafana/grafana:13.3.2-ubuntu
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Grafana password required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      - monitoring-network
+    depends_on:
+      - prometheus
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 0.5
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.55.1
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+    networks:
+      - monitoring-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.5
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    restart: unless-stopped
+    command:
+      - --nginx.scrape-uri=http://nginx:8080/stub_status
+    depends_on:
+      - nginx
+    networks:
+      - proxy-network
+      - monitoring-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: 0.25
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    restart: unless-stopped
+    command:
+      - --datasource.uri=database:5432/transcendence?sslmode=disable
+    environment:
+      DATA_SOURCE_USER: monitoring
+      DATA_SOURCE_PASS: ${POSTGRES_EXPORTER_PASSWORD:?Password required}
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - database-network
+      - monitoring-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: 0.25
 
 volumes:
   postgres_data:
+  prometheus_data:
+  grafana_data:
 
 networks:
-  app-network:
+  proxy-network:
+    driver: bridge
+  database-network:
+    driver: bridge
+    internal: true
+  monitoring-network:
     driver: bridge
