@@ -10,7 +10,7 @@ export type RoomConfig = {
 export type RoomPlayer = {
   id: number;
   name: string;
-  rating: number;
+  eloRating: number;
   avatarUrl: string | null;
   isReady: boolean;
 };

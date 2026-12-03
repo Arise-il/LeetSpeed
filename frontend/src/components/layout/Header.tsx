@@ -33,7 +33,7 @@ export default function Header() {
   const user: HeaderUser | null = currentUser
     ? {
         name: currentUser.username,
-        rating: currentUser.rating,
+        eloRating: currentUser.eloRating,
       }
     : null;
 
@@ -254,7 +254,7 @@ export default function Header() {
               {user ? (
                 <div className="space-y-1">
                   <p className="px-3 pb-2 text-sm text-muted-foreground">
-                    {user.name} · {user.rating} rating
+                    {user.name} · {user.eloRating} eloRating
                   </p>
 
                   <Link

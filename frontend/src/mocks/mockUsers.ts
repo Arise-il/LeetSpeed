@@ -12,7 +12,7 @@ export const mockAccounts: MockAccount[] = [
     email: "othman@gmail.com",
     password: "othman123",
     avatarUrl: null,
-    rating: 1240,
+    eloRating: 1240,
   },
   {
     id: 2,
@@ -20,7 +20,7 @@ export const mockAccounts: MockAccount[] = [
     email: "ilyass@gmail.com",
     password: "ilyass123",
     avatarUrl: null,
-    rating: 1150,
+    eloRating: 1150,
   },
 ];
 
@@ -50,6 +50,6 @@ export function toPublicUser(account: MockAccount): User {
     username: account.username,
     email: account.email,
     avatarUrl: account.avatarUrl,
-    rating: account.rating,
+    eloRating: account.eloRating,
   };
 }

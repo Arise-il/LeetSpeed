@@ -4,7 +4,7 @@ import { getMockUserFromRequest, mockAccounts } from "./mockUsers";
 type MockPlayer = {
   userId: number;
   username: string;
-  rating: number;
+  eloRating: number;
   isOnline: boolean;
 };
 
@@ -26,13 +26,13 @@ const STORAGE_KEY = "leetspeed_mock_friends";
 
 const initialData: MockData = {
   players: [
-    { userId: 101, username: "Aziz", rating: 1160, isOnline: true },
-    { userId: 102, username: "Yassine", rating: 1080, isOnline: false },
-    { userId: 103, username: "Abdo", rating: 1320, isOnline: true },
-    { userId: 104, username: "Hamza", rating: 1410, isOnline: false },
-    { userId: 105, username: "Nassim", rating: 1190, isOnline: true },
-    { userId: 106, username: "Sara", rating: 1250, isOnline: true },
-    { userId: 107, username: "TestPlayer", rating: 1000, isOnline: true },
+    { userId: 101, username: "Aziz", eloRating: 1160, isOnline: true },
+    { userId: 102, username: "Yassine", eloRating: 1080, isOnline: false },
+    { userId: 103, username: "Abdo", eloRating: 1320, isOnline: true },
+    { userId: 104, username: "Hamza", eloRating: 1410, isOnline: false },
+    { userId: 105, username: "Nassim", eloRating: 1190, isOnline: true },
+    { userId: 106, username: "Sara", eloRating: 1250, isOnline: true },
+    { userId: 107, username: "TestPlayer", eloRating: 1000, isOnline: true },
   ],
 
   friendships: [
@@ -103,7 +103,7 @@ function getPlayers(data: MockData): MockPlayer[] {
   const accounts: MockPlayer[] = mockAccounts.map((account) => ({
     userId: account.id,
     username: account.username,
-    rating: account.rating,
+    eloRating: account.eloRating,
     isOnline: true,
   }));
 
@@ -225,7 +225,7 @@ export const friendsHandlers = [
           sender: {
             userId: sender.userId,
             username: sender.username,
-            rating: sender.rating,
+            eloRating: sender.eloRating,
           },
           createdAt: item.createdAt,
         };
@@ -286,7 +286,7 @@ export const friendsHandlers = [
         return {
           userId: player.userId,
           username: player.username,
-          rating: player.rating,
+          eloRating: player.eloRating,
           relationship,
         };
       });

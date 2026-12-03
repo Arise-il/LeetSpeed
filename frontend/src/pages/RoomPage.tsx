@@ -70,6 +70,10 @@ export default function RoomPage() {
 
   const savingRef = useRef(false);
 
+  function normalizeRoomStatus(status: string) {
+    return status.toLowerCase();
+  }
+
   useEffect(() => {
     let cancelled = false;
 
@@ -204,11 +208,14 @@ export default function RoomPage() {
     }
 
     void loadFriends();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [showInvite]);
 
   async function handleInviteFriend(receiverUserId: number) {
-    if (!room || inviteBusyId !== null || invitedIds.includes(receiverUserId)) return;
+    if (!room || inviteBusyId !== null || invitedIds.includes(receiverUserId))
+      return;
     setInviteBusyId(receiverUserId);
     setInviteError(null);
     try {
@@ -419,14 +426,20 @@ export default function RoomPage() {
                     setInviteError(null);
                     setShowInvite(true);
                   }}
-                  aria-label={canInvite ? "Invite a friend to this room" : "Empty player slot"}
+                  aria-label={
+                    canInvite
+                      ? "Invite a friend to this room"
+                      : "Empty player slot"
+                  }
                   className={`flex min-h-[110px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-foreground/30 bg-background/20 p-4 text-center transition-colors ${
                     canInvite
                       ? "cursor-pointer hover:border-brand hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                       : "cursor-default"
                   }`}
                 >
-                  <span className={`flex size-9 items-center justify-center rounded-full bg-foreground/25 text-foreground ${canInvite ? "hover:bg-brand/30" : ""}`}>
+                  <span
+                    className={`flex size-9 items-center justify-center rounded-full bg-foreground/25 text-foreground ${canInvite ? "hover:bg-brand/30" : ""}`}
+                  >
                     <Plus size={20} />
                   </span>
                   <span className="text-sm text-muted-foreground">
@@ -483,7 +496,7 @@ export default function RoomPage() {
                   </div>
 
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    {player.rating} rating
+                    {player.eloRating} eloRating
                   </p>
                 </div>
 
@@ -619,7 +632,8 @@ export default function RoomPage() {
                   Loading friends...
                 </p>
               ) : inviteFriends.filter(
-                  (friend) => !players.some((player) => player.id === friend.userId),
+                  (friend) =>
+                    !players.some((player) => player.id === friend.userId),
                 ).length === 0 ? (
                 <p className="py-12 text-center text-muted-foreground">
                   No friends available to invite.
@@ -628,11 +642,13 @@ export default function RoomPage() {
                 <div className="divide-y divide-[#354F52]/70">
                   {inviteFriends
                     .filter(
-                      (friend) => !players.some((player) => player.id === friend.userId),
+                      (friend) =>
+                        !players.some((player) => player.id === friend.userId),
                     )
                     .map((friend, index) => {
                       const invited = invitedIds.includes(friend.userId);
-                      const avatarColor = avatarColors[index % avatarColors.length];
+                      const avatarColor =
+                        avatarColors[index % avatarColors.length];
 
                       return (
                         <div
@@ -649,12 +665,14 @@ export default function RoomPage() {
                               {friend.username}
                             </p>
                             <p className="text-sm text-[#898989] sm:text-lg">
-                              {friend.rating} rating
+                              {friend.eloRating} eloRating
                             </p>
                           </div>
                           <button
                             type="button"
-                            onClick={() => void handleInviteFriend(friend.userId)}
+                            onClick={() =>
+                              void handleInviteFriend(friend.userId)
+                            }
                             disabled={invited || inviteBusyId !== null}
                             className="inline-flex h-11 min-w-[90px] shrink-0 items-center justify-center rounded-[10px] border border-[#84A98C] bg-[#14282C] px-3 text-sm font-medium text-[#D8E5CF] transition-colors hover:bg-[#284447] disabled:cursor-not-allowed disabled:opacity-50 sm:h-[54px] sm:min-w-[120px] sm:text-base"
                           >

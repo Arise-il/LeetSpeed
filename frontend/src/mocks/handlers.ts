@@ -22,13 +22,13 @@ export const handlers = [
 
     const data = mockAccounts
       .slice()
-      .sort((a, b) => b.rating - a.rating || a.id - b.id)
+      .sort((a, b) => b.eloRating - a.eloRating || a.id - b.id)
       .slice(0, 20)
-      .map(({ id, username, avatarUrl, rating }) => ({
+      .map(({ id, username, avatarUrl, eloRating }) => ({
         id,
         username,
         avatarUrl,
-        eloRating: rating,
+        eloeloRating: eloRating,
       }));
 
     return HttpResponse.json({ data, page: 1, limit: 20, total: mockAccounts.length });
@@ -147,7 +147,7 @@ export const handlers = [
       email,
       password,
       avatarUrl: null,
-      rating: 1000,
+      eloRating: 1000,
     });
 
     // Registration does NOT authenticate the user

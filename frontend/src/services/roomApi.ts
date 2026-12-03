@@ -3,6 +3,26 @@ import type { Room, RoomConfig, ReadyResponse, leaveResponse, startResponse } fr
 import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
+/** Return the authenticated user's current room, if any. */
+export async function getActiveRoom(): Promise<{ roomId: number | null }> {
+  const response = await apiClient("/api/rooms/me");
+
+  if (!response.ok)
+    await throwApiError(response);
+
+  const data: unknown = await response.json();
+  if (
+    typeof data !== "object" || data === null ||
+    !("roomId" in data) ||
+    !(data.roomId === null ||
+      (typeof data.roomId === "number" && Number.isSafeInteger(data.roomId) && data.roomId > 0))
+  ) {
+    throw new Error("Invalid active room response");
+  }
+
+  return { roomId: data.roomId };
+}
+
 export async function createRoom(config: RoomConfig): Promise<Room> {
   const response = await apiClient("/api/rooms/create", {
     method: "POST",
@@ -24,7 +44,12 @@ export async function getRoom(roomId: number): Promise<Room> {
   if (!response.ok)
     await throwApiError(response);
 
-  return (await response.json()) as Room;
+  const data = (await response.json()) as Room;
+
+  return {
+    ...data,
+    status: data.status.toLowerCase() as Room["status"],
+  };
 }
 
 export async function joinRoom(roomCode: string): Promise<Room> {
@@ -61,9 +86,9 @@ export async function setPlayerReady(roomId: number, isReady: boolean): Promise<
   const response = await apiClient(`/api/rooms/${roomId}/ready`, {
     method: "POST",
     headers: {
-      "Content-Type": "apllication/json"
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify({ isReady })
+    body: JSON.stringify({ isReady: String(isReady) })
   })
 
   if (!response.ok)

@@ -10,7 +10,7 @@ export interface PaginatedResponse<T> {
 export interface Friend {
   userId: number;
   username: string;
-  rating: number;
+  eloRating: number;
   isOnline?: boolean | null;
 }
 
@@ -19,7 +19,7 @@ export interface FriendRequest {
   sender: {
     userId: number;
     username: string;
-    rating: number;
+    eloRating: number;
   };
   createdAt: string;
 }
@@ -33,7 +33,7 @@ export type FriendshipStatus =
 export interface PlayerSearchResult {
   userId: number;
   username: string;
-  rating: number;
+  eloRating: number;
   relationship: FriendshipStatus;
 }
 

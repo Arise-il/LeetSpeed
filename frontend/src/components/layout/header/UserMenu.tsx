@@ -10,7 +10,7 @@ import {
 
 export type HeaderUser = {
   name: string;
-  rating: number;
+  eloRating: number;
 };
 
 type UserMenuProps = {
@@ -62,7 +62,7 @@ export default function UserMenu({ user, onSignOut }: UserMenuProps) {
             {user.name}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {user.rating} rating
+            {user.eloRating} eloRating
           </span>
         </span>
 

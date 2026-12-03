@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Plus, Users, X } from "lucide-react";
-import { joinRoom } from "../../../services/roomApi";
+import { getActiveRoom, joinRoom, leaveRoom } from "../../../services/roomApi";
 import { getErrorMessage } from "../../../services/apiError";
 
 type PrivateRaceModalProps = {
@@ -18,12 +18,16 @@ export default function PrivateRaceModal({
   const [step, setStep] = useState<"choose" | "join">("choose");
   const [roomCode, setRoomCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingRoom, setCheckingRoom] = useState(true);
+  const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
+  const [leavingRoom, setLeavingRoom] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const activeRef = useRef(true);
   const submittingRef = useRef(false);
+  const leavingRef = useRef(false);
 
   useEffect(() => {
     activeRef.current = true;
@@ -35,8 +39,20 @@ export default function PrivateRaceModal({
 
     dialogRef.current?.focus();
 
+    async function checkActiveRoom() {
+      try {
+        const { roomId } = await getActiveRoom();
+        if (activeRef.current) setActiveRoomId(roomId);
+      } catch (err) {
+        if (activeRef.current) setError(getErrorMessage(err));
+      } finally {
+        if (activeRef.current) setCheckingRoom(false);
+      }
+    }
+    void checkActiveRoom();
+
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !submittingRef.current) {
+      if (event.key === "Escape" && !submittingRef.current && !leavingRef.current) {
         onClose();
       }
 
@@ -71,10 +87,27 @@ export default function PrivateRaceModal({
     };
   }, [onClose]);
 
+  async function handleLeaveExistingRoom() {
+    if (activeRoomId === null || leavingRef.current || submittingRef.current) return;
+
+    leavingRef.current = true;
+    setLeavingRoom(true);
+    setError(null);
+    try {
+      await leaveRoom(activeRoomId);
+      if (activeRef.current) setActiveRoomId(null);
+    } catch (err) {
+      if (activeRef.current) setError(getErrorMessage(err));
+    } finally {
+      leavingRef.current = false;
+      if (activeRef.current) setLeavingRoom(false);
+    }
+  }
+
   async function handleJoin(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (submittingRef.current) return;
+    if (submittingRef.current || checkingRoom || leavingRoom || activeRoomId !== null || error) return;
 
     const code = roomCode.trim().toUpperCase();
 
@@ -88,6 +121,14 @@ export default function PrivateRaceModal({
     setError(null);
 
     try {
+      // Recheck in case membership changed in another tab after opening the modal.
+      const { roomId } = await getActiveRoom();
+      if (!activeRef.current) return;
+      if (roomId !== null) {
+        setActiveRoomId(roomId);
+        return;
+      }
+
       const room = await joinRoom(code);
 
       if (!activeRef.current) return;
@@ -96,6 +137,17 @@ export default function PrivateRaceModal({
       navigate(`/room/${room.roomId}`);
     } catch (err) {
       if (activeRef.current) {
+        // A concurrent create/join may have established membership.
+        try {
+          const { roomId } = await getActiveRoom();
+          if (!activeRef.current) return;
+          if (roomId !== null) {
+            setActiveRoomId(roomId);
+            return;
+          }
+        } catch {
+          // Keep original error if membership lookup fails.
+        }
         setError(getErrorMessage(err));
       }
     } finally {
@@ -113,7 +165,7 @@ export default function PrivateRaceModal({
       onMouseDown={(event) => {
         if (
           event.target === event.currentTarget &&
-          !loading
+          !loading && !leavingRoom
         ) {
           onClose();
         }
@@ -127,6 +179,47 @@ export default function PrivateRaceModal({
         tabIndex={-1}
         className="max-h-[90dvh] w-full max-w-[440px] overflow-y-auto rounded-2xl border border-border bg-background p-5 text-foreground shadow-2xl outline-none sm:p-6"
       >
+        {checkingRoom && (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            Checking your active room...
+          </p>
+        )}
+
+        {activeRoomId !== null && (
+          <div className="mb-5 rounded-xl border border-primary/50 bg-accent p-4">
+            <p className="font-semibold">You're already in a room</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Return to room #{activeRoomId}, or leave it before creating or joining another.
+              If you're the host, leaving may close the room for everyone.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={leavingRoom || loading}
+                onClick={() => {
+                  onClose();
+                  navigate(`/room/${activeRoomId}`);
+                }}
+                className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+              >
+                Return to Room
+              </button>
+              <button
+                type="button"
+                disabled={leavingRoom || loading}
+                onClick={() => void handleLeaveExistingRoom()}
+                className="rounded-lg border border-red-500/60 px-3 py-2 text-sm text-red-300 disabled:opacity-50"
+              >
+                {leavingRoom ? "Leaving..." : "Leave Current Room"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>
+        )}
+
         {step === "choose" ? (
           <>
             <div className="mb-2 flex items-center justify-between">
@@ -154,11 +247,12 @@ export default function PrivateRaceModal({
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={checkingRoom || leavingRoom || activeRoomId !== null || Boolean(error)}
                 onClick={() => {
                   onClose();
                   navigate("/race/private/create");
                 }}
-                className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-secondary p-3 text-center transition-colors hover:bg-accent"
+                className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-secondary p-3 text-center transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus
                   size={36}
@@ -181,8 +275,9 @@ export default function PrivateRaceModal({
 
               <button
                 type="button"
+                disabled={checkingRoom || leavingRoom || activeRoomId !== null || Boolean(error)}
                 onClick={() => setStep("join")}
-                className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-secondary p-3 text-center transition-colors hover:bg-accent"
+                className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-secondary p-3 text-center transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Users
                   size={36}
@@ -209,7 +304,7 @@ export default function PrivateRaceModal({
             <div className="mb-6 flex items-center justify-between">
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || leavingRoom}
                 onClick={() => {
                   setStep("choose");
                   setError(null);
@@ -223,7 +318,7 @@ export default function PrivateRaceModal({
               <button
                 type="button"
                 aria-label="Close dialog"
-                disabled={loading}
+                disabled={loading || leavingRoom}
                 onClick={onClose}
                 className="cursor-pointer rounded-lg p-2 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -265,7 +360,7 @@ export default function PrivateRaceModal({
                 autoFocus
                 type="text"
                 value={roomCode}
-                disabled={loading}
+                disabled={loading || leavingRoom || checkingRoom || activeRoomId !== null}
                 onChange={(event) => {
                   setRoomCode(event.target.value);
                   setError(null);
@@ -278,19 +373,9 @@ export default function PrivateRaceModal({
                 className="w-full rounded-xl border border-secondary bg-accent px-4 py-3 text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
               />
 
-              {error && (
-                <p
-                  id="room-error"
-                  role="alert"
-                  className="text-sm text-red-400"
-                >
-                  {error}
-                </p>
-              )}
-
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || leavingRoom || checkingRoom || activeRoomId !== null || Boolean(error)}
                 className="w-full cursor-pointer rounded-xl bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "Joining..." : "Join Room"}

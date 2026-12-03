@@ -7,6 +7,7 @@ import TextDisplay from "../components/home/TextDisplay";
 import Keyboard from "../components/home/Keyboard";
 import type { KeyFeedback } from "../components/home/Keyboard";
 import dash from "../assets/home/imgLine23.svg";
+import { practiceFallback } from "../assets/home/practiceFallback";
 
 // types used by the page, settings, and text generation.
 type Difficulty = "easy" | "medium" | "hard";
@@ -42,25 +43,20 @@ export default function HomePage() {
   const [settings, setSettings] = useState(initial);
   const [words, setWords] = useState<string[]>([]);
   const [passages, setPassages] = useState<PracticePassages | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [retry, setRetry] = useState(0);
   const [generation, setGeneration] = useState(0);
   const ready = passages !== null && words.length > 0;
 
-  // Fetch once on mount, or when Retry is clicked. Cleanup cancels stale requests.
   useEffect(() => {
     const controller = new AbortController();
-    setLoadError("");
     fetchPracticePassages(controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setPassages(data);
       })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          setLoadError(error instanceof Error ? error.message : "Could not load practice text.");
+      .catch(() => {
+        if (!controller.signal.aborted) setPassages(practiceFallback);
       });
     return () => controller.abort();
-  }, [retry]);
+  }, []);
 
   // Settings can change while fetching; always use the latest selection.
   useEffect(() => {
@@ -295,7 +291,7 @@ export default function HomePage() {
     <main className="box-border mx-auto flex h-full w-full min-h-0 min-w-0 flex-1 flex-col justify-evenly gap-4 overflow-y-auto px-6 py-3 text-[#cad2c5] [font-family:Inter,Arial,sans-serif] [&_*]:box-border [&_button]:cursor-pointer [&_button]:[font:inherit] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-[#cad2c5] [&_button:focus-visible]:outline-offset-4 max-[900px]:px-4 max-[900px]:py-2">
       {/* The layout supplies the available height; avoid h-screen here because
           the shared header and footer also need space in the viewport. */}
-      <header className="shrink-0 text-center">
+      <header className="shrink-0 text-center [zoom:0.95]">
         <h1 className="m-0 text-[clamp(44px,4.3vw,72px)] font-normal leading-[1.08] tracking-tight">
           <span className="text-[#cad2c5] max-[520px]:block max-[520px]:text-[clamp(42px,10.5vw,54px)]">
             Type Faster.
@@ -311,7 +307,7 @@ export default function HomePage() {
 
       {/* Keep the settings, paragraph, and instructions together while the outer
           justify-evenly gives each main section equal surrounding vertical space. */}
-      <div className="flex w-full shrink-0 flex-col">
+      <div className="flex w-full shrink-0 flex-col [zoom:0.95]">
         {/* Options for the next practice session. */}
         <PracticeSettings
           settings={settings}
@@ -326,15 +322,8 @@ export default function HomePage() {
 
         {/* Timer, statistics, typing input, and visible words. */}
         {!ready ? (
-          <div className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6" aria-busy={!loadError}>
-            <p role={loadError ? "alert" : "status"}>
-              {loadError || "Loading practice text…"}
-            </p>
-            {loadError && (
-              <button type="button" className="rounded-lg bg-[#a9c7a6] px-5 py-2 text-[#14282c]" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>
-                Retry
-              </button>
-            )}
+          <div className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6" aria-busy="true">
+            <p role="status">Loading practice text…</p>
           </div>
         ) : <TextDisplay
           words={words}
