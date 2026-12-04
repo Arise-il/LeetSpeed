@@ -47,6 +47,7 @@ model User {
   roomMemberships     RoomParticipant[]
   matchParticipations MatchParticipant[]
 
+  // Notification relationships
   receivedNotifications Notification[] @relation("ReceivedNotifications")
   sentNotifications     Notification[] @relation("SentNotifications")
 }

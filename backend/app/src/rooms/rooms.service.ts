@@ -1,13 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, HttpStatus } from '@nestjs/common';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) { }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
 
@@ -134,8 +138,12 @@ export class RoomsService {
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
     }
-    if (room.status === RoomStatus.CLOSED) {
-      throw new AppException(400, 'ROOM_NOT_JOINABLE', `Room is closed.`);
+    if (room.status !== RoomStatus.WAITING) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'ROOM_NOT_JOINABLE',
+        'The room is not accepting players.',
+      );
     }
     if (room.maxPlayers <= (await this.prisma.roomParticipant.count({ where: { roomId: room.id } }))) {
       throw new AppException(400, 'ROOM_FULL', `Room is full.`);
@@ -170,6 +178,148 @@ export class RoomsService {
       },
     });
     return await this.findOne(room.id);
+  }
+
+  async invitePlayer(
+    senderId: number,
+    roomId: number,
+    receiverUserId: number,
+  ) {
+    if (senderId === receiverUserId) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'SELF_ROOM_INVITE',
+        'You cannot invite yourself.',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.room.findUnique({
+        where: { id: roomId },
+        select: {
+          id: true,
+          ownerId: true,
+          status: true,
+          maxPlayers: true,
+          participants: {
+            select: {
+              userId: true,
+            },
+          },
+        },
+      });
+
+      if (!room) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Room not found.',
+        );
+      }
+
+      if (room.status !== 'WAITING') {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ROOM_NOT_AVAILABLE',
+          'The room is not accepting players.',
+        );
+      }
+
+      if (room.participants.length >= room.maxPlayers) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ROOM_FULL',
+          'The room is full.',
+        );
+      }
+
+      if (
+        room.participants.some(
+          participant => participant.userId === receiverUserId,
+        )
+      ) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ALREADY_IN_ROOM',
+          'This player is already in the room.',
+        );
+      }
+
+      const receiver = await tx.user.findUnique({
+        where: {
+          id: receiverUserId,
+        },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+        },
+      });
+
+      if (
+        !receiver ||
+        receiver.role !== 'PLAYER' ||
+        receiver.status !== 'ACTIVE'
+      ) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Player not found.',
+        );
+      }
+
+      const pairLowId = Math.min(senderId, receiverUserId);
+      const pairHighId = Math.max(senderId, receiverUserId);
+
+      const friendship = await tx.friendship.findUnique({
+        where: {
+          pairLowId_pairHighId: {
+            pairLowId,
+            pairHighId,
+          },
+        },
+      });
+
+      if (!friendship || friendship.status !== 'ACCEPTED') {
+        throw new AppException(
+          HttpStatus.FORBIDDEN,
+          'NOT_FRIENDS',
+          'You can only invite your friends.',
+        );
+      }
+
+      const existingInvite = await tx.notification.findFirst({
+        where: {
+          roomId,
+          recipientId: receiverUserId,
+          type: 'ROOM_INVITE',
+          status: 'PENDING',
+        },
+      });
+
+      if (existingInvite) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'INVITE_ALREADY_EXISTS',
+          'A pending invitation already exists.',
+        );
+      }
+
+      const notification = await this.notificationsService
+        .createRoomInviteNotification(
+          senderId,
+          receiverUserId,
+          roomId,
+          tx,
+        );
+
+      return {
+        notificationId: notification.id,
+        roomId,
+        receiverUserId,
+        status: notification.status,
+      };
+    });
   }
 
   async edit(id: number, updateRoomDto: UpdateRoomDto, userId: number) {
@@ -285,7 +435,7 @@ export class RoomsService {
       where: {
         userId,
         room: {
-          status: { not: 'CLOSED'},
+          status: { not: 'CLOSED' },
         },
       },
       select: {

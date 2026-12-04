@@ -4,6 +4,7 @@ import { CreateRoomDto } from './dto/create-room.dto.js';
 import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
+import { InvitePlayerDto } from './dto/invite-player.dto.js';
 
 @UseGuards(AuthGuard)
 @Controller('rooms')
@@ -32,7 +33,10 @@ export class RoomsController {
     return await this.roomsService.join(roomCodeDto, req.user.id);
   }
 
-  
+  @Post(':id/invite')
+  async invitePlayer(@Body() invitePlayerDto: InvitePlayerDto, @Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return await this.roomsService.invitePlayer(req.user.id, +id, invitePlayerDto.receiverUserId);
+  }
 
   @Patch(':id')
   async edit(@Body() UpdateRoomDto: UpdateRoomDto, @Param('id') id: string, @Req() req: AuthenticatedRequest) {
