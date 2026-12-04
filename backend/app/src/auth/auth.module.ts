@@ -7,6 +7,7 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthGuard } from './auth.guard.js';
+import { TokenService } from './token.service.js';
 
 @Module({
   imports: [
@@ -20,7 +21,8 @@ import { AuthGuard } from './auth.guard.js';
     AuthService,
     AuthGuard,
     GoogleStrategy,
+    TokenService,
   ],
-  exports: [AuthGuard, JwtModule],
+  exports: [AuthGuard, JwtModule, TokenService],
 })
 export class AuthModule {}

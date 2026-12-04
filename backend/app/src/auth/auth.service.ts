@@ -223,7 +223,7 @@ export class AuthService {
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         algorithm: 'HS256',
-        expiresIn: '10m',
+        expiresIn: '15m',
       },
     );
 
