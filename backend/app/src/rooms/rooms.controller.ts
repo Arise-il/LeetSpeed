@@ -32,6 +32,8 @@ export class RoomsController {
     return await this.roomsService.join(roomCodeDto, req.user.id);
   }
 
+  
+
   @Patch(':id')
   async edit(@Body() UpdateRoomDto: UpdateRoomDto, @Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return await this.roomsService.edit(+id, UpdateRoomDto, req.user.id);

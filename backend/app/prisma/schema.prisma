@@ -46,6 +46,9 @@ model User {
   ownedRooms          Room[]             @relation("RoomOwner")
   roomMemberships     RoomParticipant[]
   matchParticipations MatchParticipant[]
+
+  receivedNotifications Notification[] @relation("ReceivedNotifications")
+  sentNotifications     Notification[] @relation("SentNotifications")
 }
 
 model Friendship {
@@ -169,4 +172,33 @@ model MatchParticipant {
   user  User  @relation(fields: [userId], references: [id])
 
   @@unique([matchId, userId])
+}
+
+enum NotificationType {
+  FRIEND_REQUEST
+  ROOM_INVITE
+}
+
+enum NotificationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+model Notification {
+  id          Int                 @id @default(autoincrement())
+  recipientId Int
+  senderId    Int
+  type        NotificationType
+  referenceId Int?
+  roomId      Int?
+  status      NotificationStatus?
+  isRead      Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+
+  recipient User @relation("ReceivedNotifications", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender    User @relation("SentNotifications", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, isRead])
 }
