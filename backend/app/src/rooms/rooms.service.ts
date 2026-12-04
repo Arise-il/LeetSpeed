@@ -289,7 +289,7 @@ export class RoomsService {
       where: {
         userId,
         room: {
-          status: { not: 'CLOSED'},
+          status: { not: 'CLOSED' },
         },
       },
       select: {
@@ -332,7 +332,7 @@ export class RoomsService {
         select: {
           userId: true,
           isReady: true,
-          user: { select: { username: true } },
+          user: { select: { username: true, avatarUrl: true } },
         },
       });
       if (participants.length < 2) {
@@ -397,6 +397,7 @@ export class RoomsService {
         players: participants.map((participant) => ({
           id: participant.userId,
           name: participant.user.username,
+          url: participant.user.avatarUrl,
         })),
       };
     });
