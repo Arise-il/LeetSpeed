@@ -14,7 +14,12 @@ import { TokenService } from '../auth/token.service.js';
 import type { AuthenticatedUser } from '../auth/types.js';
 import type { AuthenticationTimers } from '../auth/types.js';
 
-@WebSocketGateway()
+@WebSocketGateway({
+  cors: {
+    origin: 'http://localhost:5173',
+    credentials: true,
+  },
+})
 export class SocketGateway implements
   OnGatewayInit,
   OnGatewayConnection,
