@@ -162,4 +162,30 @@ export class NotificationsService {
             isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
     }
+
+    async declineRoomInvite(userId: number, notificationId: number) {
+        const notification = await this.prisma.notification.update({
+            where: {
+                id: notificationId,
+                recipientId: userId,
+                type: 'ROOM_INVITE',
+                status: 'PENDING',
+            },
+            data: {
+                status: 'DECLINED',
+                isRead: true,
+            },
+            select: {
+                id: true,
+                roomId: true,
+                status: true,
+            },
+        });
+
+        return {
+            notificationId: notification.id,
+            roomId: notification.roomId,
+            status: notification.status,
+        };
+    }
 }

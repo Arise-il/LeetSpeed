@@ -42,4 +42,10 @@ export class NotificationsController {
     async acceptRoomInvite(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
         return await this.notificationsService.acceptRoomInvite(req.user.id, +id);
     }
+
+    @Post(':id/decline')
+    @HttpCode(200)
+    async declineRoomInvite(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+        return await this.notificationsService.declineRoomInvite(req.user.id, +id);
+    }
 }
