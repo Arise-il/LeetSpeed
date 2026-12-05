@@ -2,12 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { RoomStatus } from '../generated/prisma/enums.js';
+import {
+  MatchStatus,
+  ParagraphMode,
+  RoomStatus,
+} from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
+import { MatchGateway } from '../socket/match.gateway.js';
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly matchGateway: MatchGateway,
+  ) { }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
 
@@ -285,7 +293,7 @@ export class RoomsService {
       where: {
         userId,
         room: {
-          status: { not: 'CLOSED'},
+          status: { not: 'CLOSED' },
         },
       },
       select: {
@@ -299,32 +307,111 @@ export class RoomsService {
   }
 
   async start(id: number, userId: number) {
-    const room = await this.prisma.room.findUnique({
-      where: { id: id },
+    const result = await this.prisma.$transaction(async (tx) => {
+      const room = await tx.room.findUnique({ where: { id } });
+      if (!room) {
+        throw new AppException(404, 'ROOM_NOT_FOUND', 'Room not found.');
+      }
+      if (room.ownerId !== userId) {
+        throw new AppException(403, 'NOT_ROOM_OWNER', 'Only the room owner can start a match.');
+      }
+      if (room.status !== RoomStatus.WAITING) {
+        throw new AppException(409, 'ROOM_NOT_WAITING', 'The room is not waiting for a match.');
+      }
+
+      const unfinishedMatch = await tx.match.findFirst({
+        where: {
+          roomId: id,
+          status: { in: [MatchStatus.STARTING, MatchStatus.RACING] },
+        },
+        select: { id: true },
+      });
+      if (unfinishedMatch) {
+        throw new AppException(409, 'ROOM_NOT_WAITING', 'The room already has an unfinished match.');
+      }
+
+      const participants = await tx.roomParticipant.findMany({
+        where: { roomId: id, leftAt: null },
+        orderBy: { joinedAt: 'asc' },
+        select: {
+          userId: true,
+          isReady: true,
+          user: { select: { username: true } },
+        },
+      });
+      if (participants.length < 2) {
+        throw new AppException(409, 'NOT_ENOUGH_PLAYERS', 'At least two active players are required.');
+      }
+      if (participants.some((participant) => !participant.isReady)) {
+        throw new AppException(409, 'PLAYERS_NOT_READY', 'All active players must be ready.');
+      }
+
+      let paragraphId: number | null = null;
+      let paragraphText: string;
+      if (room.paragraphMode === ParagraphMode.CUSTOM) {
+        if (!room.customParagraph?.trim()) {
+          throw new AppException(400, 'INVALID_CONFIG', 'The room has no custom paragraph.');
+        }
+        paragraphText = room.customParagraph;
+      } else {
+        if (!room.difficulty) {
+          throw new AppException(409, 'NO_PARAGRAPH_AVAILABLE', 'No paragraph is available for this room.');
+        }
+        const paragraphs = await tx.paragraph.findMany({
+          where: { difficulty: room.difficulty },
+          select: { id: true, text: true },
+        });
+        if (paragraphs.length === 0) {
+          throw new AppException(409, 'NO_PARAGRAPH_AVAILABLE', 'No paragraph is available for this room.');
+        }
+        const paragraph = paragraphs[Math.floor(Math.random() * paragraphs.length)];
+        paragraphId = paragraph.id;
+        paragraphText = paragraph.text;
+      }
+
+      const match = await tx.match.create({
+        data: {
+          roomId: id,
+          paragraphId,
+          paragraphText,
+          maxTime: room.maxTime,
+          status: MatchStatus.STARTING,
+          participants: {
+            create: participants.map(({ userId: participantId }) => ({ userId: participantId })),
+          },
+        },
+        select: { id: true },
+      });
+
+      // The conditional transition makes concurrent start requests single-winner.
+      const transition = await tx.room.updateMany({
+        where: { id, status: RoomStatus.WAITING },
+        data: { status: RoomStatus.STARTING, currentMatchId: match.id },
+      });
+      if (transition.count !== 1) {
+        throw new AppException(409, 'ROOM_NOT_WAITING', 'The room is not waiting for a match.');
+      }
+
+      return {
+        matchId: match.id,
+        roomId: id,
+        status: 'starting' as const,
+        paragraph: { paragraphId, text: paragraphText },
+        maxTime: room.maxTime,
+        players: participants.map((participant) => ({
+          id: participant.userId,
+          name: participant.user.username,
+        })),
+      };
     });
-    if (!room) {
-      throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
-    }
-    if (room.ownerId !== userId) {
-      throw new AppException(403, 'NOT_OWNER', `Only the room owner can start the game.`);
-    }
-    const readyParticipantsCount = await this.prisma.roomParticipant.count({
-      where: { roomId: id, isReady: true },
-    });
-    if (readyParticipantsCount < 2) {
-      throw new AppException(400, 'NOT_ENOUGH_PLAYERS', `Not enough players are ready to start the game.`);
-    }
-    if (readyParticipantsCount < await this.prisma.roomParticipant.count({ where: { roomId: id } })) {
-      throw new AppException(400, 'NOT_ALL_READY', `Not all players are ready to start the game.`);
-    }
-    const updatedRoom = await this.prisma.room.update({
-      where: { id: id },
-      data: { status: RoomStatus.STARTING },
-    });
-    return {
-      roomId: updatedRoom.id,
-      status: updatedRoom.status,
-    };
+
+    this.matchGateway.publishMatchStarting(
+      result.roomId,
+      result.matchId,
+      result.players.map((player) => player.id),
+    );
+
+    return result;
   }
 }
 

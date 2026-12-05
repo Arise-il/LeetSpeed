@@ -11,6 +11,7 @@ import { RoomsModule } from './rooms/rooms.module.js';
 import { FriendsModule } from './friends/friends.module.js';
 import { SocketModule } from './socket/socket.module.js';
 import { PracticeModule } from './practice/practice.module.js';
+import { MatchesModule } from './matches/matches.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { PracticeModule } from './practice/practice.module.js';
     RoomsModule,
     SocketModule,
     PracticeModule,
+    MatchesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

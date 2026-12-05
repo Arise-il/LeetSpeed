@@ -106,13 +106,14 @@ export class SocketGateway implements
     this.logger.log('WebSocket server initialized');
   }
 
-  handleConnection(client: Socket): void {
+  async handleConnection(client: Socket): Promise<void> {
     this.scheduleExpiration(client);
 
     if (!client.connected)
       return;
 
     const user: AuthenticatedUser = client.data.user;
+    await client.join(`user:${user.id}`);
 
     this.logger.log(
       `User ${user.id} connected | Socket: ${client.id}`,
