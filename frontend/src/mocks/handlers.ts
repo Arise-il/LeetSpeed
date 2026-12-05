@@ -2,7 +2,7 @@
 import { http, HttpResponse } from "msw";
 import { roomHandlers } from "./roomHandlers";
 import { friendsHandlers } from "./friendsHandlers";
-import { notificationHandlers } from "./notificationHandlers";
+// import { notificationHandlers } from "./notificationHandlers";
 import {
   mockAccounts,
   getMockUserFromRequest,
@@ -223,5 +223,5 @@ export const handlers = [
 
   ...roomHandlers,
   ...friendsHandlers,
-  ...notificationHandlers,
+  // ...notificationHandlers,
 ];

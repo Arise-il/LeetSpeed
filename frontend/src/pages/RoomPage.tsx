@@ -20,7 +20,7 @@ import {
   setPlayerReady,
   leaveRoom,
 } from "../services/roomApi";
-import { getErrorMessage } from "../services/apiError";
+import { ApiError, getErrorMessage } from "../services/apiError";
 import { getFriends } from "../services/friendsApi";
 import { sendRoomInvite } from "../services/notificationApi";
 import { useAuth } from "../context/AuthContext";
@@ -71,6 +71,11 @@ export default function RoomPage() {
   const leaveRef = useRef(false);
 
   const savingRef = useRef(false);
+
+  // Invitation button state belongs to the current room only.
+  useEffect(() => {
+    setInvitedIds([]);
+  }, [roomId]);
 
   // Start room updates only after the initial room has loaded.
   // The server sends a fresh snapshot after each successful subscription.
@@ -242,7 +247,17 @@ export default function RoomPage() {
       await sendRoomInvite(room.roomId, receiverUserId);
       setInvitedIds((previous) => [...previous, receiverUserId]);
     } catch (err) {
-      setInviteError(getErrorMessage(err));
+      if (err instanceof ApiError && err.code === "INVITE_ALREADY_EXISTS") {
+        // The invitation exists already (possibly from before a page refresh).
+        setInvitedIds((previous) =>
+          previous.includes(receiverUserId)
+            ? previous
+            : [...previous, receiverUserId],
+        );
+        setInviteError(null);
+      } else {
+        setInviteError(getErrorMessage(err));
+      }
     } finally {
       setInviteBusyId(null);
     }
