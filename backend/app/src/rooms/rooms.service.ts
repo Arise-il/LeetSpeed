@@ -4,13 +4,12 @@ import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.d
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 @Injectable()
 export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notificationsService: NotificationsService,
   ) { }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
@@ -87,8 +86,8 @@ export class RoomsService {
     };
   }
 
-  async findOne(id: number) {
-    const room = await this.prisma.room.findUnique({
+  async findOne(id: number, tx: Prisma.TransactionClient = this.prisma) {
+    const room = await tx.room.findUnique({
       where: { id }, include: {
         participants: {
           select: {
@@ -131,24 +130,33 @@ export class RoomsService {
     };
   }
 
-  async join(updateRoomDto: RoomCodeDto, userId: number) {
-    const room = await this.prisma.room.findUnique(
-      { where: { roomCode: updateRoomDto.roomCode } }
-    );
+  async join(updateRoomDto: RoomCodeDto, userId: number, tx?: Prisma.TransactionClient): Promise<Awaited<ReturnType<RoomsService['findOne']>>> {
+    if (!tx) {
+      return this.prisma.$transaction(
+        (tx) => this.join(updateRoomDto, userId, tx),
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
+    }
+
+    const room = await tx.room.findUnique({
+      where: { roomCode: updateRoomDto.roomCode },
+    });
+
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
     }
+
     if (room.status !== RoomStatus.WAITING) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        'ROOM_NOT_JOINABLE',
-        'The room is not accepting players.',
-      );
+      throw new AppException(400, 'ROOM_NOT_JOINABLE', `Room is not accepting players.`);
     }
-    if (room.maxPlayers <= (await this.prisma.roomParticipant.count({ where: { roomId: room.id } }))) {
+
+    if (room.maxPlayers <= await tx.roomParticipant.count({ where: { roomId: room.id } })) {
       throw new AppException(400, 'ROOM_FULL', `Room is full.`);
     }
-    const existingParticipant = await this.prisma.roomParticipant.findUnique({
+
+    const existingParticipant = await tx.roomParticipant.findUnique({
       where: {
         roomId_userId: {
           roomId: room.id,
@@ -156,7 +164,8 @@ export class RoomsService {
         },
       },
     });
-    const participantInAnotherRoom = await this.prisma.roomParticipant.findFirst({
+
+    const participantInAnotherRoom = await tx.roomParticipant.findFirst({
       where: {
         userId: userId,
         room: {
@@ -170,14 +179,16 @@ export class RoomsService {
     if (existingParticipant || participantInAnotherRoom) {
       throw new AppException(400, 'ALREADY_JOINED', `User is already in a room.`);
     }
-    const participant = await this.prisma.roomParticipant.create({
+
+    await tx.roomParticipant.create({
       data: {
         roomId: room.id,
         userId: userId,
         isReady: false,
       },
     });
-    return await this.findOne(room.id);
+
+    return await this.findOne(room.id, tx);
   }
 
   async invitePlayer(
@@ -305,13 +316,15 @@ export class RoomsService {
         );
       }
 
-      const notification = await this.notificationsService
-        .createRoomInviteNotification(
+      const notification = await tx.notification.create({
+        data: {
           senderId,
-          receiverUserId,
+          recipientId: receiverUserId,
           roomId,
-          tx,
-        );
+          type: 'ROOM_INVITE',
+          status: 'PENDING',
+        },
+      });
 
       return {
         notificationId: notification.id,
@@ -496,4 +509,3 @@ function generateRandomParagraph(difficulty: string): any {
       return 'The quick brown fox jumps over the lazy dog.';
   }
 }
-

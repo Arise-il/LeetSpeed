@@ -7,6 +7,8 @@ import {
     Patch,
     Param,
     ParseIntPipe,
+    Post,
+    HttpCode,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service.js';
 import { AuthGuard } from '../auth/auth.guard.js';
@@ -28,13 +30,16 @@ export class NotificationsController {
     }
 
     @Patch(':id/read')
-    async markAsRead(
-        @Param('id', ParseIntPipe) notificationId: number,
-        @Req() req: AuthenticatedRequest,
-    ) {
+    async markAsRead(@Param('id', ParseIntPipe) notificationId: number, @Req() req: AuthenticatedRequest,) {
         return await this.notificationsService.markAsRead(
             req.user.id,
             notificationId,
         );
+    }
+
+    @Post(':id/accept')
+    @HttpCode(200)
+    async acceptRoomInvite(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+        return await this.notificationsService.acceptRoomInvite(req.user.id, +id);
     }
 }
