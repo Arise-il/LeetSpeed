@@ -23,6 +23,11 @@ const errorMessages: Record<string, string> = {
   ROOM_NOT_FOUND: "We couldn't find that room. Please check the code.",
   ROOM_FULL: "This room is full. Try another room.",
   ROOM_NOT_WAITING: "This room is no longer accepting changes.",
+  ROOM_NOT_JOINABLE: "This room is no longer accepting players.",
+  ALREADY_JOINED: "You're already in a room. Leave it before joining another.",
+  INVITE_ALREADY_EXISTS: "You've already invited this friend to this room.",
+  INVITE_ALREADY_RESOLVED: "This invitation has already been handled.",
+  INVALID_INVITE: "This room invitation is invalid.",
   INVALID_PLAYER_LIMIT:
     "The player limit cannot be lower than the number of players already in the room.",
   PLAYERS_NOT_READY: "All players must be ready before starting.",

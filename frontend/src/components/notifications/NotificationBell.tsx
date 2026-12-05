@@ -1,8 +1,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getErrorMessage } from "../../services/apiError";
 
 import type { Notification } from "../../types/notification";
+import { useAuth } from "../../context/AuthContext";
 
 import {
   getNotifications,
@@ -16,10 +18,9 @@ import {
   declineFriendRequest,
 } from "../../services/friendsApi";
 
-const POLLING_INTERVAL = 5000;
-
 export default function NotificationBell() {
   const navigate = useNavigate();
+  const { accessToken, authLoading } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -39,23 +40,41 @@ export default function NotificationBell() {
     }
   }, []);
 
+  // Load once after authentication or on a full page refresh.
+  // No polling: new notifications appear after the next page refresh.
   useEffect(() => {
-    if (!isOpen) return;
+    let active = true;
 
-    const initialFetch = async () => {
-      setLoading(true);
-      await fetchNotifications();
+    if (authLoading) return;
+
+    if (!accessToken) {
+      setNotifications([]);
+      setUnreadCount(0);
       setLoading(false);
+      setError("");
+      return;
+    }
+
+    setLoading(true);
+
+    void getNotifications()
+      .then((data) => {
+        if (!active) return;
+        setNotifications(data.items);
+        setUnreadCount(data.unreadCount);
+        setError("");
+      })
+      .catch(() => {
+        if (active) setError("Failed to load notifications.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-
-    void initialFetch();
-
-    const interval = window.setInterval(() => {
-      void fetchNotifications();
-    }, POLLING_INTERVAL);
-
-    return () => window.clearInterval(interval);
-  }, [isOpen, fetchNotifications]);
+  }, [accessToken, authLoading]);
 
   async function handleMarkAsRead(notificationId: number) {
     try {
@@ -77,16 +96,19 @@ export default function NotificationBell() {
       setError("");
 
       if (notification.type === "FRIEND_REQUEST") {
+        if (notification.referenceId === null) {
+          throw new Error("This friend request is missing its reference.");
+        }
         await acceptFriendRequest(notification.referenceId);
+        await fetchNotifications();
       } else {
-        await acceptRoomInvite(notification.id);
+        const accepted = await acceptRoomInvite(notification.id);
+        void fetchNotifications();
         setIsOpen(false);
-        navigate(`/room/${notification.referenceId}`);
+        navigate(`/room/${accepted.roomId}`);
       }
-
-      await fetchNotifications();
-    } catch {
-      setError("Failed to accept the request.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setActionId(null);
     }
@@ -100,14 +122,17 @@ export default function NotificationBell() {
       setError("");
 
       if (notification.type === "FRIEND_REQUEST") {
+        if (notification.referenceId === null) {
+          throw new Error("This friend request is missing its reference.");
+        }
         await declineFriendRequest(notification.referenceId);
       } else {
         await declineRoomInvite(notification.id);
       }
 
       await fetchNotifications();
-    } catch {
-      setError("Failed to decline the request.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setActionId(null);
     }
@@ -118,7 +143,7 @@ export default function NotificationBell() {
       return `${notification.senderUsername} sent you a friend request.`;
     }
 
-    return `${notification.senderUsername} invited you to room #${notification.referenceId}.`;
+    return `${notification.senderUsername} invited you to a private room${notification.roomId !== null ? ` (#${notification.roomId})` : ""}.`;
   }
 
   return (
