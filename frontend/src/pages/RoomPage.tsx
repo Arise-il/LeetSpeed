@@ -19,12 +19,12 @@ import {
   updateRoom,
   setPlayerReady,
   leaveRoom,
-  startMatch,
 } from "../services/roomApi";
 import { getErrorMessage } from "../services/apiError";
 import { getFriends } from "../services/friendsApi";
 import { sendRoomInvite } from "../services/notificationApi";
 import { useAuth } from "../context/AuthContext";
+import { useRoomSocket } from "../hooks/useRoomSocket";
 
 import type { Room, RoomConfig } from "../types/room";
 
@@ -46,6 +46,8 @@ export default function RoomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [roomSocketError, setRoomSocketError] = useState<string | null>(null);
+  const [startedMatchId, setStartedMatchId] = useState<number | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteFriends, setInviteFriends] = useState<InviteFriend[]>([]);
@@ -70,9 +72,25 @@ export default function RoomPage() {
 
   const savingRef = useRef(false);
 
-  function normalizeRoomStatus(status: string) {
-    return status.toLowerCase();
-  }
+  // Start room updates only after the initial room has loaded.
+  // The server sends a fresh snapshot after each successful subscription.
+  useRoomSocket(room?.roomId ?? null, {
+    onRoomState: (updatedRoom) => {
+      setRoom(updatedRoom);
+      setRoomSocketError(null);
+    },
+    onRoomClosed: (message) => {
+      setRoom(null);
+      setError(message);
+    },
+    onRoomStarted: (matchId) => {
+      // Route integration comes once the actual match route is confirmed.
+      setStartedMatchId(matchId);
+    },
+    onRoomError: (message) => {
+      setRoomSocketError(message);
+    },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +102,8 @@ export default function RoomPage() {
     async function loadRoom() {
       setLoading(true);
       setError(null);
+      setRoomSocketError(null);
+      setStartedMatchId(null);
       setRoom(null);
 
       try {
@@ -391,6 +411,17 @@ export default function RoomPage() {
             </button>
           </div>
         </div>
+
+        {roomSocketError && (
+          <p role="alert" className="mt-4 text-sm text-red-400">
+            {roomSocketError}
+          </p>
+        )}
+        {startedMatchId !== null && (
+          <p role="status" className="mt-4 text-sm text-brand">
+            Race started (match #{startedMatchId}). Waiting for the race page integration.
+          </p>
+        )}
 
         {leaveError && (
           <p role="alert" className="mt-4 text-sm text-red-400">
