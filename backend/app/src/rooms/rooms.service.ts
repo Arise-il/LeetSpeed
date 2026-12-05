@@ -8,10 +8,14 @@ import {
   RoomStatus,
 } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
+import { MatchGateway } from '../socket/match.gateway.js';
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly matchGateway: MatchGateway,
+  ) { }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
 
@@ -332,7 +336,7 @@ export class RoomsService {
         select: {
           userId: true,
           isReady: true,
-          user: { select: { username: true, avatarUrl: true } },
+          user: { select: { username: true } },
         },
       });
       if (participants.length < 2) {
@@ -397,10 +401,15 @@ export class RoomsService {
         players: participants.map((participant) => ({
           id: participant.userId,
           name: participant.user.username,
-          url: participant.user.avatarUrl,
         })),
       };
     });
+
+    this.matchGateway.publishMatchStarting(
+      result.roomId,
+      result.matchId,
+      result.players.map((player) => player.id),
+    );
 
     return result;
   }
