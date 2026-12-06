@@ -43,6 +43,10 @@ export default function RaceTextDisplay({ text, typed, onChange, finished }: {
         onPaste={e => e.preventDefault()} onDrop={e => e.preventDefault()}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
+          if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            return;
+          }
           if (e.key === "Backspace" && e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             const wordStart = typed.search(/\S+\s*$/);

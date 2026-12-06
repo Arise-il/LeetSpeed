@@ -74,7 +74,6 @@ export default function HomePage() {
 
   // Refs hold DOM elements and mutable counters without triggering a render.
   const inputRef = useRef<HTMLInputElement>(null);
-  const restartRef = useRef<HTMLButtonElement>(null);
   const started = useRef<number | null>(null);
   const attempts = useRef({ correct: 0, total: 0 });
   // The number of submitted words is also the current word index.
@@ -172,6 +171,11 @@ export default function HomePage() {
       target !== inputRef.current &&
       (target.matches("input,textarea,select") || target.isContentEditable);
     if (otherInput) return;
+    if (target === inputRef.current && event.key === "Tab" &&
+        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      return;
+    }
     const expired =
       started.current !== null && performance.now() - started.current >= settings.duration * 1000;
     const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -190,7 +194,7 @@ export default function HomePage() {
         previous[event.code] === feedback ? previous : { ...previous, [event.code]: feedback },
       );
     }
-    // Generate new text, or focus Restart so Tab followed by Enter can activate it.
+    // Generate new text with Escape or Ctrl+Shift+C.
     if (event.key === "Escape" || (event.ctrlKey && event.shiftKey && event.code === "KeyC")) {
       event.preventDefault();
       reset(true);
@@ -203,11 +207,6 @@ export default function HomePage() {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "Tab" && !event.shiftKey && target === inputRef.current) {
-      event.preventDefault();
-      restartRef.current?.focus();
-      return;
-    }
     if (target.closest("button,a,select")) return;
     if (event.key.length === 1) {
       event.preventDefault();
@@ -345,11 +344,7 @@ export default function HomePage() {
           className="mt-2 hidden shrink-0 flex-wrap items-center justify-center gap-4 text-[13px] md:flex text-[#898989] [&_button]:flex [&_button]:items-center [&_button]:gap-3 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-inherit [&_kbd]:rounded [&_kbd]:bg-[#a9c7a6] [&_kbd]:px-[7px] [&_kbd]:py-[3px] [&_kbd]:text-[#2f3e46] [&_kbd]:[font:inherit] [&_img]:max-w-none max-[520px]:gap-[14px] max-[520px]:text-[11px] max-[520px]:[&_button]:gap-[6px] max-[520px]:[&>.practice-divider]:hidden"
           id="practice-help"
         >
-          <button ref={restartRef} onClick={() => reset()}>
-            <kbd>tab › enter</kbd>
-            <img src={dash} alt="" />
-            Restart
-          </button>
+          <button onClick={() => reset()}>Restart</button>
           <Divider />
           <button onClick={() => reset(true)}>
             <kbd>Escape</kbd>
