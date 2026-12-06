@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 // Adapts HomePage's active-word scrolling and per-character feedback.
 // A race uses the available flex height rather than the practice area's fixed height.
 export default function RaceTextDisplay({ text, typed, onChange, finished }: {
-  text: string; typed: string; onChange: (value: string) => void; finished: boolean;
+  text: string; typed: string; onChange: (value: string, deleteWord?: boolean) => void; finished: boolean;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export default function RaceTextDisplay({ text, typed, onChange, finished }: {
           if (e.key === "Backspace" && e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             const wordStart = typed.search(/\S+\s*$/);
-            onChange(wordStart < 0 ? "" : typed.slice(0, wordStart));
+            onChange(wordStart < 0 ? "" : typed.slice(0, wordStart), true);
             return;
           }
           if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) e.preventDefault();

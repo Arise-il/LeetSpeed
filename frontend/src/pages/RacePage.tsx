@@ -14,15 +14,29 @@ export interface RacePageProps {
 }
 
 export default function RacePage({ onExit }: RacePageProps) {
-  const race = useRace();
+  return <RaceView race={useRace()} onExit={onExit} />;
+}
+
+export type RaceViewState = Pick<ReturnType<typeof useRace>,
+  "error" | "retry" | "started" | "ended" | "waiting" | "remaining" | "countdown" |
+  "players" | "typed" | "blocked" | "textComplete" | "self" | "accuracy" | "mistakes" |
+  "resultsReady" | "place" | "ranked"
+> & {
+  room: { selfId: string; settings: { text: string } } | null;
+  changeText: (value: string, deleteWord?: boolean) => void;
+  inputLocked?: boolean;
+};
+
+export function RaceView({ race, onExit }: RacePageProps & { race: RaceViewState }) {
   const pageRef = useRef<HTMLElement>(null);
+  const canType = race.started && !race.ended && !race.inputLocked;
 
   // Focus the existing typing input as soon as the countdown ends.
   useEffect(() => {
-    if (race.started) {
+    if (canType) {
       pageRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
     }
-  }, [race.started]);
+  }, [canType]);
 
   if (!race.room) {
     return (
@@ -69,12 +83,13 @@ export default function RacePage({ onExit }: RacePageProps) {
         <div className="flex items-center gap-[18px] [&>img]:size-[74px] [&>img]:object-contain [&_span]:mb-[5px] [&_span]:block [&_span]:text-center [&_span]:text-[clamp(18px,1.8vw,30px)] [&_span]:text-[#bae4b6] [&_strong]:block [&_strong]:text-center [&_strong]:text-[clamp(18px,1.8vw,30px)] max-[900px]:[&>img]:size-[55px] max-[580px]:gap-[3px] max-[580px]:[&>img]:h-10 max-[580px]:[&>img]:w-8 max-[580px]:[&_span]:text-sm max-[580px]:[&_strong]:text-sm [@media(min-width:581px)_and_(max-height:900px)]:[&>img]:h-[60px]"><img src={timer} alt="" /><div><span>{race.waiting ? "Waiting" : race.countdown !== null ? "Starting in" : "Time Left"}</span><strong>{race.waiting ? "…" : race.countdown !== null ? race.countdown : time}</strong></div></div>
       </header>
       <div className="flex shrink-0 flex-col gap-[10px] [@media(min-width:581px)_and_(max-height:900px)]:gap-2">{race.players.map(p => <RaceLane key={p.id} player={p} />)}</div>
-      <RaceTextDisplay text={settings.text} typed={race.typed} onChange={race.changeText} finished={!race.started || race.ended} />
+      <RaceTextDisplay text={settings.text} typed={race.typed} onChange={race.changeText} finished={!canType} />
       <p id="race-instructions" className="-my-[10px] shrink-0 text-center text-xs text-[#aeacac] max-[580px]:-my-1 max-[580px]:text-[10px]" role="status">
         {race.waiting ? "Waiting for the server to start the race…" : race.countdown !== null ? "Get ready..." :
           race.ended ? "Time is up. Waiting for final results…" :
           race.blocked ? "Press Backspace to remove the incorrect character. Typing while blocked counts as a mistake." :
-          race.textComplete ? "Text complete. You can use Backspace to correct it until time runs out." :
+          race.textComplete ? race.inputLocked ? "Text complete. Waiting for the other players…" :
+            "Text complete. You can use Backspace to correct it until time runs out." :
           "Use Backspace to correct a mistake before continuing."}
       </p>
       <footer className="flex shrink-0 items-center gap-5 max-[580px]:flex-wrap max-[580px]:gap-[10px] max-[580px]:[&>button]:flex-1 max-[580px]:[&>button]:p-[10px] [@media(min-width:581px)_and_(max-height:900px)]:min-h-12">
