@@ -26,8 +26,13 @@ export default function RaceTextDisplay({ text, typed, onChange, finished }: {
             {[...word].map((char, j) => {
               const index = start + j;
               const isActive = index === typed.length && !finished;
+              const isWrong = index < typed.length && typed[index] !== char;
+              const highlight = isWrong
+                ? char === " " ? "rounded-sm bg-[#f56f6f]/40" : "text-[#f56f6f]"
+                : index < typed.length ? "text-white"
+                : isActive ? "rounded-[5px] outline-2 outline-[#84a98c]" : "";
               return <span key={j} ref={isActive ? active : undefined}
-                className={index < typed.length ? typed[index] === char ? "text-white" : "text-[#f56f6f]" : isActive ? "rounded-[5px] outline-2 outline-[#84a98c]" : ""}>{char}</span>;
+                className={highlight}>{char}</span>;
             })}
           </span>;
         })}
