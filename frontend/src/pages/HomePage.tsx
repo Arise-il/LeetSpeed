@@ -194,6 +194,11 @@ export default function HomePage() {
         previous[event.code] === feedback ? previous : { ...previous, [event.code]: feedback },
       );
     }
+    if (event.key === "Enter" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      if (!event.repeat) reset();
+      return;
+    }
     // Generate new text with Escape or Ctrl+Shift+C.
     if (event.key === "Escape" || (event.ctrlKey && event.shiftKey && event.code === "KeyC")) {
       event.preventDefault();
@@ -344,7 +349,11 @@ export default function HomePage() {
           className="mt-2 hidden shrink-0 flex-wrap items-center justify-center gap-4 text-[13px] md:flex text-[#898989] [&_button]:flex [&_button]:items-center [&_button]:gap-3 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-inherit [&_kbd]:rounded [&_kbd]:bg-[#a9c7a6] [&_kbd]:px-[7px] [&_kbd]:py-[3px] [&_kbd]:text-[#2f3e46] [&_kbd]:[font:inherit] [&_img]:max-w-none max-[520px]:gap-[14px] max-[520px]:text-[11px] max-[520px]:[&_button]:gap-[6px] max-[520px]:[&>.practice-divider]:hidden"
           id="practice-help"
         >
-          <button onClick={() => reset()}>Restart</button>
+          <button aria-keyshortcuts="Control+Enter" onClick={() => reset()}>
+            <kbd>ctrl + enter</kbd>
+            <img src={dash} alt="" />
+            Restart
+          </button>
           <Divider />
           <button onClick={() => reset(true)}>
             <kbd>Escape</kbd>
