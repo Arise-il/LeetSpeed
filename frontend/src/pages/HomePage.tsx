@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import PracticeSettings, { Divider } from "../components/home/PracticeSettings";
 import { fetchPracticePassages } from "../services/practiceApi";
 import type { PracticePassages } from "../types/practice";
@@ -21,7 +28,9 @@ type Settings = {
 
 // Keep one stable function reference while calling the latest version of its logic.
 // This lets keyboard listeners see current state without being reattached on every render.
-function useLatestCallback<A extends unknown[], R>(callback: (...args: A) => R) {
+function useLatestCallback<A extends unknown[], R>(
+  callback: (...args: A) => R,
+) {
   const latest = useRef(callback);
 
   useLayoutEffect(() => {
@@ -105,7 +114,12 @@ export default function HomePage() {
   // Freeze elapsed time and display the results overlay.
   function finish() {
     if (started.current !== null)
-      setElapsed(Math.min(settings.duration, (performance.now() - started.current) / 1000));
+      setElapsed(
+        Math.min(
+          settings.duration,
+          (performance.now() - started.current) / 1000,
+        ),
+      );
     setStatus("finished");
   }
 
@@ -113,7 +127,10 @@ export default function HomePage() {
   function accept(character: string) {
     if (!ready || status === "finished") return;
     const now = performance.now();
-    if (started.current !== null && now - started.current >= settings.duration * 1000) {
+    if (
+      started.current !== null &&
+      now - started.current >= settings.duration * 1000
+    ) {
       finish();
       return;
     }
@@ -123,7 +140,8 @@ export default function HomePage() {
     }
     // Space submits the word. Any missing letters also count as accuracy errors.
     if (character === " ") {
-      attempts.current.total += 1 + Math.max(0, words[index].length - typed.length);
+      attempts.current.total +=
+        1 + Math.max(0, words[index].length - typed.length);
       if (typed === words[index]) attempts.current.correct++;
       setAnswers([...answers, typed]);
       setTyped("");
@@ -135,7 +153,8 @@ export default function HomePage() {
       if (character === words[index][typed.length]) attempts.current.correct++;
       const next = typed + character;
       setTyped(next);
-      if (index === words.length - 1 && next.length === words[index].length) finish();
+      if (index === words.length - 1 && next.length === words[index].length)
+        finish();
     }
   }
 
@@ -171,19 +190,32 @@ export default function HomePage() {
       target !== inputRef.current &&
       (target.matches("input,textarea,select") || target.isContentEditable);
     if (otherInput) return;
-    if (target === inputRef.current && event.key === "Tab" &&
-        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (
+      target === inputRef.current &&
+      event.key === "Tab" &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
       event.preventDefault();
       return;
     }
     const expired =
-      started.current !== null && performance.now() - started.current >= settings.duration * 1000;
-    const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      started.current !== null &&
+      performance.now() - started.current >= settings.duration * 1000;
+    const printable =
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey;
     const typingTarget = !target.closest("button,a,select");
     // Decide the keycap color BEFORE accepting the character and advancing the cursor.
     if (event.code && typingTarget) {
       const correct =
-        event.key === " " ? typed === words[index] : event.key === words[index]?.[typed.length];
+        event.key === " "
+          ? typed === words[index]
+          : event.key === words[index]?.[typed.length];
       const feedback: KeyFeedback =
         printable && status !== "finished" && !expired
           ? correct
@@ -191,22 +223,38 @@ export default function HomePage() {
             : "incorrect"
           : "neutral";
       setPressed((previous) =>
-        previous[event.code] === feedback ? previous : { ...previous, [event.code]: feedback },
+        previous[event.code] === feedback
+          ? previous
+          : { ...previous, [event.code]: feedback },
       );
     }
-    if (event.key === "Enter" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+    if (
+      event.key === "Enter" &&
+      event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
       event.preventDefault();
       if (!event.repeat) reset();
       return;
     }
     // Generate new text with Escape or Ctrl+Shift+C.
-    if (event.key === "Escape" || (event.ctrlKey && event.shiftKey && event.code === "KeyC")) {
+    if (
+      event.key === "Escape" ||
+      (event.ctrlKey && event.shiftKey && event.code === "KeyC")
+    ) {
       event.preventDefault();
       reset(true);
       setPressed({ [event.code]: "neutral" });
       return;
     }
-    if (event.key === "Backspace" && typingTarget && !event.metaKey && !event.altKey) {
+    if (
+      event.key === "Backspace" &&
+      typingTarget &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
       event.preventDefault();
       backspace(event.ctrlKey);
       return;
@@ -248,14 +296,16 @@ export default function HomePage() {
   const completedCorrect = useMemo(
     () =>
       answers.reduce((total, answer, i) => {
-        for (let j = 0; j < answer.length; j++) if (answer[j] === words[i]?.[j]) total++;
+        for (let j = 0; j < answer.length; j++)
+          if (answer[j] === words[i]?.[j]) total++;
         return total + (answer === words[i] ? 1 : 0);
       }, 0),
     [answers, words],
   );
   // Add the current word separately because it changes on each keystroke.
   let correctCharacters = completedCorrect;
-  for (let j = 0; j < typed.length; j++) if (typed[j] === words[index]?.[j]) correctCharacters++;
+  for (let j = 0; j < typed.length; j++)
+    if (typed[j] === words[index]?.[j]) correctCharacters++;
   // Store the newest counters for the slower statistics display updates.
   const score = useRef({ correctCharacters: 0, correct: 0, total: 0 });
   useLayoutEffect(() => {
@@ -267,8 +317,13 @@ export default function HomePage() {
     const current = score.current;
     setStatistics({
       // Standard WPM uses five characters per word: characters / 5 * 60 / seconds.
-      wpm: elapsed > 0 ? Math.round((current.correctCharacters * 12) / elapsed) : 0,
-      accuracy: current.total ? Math.round((current.correct / current.total) * 100) : 100,
+      wpm:
+        elapsed > 0
+          ? Math.round((current.correctCharacters * 12) / elapsed)
+          : 0,
+      accuracy: current.total
+        ? Math.round((current.correct / current.total) * 100)
+        : 100,
     });
   }, [elapsed, status, words]);
   const { wpm, accuracy } = statistics;
@@ -307,7 +362,8 @@ export default function HomePage() {
           </span>
         </h1>
         <p className="mx-auto mt-2 mb-0 max-w-[900px] text-[clamp(15px,1.3vw,22px)] leading-relaxed text-[#898989] max-[520px]:max-w-[340px]">
-          Practice your typing, track your progress, and race players around the world.
+          Practice your typing, track your progress, and race players around the
+          world.
         </p>
       </header>
 
@@ -328,22 +384,27 @@ export default function HomePage() {
 
         {/* Timer, statistics, typing input, and visible words. */}
         {!ready ? (
-          <div className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6" aria-busy="true">
+          <div
+            className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6"
+            aria-busy="true"
+          >
             <p role="status">Loading practice text…</p>
           </div>
-        ) : <TextDisplay
-          words={words}
-          answers={answers}
-          typed={typed}
-          status={status}
-          duration={settings.duration}
-          elapsed={elapsed}
-          wpm={wpm}
-          accuracy={accuracy}
-          inputRef={inputRef}
-          onCharacter={handleCharacter}
-          onRestart={restartPractice}
-        />}
+        ) : (
+          <TextDisplay
+            words={words}
+            answers={answers}
+            typed={typed}
+            status={status}
+            duration={settings.duration}
+            elapsed={elapsed}
+            wpm={wpm}
+            accuracy={accuracy}
+            inputRef={inputRef}
+            onCharacter={handleCharacter}
+            onRestart={restartPractice}
+          />
+        )}
 
         <div
           className="mt-2 hidden shrink-0 flex-wrap items-center justify-center gap-4 text-[13px] md:flex text-[#898989] [&_button]:flex [&_button]:items-center [&_button]:gap-3 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-inherit [&_kbd]:rounded [&_kbd]:bg-[#a9c7a6] [&_kbd]:px-[7px] [&_kbd]:py-[3px] [&_kbd]:text-[#2f3e46] [&_kbd]:[font:inherit] [&_img]:max-w-none max-[520px]:gap-[14px] max-[520px]:text-[11px] max-[520px]:[&_button]:gap-[6px] max-[520px]:[&>.practice-divider]:hidden"
@@ -376,16 +437,20 @@ export default function HomePage() {
           className="mt-1 mb-0 min-h-[15px] shrink-0 text-center text-xs text-[#898989]"
         >
           <span className="hidden md:inline">
-            {!ready ? "" : status === "idle"
-              ? "Press a character key to start"
-              : status === "running"
-                ? "Space: next word · Backspace: correct"
-                : "Restart to practice again"}
+            {!ready
+              ? ""
+              : status === "idle"
+                ? "Press a character key to start"
+                : status === "running"
+                  ? "Space: next word · Backspace: correct"
+                  : "Restart to practice again"}
           </span>
           <span className="md:hidden">
-            {!ready ? "" : status === "finished"
-              ? "Tap Try again to restart"
-              : "Tap the paragraph to open your keyboard"}
+            {!ready
+              ? ""
+              : status === "finished"
+                ? "Tap Try again to restart"
+                : "Tap the paragraph to open your keyboard"}
           </span>
         </p>
       </div>
