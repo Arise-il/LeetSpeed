@@ -1,10 +1,11 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getErrorMessage } from "../../services/apiError";
 
 import type { Notification } from "../../types/notification";
 import { useAuth } from "../../context/AuthContext";
+import { useNotificationSocket } from "../../hooks/useNotificationSocket";
 
 import {
   getNotifications,
@@ -29,52 +30,67 @@ export default function NotificationBell() {
   const [actionId, setActionId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
+  const isAuthenticated = !authLoading && accessToken !== null;
+  const authenticatedRef = useRef(isAuthenticated);
+  authenticatedRef.current = isAuthenticated;
+
+  const sessionVersionRef = useRef(0);
+  const fetchingRef = useRef(false);
+  const fetchAgainRef = useRef(false);
+
   const fetchNotifications = useCallback(async () => {
+    if (!authenticatedRef.current) return;
+
+    // One request at a time. If an event arrives during a request,
+    // fetch again afterward to avoid missing the newest change.
+    if (fetchingRef.current) {
+      fetchAgainRef.current = true;
+      return;
+    }
+
+    fetchingRef.current = true;
+
     try {
-      const data = await getNotifications();
-      setNotifications(data.items);
-      setUnreadCount(data.unreadCount);
-      setError("");
-    } catch {
-      setError("Failed to load notifications.");
+      do {
+        fetchAgainRef.current = false;
+        const version = sessionVersionRef.current;
+
+        try {
+          const data = await getNotifications();
+          if (version === sessionVersionRef.current && authenticatedRef.current) {
+            setNotifications(data.items);
+            setUnreadCount(data.unreadCount);
+            setError("");
+          }
+        } catch {
+          if (version === sessionVersionRef.current && authenticatedRef.current) {
+            setError("Unable to update notifications. Please try again.");
+          }
+        }
+      } while (fetchAgainRef.current && authenticatedRef.current);
+    } finally {
+      fetchingRef.current = false;
     }
   }, []);
 
-  // Load once after authentication or on a full page refresh.
-  // No polling: new notifications appear after the next page refresh.
+  // Fetch once when authentication becomes ready or the session changes.
   useEffect(() => {
-    let active = true;
+    sessionVersionRef.current += 1;
 
-    if (authLoading) return;
-
-    if (!accessToken) {
+    if (!isAuthenticated) {
       setNotifications([]);
       setUnreadCount(0);
-      setLoading(false);
       setError("");
+      setLoading(false);
       return;
     }
 
     setLoading(true);
+    void fetchNotifications().finally(() => setLoading(false));
+  }, [isAuthenticated, fetchNotifications]);
 
-    void getNotifications()
-      .then((data) => {
-        if (!active) return;
-        setNotifications(data.items);
-        setUnreadCount(data.unreadCount);
-        setError("");
-      })
-      .catch(() => {
-        if (active) setError("Failed to load notifications.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken, authLoading]);
+  // Receive notifications on any page and catch up after reconnecting.
+  useNotificationSocket(isAuthenticated, fetchNotifications);
 
   async function handleMarkAsRead(notificationId: number) {
     try {
