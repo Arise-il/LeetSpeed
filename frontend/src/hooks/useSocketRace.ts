@@ -10,6 +10,15 @@ import type {
 const emptyInput: MatchInput = { typed: "", correctAttempts: 0, mistakes: 0 };
 const colors = ["#bae4b6", "#999ce7", "#eeee72", "#d8817d"];
 
+function raceAccuracy(input: MatchInput) {
+  const attempts = input.correctAttempts + input.mistakes;
+  return attempts ? input.correctAttempts / attempts * 100 : 0;
+}
+
+function raceWpm(characters: number, elapsedMs: number) {
+  return elapsedMs > 0 ? Math.round(characters * 12000 / elapsedMs) : 0;
+}
+
 function applyActions(input: MatchInput, text: string, actions: RaceAction[]): MatchInput {
   let { typed, correctAttempts, mistakes } = input;
   for (const action of actions) {
@@ -53,6 +62,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
     let sending = false;
     let started = false;
     let finished = false;
+    let completionElapsed: number | undefined;
     let epoch = 0;
     let offset = 0;
     let lastProgressSentAt = -Infinity;
@@ -150,7 +160,13 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
         if (!sending && time < snapshot.endAt) sendProgress(snapshot.passage);
         if (!finished && !pending.length && !outstanding && input.typed === snapshot.passage) {
           finished = true;
-          socket.emit("race:finish", { sessionId: matchId, sequence });
+          socket.emit("race:finish", {
+            sessionId: matchId,
+            progress: 100,
+            wpm: raceWpm(input.typed.length, completionElapsed ?? (Math.min(time, snapshot.endAt) - snapshot.startAt)),
+            accuracy: raceAccuracy(input),
+            mistakes: input.mistakes,
+          });
         }
       }
       publish();
@@ -187,6 +203,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
         sequence = ack.lastProcessedSequence;
         outstanding = undefined;
         input = applyActions(ack, passage, pending);
+        if (input.typed !== passage) completionElapsed = undefined;
         error = "";
         publish();
       });
@@ -210,6 +227,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
         return;
       }
       input = applyActions(input, snapshot.passage, actions);
+      if (input.typed === snapshot.passage) completionElapsed = time - snapshot.startAt;
       pending.push(...actions);
       publish();
     }
@@ -246,9 +264,8 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
   const remaining = Math.max(0, end - now) / 1000;
   const blocked = !text.startsWith(input.typed);
   const correct = input.typed.length - Number(blocked);
-  const attempts = input.correctAttempts + input.mistakes;
-  const accuracy = attempts ? input.correctAttempts / attempts * 100 : 0;
-  const elapsed = (Math.min(now, end) - start) / 1000;
+  const accuracy = raceAccuracy(input);
+  const elapsed = Math.min(now, end) - start;
   const players = (snapshot?.players ?? []).map((player, index) => {
     const isSelf = player.id === snapshot?.selfId;
     const skin = isSelf ? 0 : 1 + index % 3;
@@ -256,7 +273,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
       ...raceAssets(skin), id: String(player.id), name: player.name, color: colors[skin],
       progress: isSelf && text ? correct / text.length * 100 : player.progress,
       correctCharacters: isSelf ? correct : 0, finishedAt: null,
-      wpm: isSelf && elapsed > 0 ? Math.round(correct * 12 / elapsed) : 0,
+      wpm: isSelf ? raceWpm(correct, elapsed) : 0,
       accuracy: isSelf ? accuracy : 0, mistakes: isSelf ? input.mistakes : 0,
     };
   });
