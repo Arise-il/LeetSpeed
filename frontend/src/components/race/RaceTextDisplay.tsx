@@ -43,6 +43,12 @@ export default function RaceTextDisplay({ text, typed, onChange, finished }: {
         onPaste={e => e.preventDefault()} onDrop={e => e.preventDefault()}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
+          if (e.key === "Backspace" && e.ctrlKey && !e.altKey && !e.metaKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            const wordStart = typed.search(/\S+\s*$/);
+            onChange(wordStart < 0 ? "" : typed.slice(0, wordStart));
+            return;
+          }
           if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) e.preventDefault();
         }}
         onSelect={e => { const el = e.currentTarget; el.setSelectionRange(el.value.length, el.value.length); }}

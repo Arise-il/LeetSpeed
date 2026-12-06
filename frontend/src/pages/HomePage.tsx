@@ -140,13 +140,13 @@ export default function HomePage() {
     }
   }
 
-  // Delete a character, or reopen the previous submitted word when this one is empty.
+  // Delete from the current word, or go back to the previous word when this one is empty.
   // Accuracy keeps earlier attempts, so correcting a mistake does not erase its history.
-  function backspace() {
+  function backspace(wholeWord: boolean) {
     if (!ready || status === "finished") return;
-    if (typed) setTyped(typed.slice(0, -1));
+    if (typed) setTyped(wholeWord ? "" : typed.slice(0, -1));
     else if (answers.length) {
-      setTyped(answers[answers.length - 1]);
+      setTyped(wholeWord ? "" : answers[answers.length - 1]);
       setAnswers(answers.slice(0, -1));
     }
   }
@@ -197,6 +197,11 @@ export default function HomePage() {
       setPressed({ [event.code]: "neutral" });
       return;
     }
+    if (event.key === "Backspace" && typingTarget && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      backspace(event.ctrlKey);
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Tab" && !event.shiftKey && target === inputRef.current) {
       event.preventDefault();
@@ -204,10 +209,7 @@ export default function HomePage() {
       return;
     }
     if (target.closest("button,a,select")) return;
-    if (event.key === "Backspace") {
-      event.preventDefault();
-      backspace();
-    } else if (event.key.length === 1) {
+    if (event.key.length === 1) {
       event.preventDefault();
       inputRef.current?.focus({ preventScroll: true });
       accept(event.key);
@@ -356,6 +358,12 @@ export default function HomePage() {
             <img src={dash} alt="" />
             Generate another text
           </button>
+          <Divider />
+          <span className="flex items-center gap-3">
+            <kbd>ctrl + backspace</kbd>
+            <img src={dash} alt="" />
+            Delete a word
+          </span>
         </div>
 
         {/* switche between desktop instructions and the mobile tap hint. */}
