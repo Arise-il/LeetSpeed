@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FriendRequestsQueryDto } from './dto/friend-requests-query.dto.js';
 import { SearchPlayersDto } from './dto/search-players.dto.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { SocketGateway } from '../socket/socket.gateway.js';
 import {
   RelationshipRecord,
   toFriendRequestItem,
@@ -21,6 +22,7 @@ export class FriendsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly socketGateway: SocketGateway,
   ) { }
 
   async sendRequest(senderId: number, receiverUserId: number) {
@@ -32,7 +34,7 @@ export class FriendsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const receiver = await tx.user.findUnique({
         where: { id: receiverUserId },
         select: { id: true, role: true, status: true },
@@ -177,6 +179,10 @@ export class FriendsService {
         createdAt: request.createdAt,
       };
     });
+
+    this.socketGateway.emitNotificationUpdated(receiverUserId);
+
+    return result;
   }
 
   async listRequests(userId: number, query: FriendRequestsQueryDto) {
@@ -325,11 +331,16 @@ export class FriendsService {
   }
 
   async cancelRequest(userId: number, requestId: number) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const request = await tx.friendship.findUnique({
         where: { id: requestId },
-        select: { requesterId: true, status: true },
+        select: {
+          requesterId: true,
+          addresseeId: true,
+          status: true,
+        },
       });
+
       if (!request) {
         throw new AppException(
           HttpStatus.NOT_FOUND,
@@ -337,6 +348,7 @@ export class FriendsService {
           'Friend request not found',
         );
       }
+
       if (request.requesterId !== userId) {
         throw new AppException(
           HttpStatus.FORBIDDEN,
@@ -344,6 +356,7 @@ export class FriendsService {
           'Only the sender can cancel this request',
         );
       }
+
       if (request.status !== 'PENDING') {
         throw new AppException(
           HttpStatus.CONFLICT,
@@ -363,6 +376,7 @@ export class FriendsService {
           respondedAt: new Date(),
         },
       });
+
       if (updated.count !== 1) {
         throw new AppException(
           HttpStatus.CONFLICT,
@@ -376,11 +390,23 @@ export class FriendsService {
           type: 'FRIEND_REQUEST',
           referenceId: requestId,
           senderId: userId,
+          recipientId: request.addresseeId,
         },
       });
 
-      return { requestId, status: 'CANCELLED' as const };
+      return {
+        requestId,
+        status: 'CANCELLED' as const,
+        recipientId: request.addresseeId,
+      };
     });
+
+    this.socketGateway.emitNotificationUpdated(result.recipientId);
+
+    return {
+      requestId: result.requestId,
+      status: result.status,
+    };
   }
 
   async removeFriend(userId: number, otherUserId: number): Promise<void> {
@@ -411,7 +437,7 @@ export class FriendsService {
     requestId: number,
     status: 'ACCEPTED' | 'DECLINED',
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const request = await tx.friendship.findUnique({
         where: { id: requestId },
         select: {
@@ -465,5 +491,9 @@ export class FriendsService {
         ...(status === 'ACCEPTED' ? { friendUserId: request.requesterId } : {}),
       };
     });
+
+    this.socketGateway.emitNotificationUpdated(userId);
+
+    return result;
   }
 }

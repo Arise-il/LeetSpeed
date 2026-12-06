@@ -5,5 +5,6 @@ import { AuthModule } from '../auth/auth.module.js';
 @Module({
     imports: [AuthModule],
     providers: [SocketGateway],
+    exports: [SocketGateway],
 })
 export class SocketModule {}

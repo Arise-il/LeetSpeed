@@ -5,12 +5,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { SocketGateway } from '../socket/socket.gateway.js';
 
 @Injectable()
 export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly socketGateway: SocketGateway,
   ) { }
+
+  // Create a new room
 
   async create(createRoomDto: CreateRoomDto, id: number) {
 
@@ -86,6 +90,8 @@ export class RoomsService {
     };
   }
 
+  // Find a room by its ID and return its details
+
   async findOne(id: number, tx: Prisma.TransactionClient = this.prisma) {
     const room = await tx.room.findUnique({
       where: { id }, include: {
@@ -129,6 +135,8 @@ export class RoomsService {
       currentMatchId: null,
     };
   }
+
+  // Join a room by its code and add the user as a participant
 
   async join(updateRoomDto: RoomCodeDto, userId: number, tx?: Prisma.TransactionClient): Promise<Awaited<ReturnType<RoomsService['findOne']>>> {
     if (!tx) {
@@ -191,6 +199,8 @@ export class RoomsService {
     return await this.findOne(room.id, tx);
   }
 
+  // Invite a player to a room
+
   async invitePlayer(
     senderId: number,
     roomId: number,
@@ -204,7 +214,7 @@ export class RoomsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const room = await tx.room.findUnique({
         where: { id: roomId },
         select: {
@@ -333,7 +343,13 @@ export class RoomsService {
         status: notification.status,
       };
     });
+
+    this.socketGateway.emitNotificationUpdated(receiverUserId);
+
+    return result;
   }
+
+  // Edit room details if the user is the owner of the room
 
   async edit(id: number, updateRoomDto: UpdateRoomDto, userId: number) {
     const room = await this.prisma.room.findUnique({
@@ -361,6 +377,8 @@ export class RoomsService {
 
     return await this.findOne(updatedRoom.id);
   }
+
+  // Mark a participant as ready or not ready in a room
 
   async ready(playerStatusDto: playerStatusDto, id: number, userId: number) {
     const room = await this.prisma.room.findUnique({
@@ -400,6 +418,8 @@ export class RoomsService {
     };
   }
 
+  // Remove a participant from a room and close the room if the owner leaves
+
   async leave(id: number, userId: number) {
 
     const room = await this.prisma.room.findUnique({
@@ -435,6 +455,9 @@ export class RoomsService {
         where: { id },
         data: { status: RoomStatus.CLOSED },
       });
+      await this.prisma.roomParticipant.deleteMany({
+        where: { roomId: id },
+      });
     }
     return {
       roomId: room.id,
@@ -442,6 +465,8 @@ export class RoomsService {
       "roomclose": roomOwner,
     };
   }
+
+  // Get the active room for the current user
 
   async getMyActiveRoom(userId: number) {
     const participant = await this.prisma.roomParticipant.findFirst({
@@ -460,6 +485,8 @@ export class RoomsService {
       roomId: participant?.roomId ?? null,
     };
   }
+
+  // Start the game in a room if the user is the owner and all participants are ready
 
   async start(id: number, userId: number) {
     const room = await this.prisma.room.findUnique({
