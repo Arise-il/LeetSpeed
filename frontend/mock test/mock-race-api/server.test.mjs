@@ -20,12 +20,15 @@ test('room lifecycle, progress snapshots, final ranking and retries', async () =
     now=room.countdownAt;
     assert.equal((await (await post(path,input)).json()).phase,'countdown');
     now=room.startAt+100;
-    const first=await (await post(path,{...input,sequence:2,typed:'t',total:1})).json();
+    const first=await (await post(path,{...input,sequence:2,typed:'x',total:3,mistakes:3})).json();
     assert.equal(first.phase,'running');
+    assert.equal(first.players[0].progress,0);
+    assert.equal(first.players[0].mistakes,3);
     now+=100;
-    const second=await (await post(path,{...input,sequence:3,typed:'th',total:2})).json();
+    const second=await (await post(path,{...input,sequence:3,typed:'th',total:5,mistakes:3})).json();
     assert.ok(second.players[1].progress>first.players[1].progress);
     assert.ok(second.players[0].progress>first.players[0].progress);
+    assert.equal(second.players[0].mistakes,3);
     const stale=await (await post(path,{...input,sequence:2})).json();
     assert.equal(stale.players[0].progress,second.players[0].progress);
     assert.equal((await post(path,{...input,sequence:4,final:true})).status,409);

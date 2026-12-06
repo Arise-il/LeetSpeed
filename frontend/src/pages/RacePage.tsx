@@ -73,8 +73,9 @@ export default function RacePage({ onExit }: RacePageProps) {
       <p id="race-instructions" className="-my-[10px] shrink-0 text-center text-xs text-[#aeacac] max-[580px]:-my-1 max-[580px]:text-[10px]" role="status">
         {race.waiting ? "Waiting for the server to start the race…" : race.countdown !== null ? "Get ready..." :
           race.ended ? "Time is up. Waiting for final results…" :
+          race.blocked ? "Press Backspace to remove the incorrect character. Typing while blocked counts as a mistake." :
           race.textComplete ? "Text complete. You can use Backspace to correct it until time runs out." :
-          "Keep typing through mistakes. Backspace to correct if you want."}
+          "Use Backspace to correct a mistake before continuing."}
       </p>
       <footer className="flex shrink-0 items-center gap-5 max-[580px]:flex-wrap max-[580px]:gap-[10px] max-[580px]:[&>button]:flex-1 max-[580px]:[&>button]:p-[10px] [@media(min-width:581px)_and_(max-height:900px)]:min-h-12">
         <div className="mr-auto flex gap-7 [&>div]:flex [&>div]:items-center [&>div]:gap-3 [&_img]:h-[45px] [&_img]:w-10 [&_img]:object-contain [&_strong]:block [&_strong]:text-center [&_strong]:text-[23px] [&_small]:mt-[6px] [&_small]:block [&_small]:text-center [&_small]:text-xs [&_small]:text-[#aeacac] max-[900px]:gap-[18px] max-[900px]:[&_img]:h-9 max-[900px]:[&_img]:w-7 max-[900px]:[&_strong]:text-lg max-[580px]:m-0 max-[580px]:w-full max-[580px]:justify-between max-[580px]:gap-[15px] max-[580px]:[&>div]:gap-[5px] max-[580px]:[&_img]:h-[30px] max-[580px]:[&_img]:w-[23px] max-[580px]:[&_strong]:text-[17px] max-[580px]:[&_small]:text-[10px] [@media(min-width:581px)_and_(max-height:900px)]:[&_img]:h-9">
