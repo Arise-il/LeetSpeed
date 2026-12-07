@@ -8,5 +8,6 @@ import { SocketModule } from '../socket/socket.module.js';
   imports: [AuthModule, SocketModule],
   controllers: [RoomsController],
   providers: [RoomsService],
+  exports: [RoomsService],
 })
 export class RoomsModule {}

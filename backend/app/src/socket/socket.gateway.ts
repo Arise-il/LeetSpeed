@@ -115,6 +115,8 @@ export class SocketGateway implements
     const user: AuthenticatedUser = client.data.user;
     await client.join(`user:${user.id}`);
 
+    await client.join(`user:${user.id}`);
+
     this.logger.log(
       `User ${user.id} connected | Socket: ${client.id}`,
     );
@@ -128,6 +130,10 @@ export class SocketGateway implements
     this.logger.log(
       `User ${user.id} disconnected | Socket: ${client.id}`,
     );
+  }
+
+  emitNotificationUpdated(userId: number): void {
+    this.server.to(`user:${userId}`).emit('notification:updated');
   }
 
   @SubscribeMessage('auth:refresh')

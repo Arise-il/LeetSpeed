@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, HttpStatus } from '@nestjs/common';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { playerStatusDto, RoomCodeDto, UpdateRoomDto } from './dto/update-room.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,12 +8,18 @@ import {
   RoomStatus,
 } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { SocketGateway } from '../socket/socket.gateway.js';
 import { MatchGateway } from '../socket/match.gateway.js';
 
 @Injectable()
 export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly socketGateway: SocketGateway,
+  ) { }
+
+  // Create a new room
     private readonly matchGateway: MatchGateway,
   ) { }
 
@@ -91,8 +97,10 @@ export class RoomsService {
     };
   }
 
-  async findOne(id: number) {
-    const room = await this.prisma.room.findUnique({
+  // Find a room by its ID and return its details
+
+  async findOne(id: number, tx: Prisma.TransactionClient = this.prisma) {
+    const room = await tx.room.findUnique({
       where: { id }, include: {
         participants: {
           select: {
@@ -135,20 +143,35 @@ export class RoomsService {
     };
   }
 
-  async join(updateRoomDto: RoomCodeDto, userId: number) {
-    const room = await this.prisma.room.findUnique(
-      { where: { roomCode: updateRoomDto.roomCode } }
-    );
+  // Join a room by its code and add the user as a participant
+
+  async join(updateRoomDto: RoomCodeDto, userId: number, tx?: Prisma.TransactionClient): Promise<Awaited<ReturnType<RoomsService['findOne']>>> {
+    if (!tx) {
+      return this.prisma.$transaction(
+        (tx) => this.join(updateRoomDto, userId, tx),
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
+    }
+
+    const room = await tx.room.findUnique({
+      where: { roomCode: updateRoomDto.roomCode },
+    });
+
     if (!room) {
       throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
     }
-    if (room.status === RoomStatus.CLOSED) {
-      throw new AppException(400, 'ROOM_NOT_JOINABLE', `Room is closed.`);
+
+    if (room.status !== RoomStatus.WAITING) {
+      throw new AppException(400, 'ROOM_NOT_JOINABLE', `Room is not accepting players.`);
     }
-    if (room.maxPlayers <= (await this.prisma.roomParticipant.count({ where: { roomId: room.id } }))) {
+
+    if (room.maxPlayers <= await tx.roomParticipant.count({ where: { roomId: room.id } })) {
       throw new AppException(400, 'ROOM_FULL', `Room is full.`);
     }
-    const existingParticipant = await this.prisma.roomParticipant.findUnique({
+
+    const existingParticipant = await tx.roomParticipant.findUnique({
       where: {
         roomId_userId: {
           roomId: room.id,
@@ -156,7 +179,8 @@ export class RoomsService {
         },
       },
     });
-    const participantInAnotherRoom = await this.prisma.roomParticipant.findFirst({
+
+    const participantInAnotherRoom = await tx.roomParticipant.findFirst({
       where: {
         userId: userId,
         room: {
@@ -170,15 +194,169 @@ export class RoomsService {
     if (existingParticipant || participantInAnotherRoom) {
       throw new AppException(400, 'ALREADY_JOINED', `User is already in a room.`);
     }
-    const participant = await this.prisma.roomParticipant.create({
+
+    await tx.roomParticipant.create({
       data: {
         roomId: room.id,
         userId: userId,
         isReady: false,
       },
     });
-    return await this.findOne(room.id);
+
+    return await this.findOne(room.id, tx);
   }
+
+  // Invite a player to a room
+
+  async invitePlayer(
+    senderId: number,
+    roomId: number,
+    receiverUserId: number,
+  ) {
+    if (senderId === receiverUserId) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'SELF_ROOM_INVITE',
+        'You cannot invite yourself.',
+      );
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const room = await tx.room.findUnique({
+        where: { id: roomId },
+        select: {
+          id: true,
+          ownerId: true,
+          status: true,
+          maxPlayers: true,
+          participants: {
+            select: {
+              userId: true,
+            },
+          },
+        },
+      });
+
+      if (!room) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Room not found.',
+        );
+      }
+
+      if (room.status !== 'WAITING') {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ROOM_NOT_AVAILABLE',
+          'The room is not accepting players.',
+        );
+      }
+
+      if (room.participants.length >= room.maxPlayers) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ROOM_FULL',
+          'The room is full.',
+        );
+      }
+
+      if (
+        room.participants.some(
+          participant => participant.userId === receiverUserId,
+        )
+      ) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'ALREADY_IN_ROOM',
+          'This player is already in the room.',
+        );
+      }
+
+      const receiver = await tx.user.findUnique({
+        where: {
+          id: receiverUserId,
+        },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+        },
+      });
+
+      if (
+        !receiver ||
+        receiver.role !== 'PLAYER' ||
+        receiver.status !== 'ACTIVE'
+      ) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Player not found.',
+        );
+      }
+
+      const pairLowId = Math.min(senderId, receiverUserId);
+      const pairHighId = Math.max(senderId, receiverUserId);
+
+      const friendship = await tx.friendship.findUnique({
+        where: {
+          pairLowId_pairHighId: {
+            pairLowId,
+            pairHighId,
+          },
+        },
+      });
+
+      if (!friendship || friendship.status !== 'ACCEPTED') {
+        throw new AppException(
+          HttpStatus.FORBIDDEN,
+          'NOT_FRIENDS',
+          'You can only invite your friends.',
+        );
+      }
+
+      const existingInvite = await tx.notification.findFirst({
+        where: {
+          roomId,
+          recipientId: receiverUserId,
+          type: 'ROOM_INVITE',
+          status: 'PENDING',
+        },
+      });
+
+      if (existingInvite) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'INVITE_ALREADY_EXISTS',
+          'A pending invitation already exists.',
+        );
+      }
+
+      const notification = await tx.notification.create({
+        data: {
+          senderId,
+          recipientId: receiverUserId,
+          roomId,
+          type: 'ROOM_INVITE',
+          status: 'PENDING',
+        },
+      });
+
+      return {
+        notificationId: notification.id,
+        roomId,
+        receiverUserId,
+        status: notification.status,
+      };
+    });
+
+    this.socketGateway.emitNotificationUpdated(receiverUserId);
+
+    return result;
+  }
+
+  // Edit room details if the user is the owner of the room
 
   async edit(id: number, updateRoomDto: UpdateRoomDto, userId: number) {
     const room = await this.prisma.room.findUnique({
@@ -206,6 +384,8 @@ export class RoomsService {
 
     return await this.findOne(updatedRoom.id);
   }
+
+  // Mark a participant as ready or not ready in a room
 
   async ready(playerStatusDto: playerStatusDto, id: number, userId: number) {
     const room = await this.prisma.room.findUnique({
@@ -245,6 +425,8 @@ export class RoomsService {
     };
   }
 
+  // Remove a participant from a room and close the room if the owner leaves
+
   async leave(id: number, userId: number) {
 
     const room = await this.prisma.room.findUnique({
@@ -280,6 +462,9 @@ export class RoomsService {
         where: { id },
         data: { status: RoomStatus.CLOSED },
       });
+      await this.prisma.roomParticipant.deleteMany({
+        where: { roomId: id },
+      });
     }
     return {
       roomId: room.id,
@@ -287,6 +472,8 @@ export class RoomsService {
       "roomclose": roomOwner,
     };
   }
+
+  // Get the active room for the current user
 
   async getMyActiveRoom(userId: number) {
     const participant = await this.prisma.roomParticipant.findFirst({
@@ -305,6 +492,8 @@ export class RoomsService {
       roomId: participant?.roomId ?? null,
     };
   }
+
+  // Start the game in a room if the user is the owner and all participants are ready
 
   async start(id: number, userId: number) {
     const result = await this.prisma.$transaction(async (tx) => {
@@ -433,4 +622,3 @@ function generateRandomParagraph(difficulty: string): any {
       return 'The quick brown fox jumps over the lazy dog.';
   }
 }
-

@@ -6,6 +6,6 @@ import { MatchGateway } from './match.gateway.js';
 @Module({
   imports: [AuthModule],
   providers: [SocketGateway, MatchGateway],
-  exports: [MatchGateway],
+  exports: [MatchGateway, SocketGateway],
 })
 export class SocketModule {}
