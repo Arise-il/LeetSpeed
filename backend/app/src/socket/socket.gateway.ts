@@ -113,6 +113,7 @@ export class SocketGateway implements
       return;
 
     const user: AuthenticatedUser = client.data.user;
+    await client.join(`user:${user.id}`);
 
     await client.join(`user:${user.id}`);
 

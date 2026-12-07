@@ -450,11 +450,11 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**
-- [ ] 4.1 Room REST: create, join, leave (RoomParticipant)
-- [ ] 4.2 WebSocket lobby gateway: presence and invites
+- [x] 4.1 Room REST: create, join, leave (RoomParticipant)
+- [x] 4.2 WebSocket lobby gateway: presence and invites
 
 **Phase 5 — Matches**
-- [ ] 5.1a Start match and paragraph selection
+- [x] 5.1a Start match and paragraph selection
 - [ ] 5.1b Match WebSocket design proposal *(stops for frontend approval)*
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo

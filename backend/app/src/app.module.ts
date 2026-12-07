@@ -12,6 +12,7 @@ import { FriendsModule } from './friends/friends.module.js';
 import { SocketModule } from './socket/socket.module.js';
 import { PracticeModule } from './practice/practice.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { MatchesModule } from './matches/matches.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     SocketModule,
     PracticeModule,
     NotificationsModule,
+    MatchesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
