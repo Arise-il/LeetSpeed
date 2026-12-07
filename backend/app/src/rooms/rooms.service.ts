@@ -17,9 +17,6 @@ export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly socketGateway: SocketGateway,
-  ) { }
-
-  // Create a new room
     private readonly matchGateway: MatchGateway,
   ) { }
 
