@@ -147,8 +147,8 @@ export class RoomStateService {
             players: room.participants.map((participant) => ({
                 id: participant.user.id,
                 name: participant.user.username,
-                rating: participant.user.eloRating,
-                avatar: participant.user.avatarUrl,
+                eloRating: participant.user.eloRating,
+                avatarUrl: participant.user.avatarUrl,
                 isReady: participant.isReady,
             })),
             currentMatchId: room.currentMatchId,
