@@ -1,17 +1,20 @@
 import { useState, type SubmitEventHandler } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
   Lock,
-  LogIn,
   Mail,
   UserRound,
 } from "lucide-react";
 import { signup, signin } from "../../services/authApi";
 import { useAuth } from "../../context/AuthContext";
-import { getErrorMessage } from "../../services/apiError";
+import { ApiError, getErrorMessage } from "../../services/apiError";
+
+type Field = "username" | "email" | "password";
+type FieldErrors = Partial<Record<Field, string>>;
 
 export default function SignUpForm() {
   const [username, setUsername] = useState("");
@@ -21,6 +24,13 @@ export default function SignUpForm() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [accountCreated, setAccountCreated] = useState(false);
+
+  function clearFieldError(field: Field) {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setError(null);
+  }
 
   const navigate = useNavigate();
 
@@ -33,24 +43,40 @@ export default function SignUpForm() {
 
     setLoading(true);
     setError(null);
+    setFieldErrors({});
 
     const credentials = {
       email: email.trim(),
       password,
     };
 
+    let created = accountCreated;
     try {
-      await signup({
-        username: username.trim(),
-        ...credentials,
-      });
+      if (!created) {
+        await signup({
+          username: username.trim(),
+          ...credentials,
+        });
+        created = true;
+        setAccountCreated(true);
+      }
 
       const tokens = await signin(credentials);
-
       login(tokens.accessToken);
       navigate("/", { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (created) {
+        setError("Your account was created, but sign-in failed. Try again or use the Sign In page.");
+      } else if (err instanceof ApiError && err.code === "USERNAME_ALREADY_TAKEN") {
+        setFieldErrors({ username: getErrorMessage(err) });
+      } else if (err instanceof ApiError && err.code === "EMAIL_ALREADY_REGISTERED") {
+        setFieldErrors({ email: getErrorMessage(err) });
+      } else if (err instanceof ApiError && err.code === "CONFLICT") {
+        // The backend doesn't specify which field conflicts.
+        setError("This username or email is already in use. Please try different details.");
+      } else {
+        setError(getErrorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -84,13 +110,25 @@ export default function SignUpForm() {
             name="username"
             type="text"
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              clearFieldError("username");
+            }}
             placeholder="Choose a username"
             autoComplete="username"
             required
+            disabled={loading || accountCreated}
+            aria-invalid={Boolean(fieldErrors.username)}
+            aria-describedby={fieldErrors.username ? "signup-username-error" : undefined}
             className={inputStyle}
           />
         </div>
+        {fieldErrors.username && (
+          <p id="signup-username-error" role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-red-300">
+            <AlertCircle size={15} aria-hidden="true" />
+            {fieldErrors.username}
+          </p>
+        )}
       </div>
 
       {/* Email */}
@@ -111,13 +149,25 @@ export default function SignUpForm() {
             name="email"
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearFieldError("email");
+            }}
             placeholder="you@example.com"
             autoComplete="email"
             required
+            disabled={loading || accountCreated}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
             className={inputStyle}
           />
         </div>
+        {fieldErrors.email && (
+          <p id="signup-email-error" role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-red-300">
+            <AlertCircle size={15} aria-hidden="true" />
+            {fieldErrors.email}
+          </p>
+        )}
       </div>
 
       {/* Password */}
@@ -138,15 +188,22 @@ export default function SignUpForm() {
             name="password"
             type={showPassword ? "text" : "password"}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearFieldError("password");
+            }}
             placeholder="Enter your password"
             autoComplete="new-password"
             required
+            disabled={loading || accountCreated}
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby={fieldErrors.password ? "signup-password-error" : undefined}
             className={inputStyle}
           />
 
           <button
             type="button"
+            disabled={loading}
             onClick={() => setShowPassword((current) => !current)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
@@ -155,12 +212,19 @@ export default function SignUpForm() {
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
+        {fieldErrors.password && (
+          <p id="signup-password-error" role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-red-300">
+            <AlertCircle size={15} aria-hidden="true" />
+            {fieldErrors.password}
+          </p>
+        )}
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2.5 text-sm text-red-300">
+          <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
       )}
 
       {/* Submit */}
@@ -169,7 +233,7 @@ export default function SignUpForm() {
         disabled={loading}
         className="mt-7 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17.5px] bg-brand text-[18px] font-semibold text-primary-foreground"
       >
-        {loading ? "Creating account..." : "Create account"}
+        {loading ? "Please wait..." : accountCreated ? "Try signing in again" : "Create account"}
         {!loading && <ArrowRight size={20} />}
       </button>
     </form>

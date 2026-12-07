@@ -6,26 +6,46 @@ import { configureApiClient, refreshAccessToken } from "../services/apiClient";
 import { ApiError } from "../services/apiError";
 import { socket, connectSocket, disconnectSocket } from "../services/socket";
 import type { User } from "../types/auth";
+import { useToast } from "../hooks/useToast";
 
 type AuthProviderProps = { children: ReactNode };
-type Notice = { kind: "connection" | "session"; message: string };
+type NoticeKind = "connection" | "session";
+type ActiveNotice = { id: number; message: string };
 
 export default function AuthProvider({ children }: AuthProviderProps) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [userLoading, setUserLoading] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { showToast, dismissToast } = useToast();
+  const noticesRef = useRef<Record<NoticeKind, ActiveNotice | null>>({
+    connection: null,
+    session: null,
+  });
 
   const tokenRef = useRef<string | null>(null);
   const sessionVersion = useRef(0);
 
-  function showNotice(kind: Notice["kind"], message: string) {
-    setNotice((previous) =>
-      previous?.kind === kind && previous.message === message
-        ? previous
-        : { kind, message },
-    );
+  function dismissNotice(kind: NoticeKind) {
+    const current = noticesRef.current[kind];
+    if (!current) return;
+    dismissToast(current.id);
+    noticesRef.current[kind] = null;
+  }
+
+  function showNotice(kind: NoticeKind, message: string) {
+    const current = noticesRef.current[kind];
+    // Socket.IO can fire repeated retry events; keep one notice per kind.
+    if (current?.message === message) return;
+    dismissNotice(kind);
+
+    const id = showToast({
+      title: kind === "connection" ? "Connection issue" : "Session notice",
+      message,
+      kind: kind === "connection" ? "warning" : "error",
+      duration: kind === "connection" ? null : 8000,
+    });
+    noticesRef.current[kind] = { id, message };
   }
 
   function updateToken(token: string | null) {
@@ -40,10 +60,10 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     setUserLoading(false);
     setAuthLoading(false);
     disconnectSocket();
+    dismissNotice("connection");
+    dismissNotice("session");
     if (expired) {
       showNotice("session", "Your session has expired. Please sign in again.");
-    } else {
-      setNotice(null);
     }
   }
 
@@ -168,7 +188,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
     function handleConnect() {
       lastRejectedHandshakeToken = null;
-      setNotice((previous) => previous?.kind === "connection" ? null : previous);
+      dismissNotice("connection");
     }
 
     function handleConnectError(error: Error) {
@@ -259,7 +279,8 @@ export default function AuthProvider({ children }: AuthProviderProps) {
   function login(token: string) {
     sessionVersion.current += 1;
     const version = sessionVersion.current;
-    setNotice(null);
+    dismissNotice("connection");
+    dismissNotice("session");
     updateToken(token);
     setUser(null);
     setAuthLoading(false);
@@ -281,22 +302,6 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       accessToken, user, authLoading, userLoading, login, logout,
     }}>
       {children}
-      {notice && (
-        <div
-          role={notice.kind === "session" ? "alert" : "status"}
-          className="fixed right-4 top-4 z-[200] flex max-w-sm items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground shadow-xl"
-        >
-          <span className="flex-1">{notice.message}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss notification"
-            className="shrink-0 rounded px-1 text-muted-foreground hover:text-foreground"
-          >
-            ×
-          </button>
-        </div>
-      )}
     </AuthContext.Provider>
   );
 }
