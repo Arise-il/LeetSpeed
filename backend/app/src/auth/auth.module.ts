@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthGuard } from './auth.guard.js';
 import { TokenService } from './token.service.js';
+import { RoomStateModule } from '../rooms/room-state.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { TokenService } from './token.service.js';
     JwtModule.register({}),
     PrismaModule,
     PassportModule,
+    RoomStateModule,
   ],
   controllers: [AuthController],
   providers: [

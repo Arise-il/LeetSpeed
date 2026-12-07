@@ -5,11 +5,12 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { RoomsModule } from '../rooms/rooms.module.js';
 import { SocketModule } from '../socket/socket.module.js';
+import { RoomStateModule } from '../rooms/room-state.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, RoomsModule, SocketModule],
+  imports: [PrismaModule, AuthModule, RoomsModule, SocketModule, RoomStateModule],
   controllers: [NotificationsController],
   providers: [NotificationsService],
   exports: [NotificationsService],
 })
-export class NotificationsModule {}
+export class NotificationsModule { }

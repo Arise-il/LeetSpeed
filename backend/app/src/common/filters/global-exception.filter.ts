@@ -6,12 +6,23 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { BaseWsExceptionFilter } from '@nestjs/websockets';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AppException } from '../app.exception.js';
 
 @Catch()
 export class CatchEverythingFilter implements ExceptionFilter {
+
+  private readonly wsExceptionFilter = new BaseWsExceptionFilter();
+
   catch(exception: unknown, host: ArgumentsHost): void {
+
+    // Handle WebSocket exceptions separately.
+    if (host.getType() === 'ws') {
+      this.wsExceptionFilter.catch(exception, host);
+      return;
+    }
+
     const response = host.switchToHttp().getResponse<Response>();
     const prismaCode = this.prismaCode(exception);
 
@@ -33,9 +44,28 @@ export class CatchEverythingFilter implements ExceptionFilter {
       }
 
       if (prismaCode === 'P2021') {
+        console.error('Missing database table:', exception);
+
         response
-          .status(HttpStatus.NOT_FOUND)
-          .json(this.error('NOT_FOUND', `The table '${this.prismaTable(exception)}' does not exist in the current database.`));
+          .status(HttpStatus.INTERNAL_SERVER_ERROR)
+          .json(
+            this.error(
+              'DATABASE_ERROR',
+              'An unexpected database error occurred.',
+            ),
+          );
+        return;
+      }
+
+      if (prismaCode === 'P2034') {
+        response
+          .status(HttpStatus.CONFLICT)
+          .json(
+            this.error(
+              'TRANSACTION_CONFLICT',
+              'The operation conflicted with another request. Please try again.',
+            ),
+          );
         return;
       }
 

@@ -8,9 +8,12 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
 import type { User } from '../generated/prisma/client.js';
+import { Prisma, RoomStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { Profile } from 'passport-google-oauth20';
+import { RoomLockService } from '../rooms/room-lock.service.js';
+import { RoomStateService } from '../rooms/room-state.service.js';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +22,8 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly roomStateService: RoomStateService,
+    private readonly roomLockService: RoomLockService,
   ) { }
 
   async validateOAuthLogin(profile: Profile) {
@@ -172,7 +177,7 @@ export class AuthService {
     return tokens;
   }
 
-  async logout(refreshToken: unknown) {
+  async logout(refreshToken: unknown, authenticatedUserId: number) {
     if (typeof refreshToken !== 'string' || !refreshToken) {
       return;
     }
@@ -186,6 +191,10 @@ export class AuthService {
         return;
       }
       throw error;
+    }
+
+    if (userId !== authenticatedUserId) {
+      return;
     }
 
     const user = await this.prisma.user.findUnique({
@@ -205,13 +214,55 @@ export class AuthService {
       return;
     }
 
-    // A stale logout must not revoke a newer login or refresh.
-    await this.prisma.user.updateMany({
+    const ownedRooms = await this.prisma.room.findMany({
       where: {
-        id: user.id,
-        refreshTokenHash: user.refreshTokenHash,
+        ownerId: user.id,
+        status: {
+          not: RoomStatus.CLOSED,
+        },
       },
-      data: { refreshTokenHash: null },
+      select: {
+        id: true,
+      },
+    });
+
+    const roomIds = ownedRooms.map((room) => room.id);
+
+    await this.roomLockService.runExclusiveMany(roomIds, async () => {
+
+      const closedRoomIds = await this.prisma.$transaction(async (tx) => {
+
+        // A stale logout must not revoke a newer login or refresh.
+        const revoked = await tx.user.updateMany({
+          where: {
+            id: user.id,
+            refreshTokenHash: user.refreshTokenHash,
+          },
+          data: { refreshTokenHash: null },
+        });
+
+        if (revoked.count !== 1) {
+          return [];
+        }
+
+        return await this.roomStateService.closeOwnedRooms(
+          user.id,
+          roomIds,
+          tx,
+        );
+
+      }, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+
+      // Publish room closure only after the transaction commits.
+      for (const roomId of closedRoomIds) {
+        this.roomStateService.publishRoomClosed(
+          roomId,
+          'HOST_LOGOUT',
+        );
+      }
+
     });
   }
 
