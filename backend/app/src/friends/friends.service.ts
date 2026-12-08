@@ -202,8 +202,8 @@ export class FriendsService {
           requesterId: true,
           addresseeId: true,
           createdAt: true,
-          requester: { select: { id: true, username: true, eloRating: true } },
-          addressee: { select: { id: true, username: true, eloRating: true } },
+          requester: { select: { id: true, username: true, eloRating: true, avatarUrl: true } },
+          addressee: { select: { id: true, username: true, eloRating: true, avatarUrl: true } },
         },
         skip: options.skip,
         take: options.take,
@@ -239,7 +239,7 @@ export class FriendsService {
     const [friends, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        select: { id: true, username: true, eloRating: true },
+        select: { id: true, username: true, eloRating: true, avatarUrl: true},
         skip: options.skip,
         take: options.take,
         orderBy: { username: 'asc' },
@@ -276,7 +276,7 @@ export class FriendsService {
       const [users, total] = await Promise.all([
         tx.user.findMany({
           where,
-          select: { id: true, username: true, eloRating: true },
+          select: { id: true, username: true, eloRating: true, avatarUrl: true },
           skip: options.skip,
           take: options.take,
           orderBy: { username: 'asc' },
