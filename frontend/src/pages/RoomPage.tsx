@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Check,
@@ -20,6 +20,7 @@ import {
   updateRoom,
   setPlayerReady,
   leaveRoom,
+  startMatch,
 } from "../services/roomApi";
 import { ApiError, getErrorMessage } from "../services/apiError";
 import { getFriends } from "../services/friendsApi";
@@ -60,7 +61,7 @@ export default function RoomPage() {
   const [roomRetry, setRoomRetry] = useState(0);
   const [canRetryRoom, setCanRetryRoom] = useState(true);
   const [roomSocketError, setRoomSocketError] = useState<string | null>(null);
-  const [startedMatchId, setStartedMatchId] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteFriends, setInviteFriends] = useState<InviteFriend[]>([]);
@@ -83,15 +84,38 @@ export default function RoomPage() {
   const leaveRef = useRef(false);
 
   const savingRef = useRef(false);
+  const startRequestRef = useRef<symbol | null>(null);
+  const matchNavigationRef = useRef(false);
+
+  // Ignore old start responses after leaving this room page.
+  useEffect(() => {
+    matchNavigationRef.current = false;
+    setStarting(false);
+    return () => {
+      startRequestRef.current = null;
+    };
+  }, [roomId]);
+
+  // Both HTTP and Socket.IO can deliver the same matchId to the host.
+  const navigateToMatch = useCallback((matchId: number) => {
+    if (!Number.isSafeInteger(matchId) || matchId <= 0 || matchNavigationRef.current) {
+      return;
+    }
+
+    matchNavigationRef.current = true;
+    navigate(`/match/${matchId}`, { replace: true });
+  }, [navigate]);
 
   // Start room updates only after the initial room has loaded.
   // The server sends a fresh snapshot after each successful subscription.
-  useRoomSocket(room?.roomId ?? null, {
+  useRoomSocket(room && room.roomId === Number(roomId) ? room.roomId : null, {
     onRoomState: (updatedRoom) => {
       setRoom(updatedRoom);
       setRoomSocketError(null);
     },
     onRoomClosed: (message) => {
+      startRequestRef.current = null;
+      setStarting(false);
       setRoom(null);
       setCanRetryRoom(false);
       setShowInvite(false);
@@ -99,8 +123,7 @@ export default function RoomPage() {
       setError(message);
     },
     onRoomStarted: (matchId) => {
-      // Route integration comes once the actual match route is confirmed.
-      setStartedMatchId(matchId);
+      navigateToMatch(matchId);
     },
     onRoomError: (message) => {
       setRoomSocketError(message);
@@ -119,7 +142,6 @@ export default function RoomPage() {
       setError(null);
       setCanRetryRoom(true);
       setRoomSocketError(null);
-      setStartedMatchId(null);
       setCopied(false);
       setRoom(null);
 
@@ -169,8 +191,19 @@ export default function RoomPage() {
     };
   }, [roomId, currentUserId, authLoading, userLoading, roomRetry]);
 
+  // A fresh room snapshot can recover a start event missed during disconnection.
+  useEffect(() => {
+    if (!room || room.roomId !== Number(roomId)) return;
+    if (
+      (room.status === "starting" || room.status === "racing") &&
+      typeof room.currentMatchId === "number"
+    ) {
+      navigateToMatch(room.currentMatchId);
+    }
+  }, [room, roomId, navigateToMatch]);
+
   async function toggleReady(playerId: number) {
-    if (!room || playerId !== currentUserId || readyLoading) {
+    if (!room || playerId !== currentUserId || readyLoading || startRequestRef.current !== null) {
       return;
     }
 
@@ -326,13 +359,14 @@ export default function RoomPage() {
   }
 
   async function handleLeaveRoom() {
-    if (!room || leaveRef.current) return;
+    if (!room || leaveRef.current || startRequestRef.current !== null) return;
 
     leaveRef.current = true;
     setLeaving(true);
 
     try {
       await leaveRoom(room.roomId);
+      if (matchNavigationRef.current) return;
 
       showToast({
         title: "Room left",
@@ -341,6 +375,7 @@ export default function RoomPage() {
       });
       navigate("/", { replace: true });
     } catch (err) {
+      if (matchNavigationRef.current) return;
       showToast({
         title: "Unable to leave room",
         message: getRoomErrorMessage(err, "We couldn't leave the room. Please try again."),
@@ -352,8 +387,9 @@ export default function RoomPage() {
     }
   }
 
-  function handleStartRace() {
-    if (!room) return;
+  async function handleStartRace() {
+    if (!room || startRequestRef.current !== null || matchNavigationRef.current ||
+        leaveRef.current || savingRef.current || readyLoading) return;
 
     const isHost = room.ownerId === currentUserId;
 
@@ -364,12 +400,32 @@ export default function RoomPage() {
 
     if (!isHost || !canStart) return;
 
-    // TODO: Call the backend Start Race API.
-    showToast({
-      title: "Race not available yet",
-      message: "Starting a private race is not available yet.",
-      kind: "info",
-    });
+    const request = Symbol();
+    startRequestRef.current = request;
+    setStarting(true);
+
+    try {
+      const { matchId } = await startMatch(room.roomId);
+      if (startRequestRef.current !== request || matchNavigationRef.current) return;
+
+      if (!Number.isSafeInteger(matchId) || matchId <= 0) {
+        throw new Error("Invalid match ID in start response");
+      }
+
+      navigateToMatch(matchId);
+    } catch (err) {
+      if (startRequestRef.current !== request || matchNavigationRef.current) return;
+      showToast({
+        title: "Unable to start race",
+        message: getRoomErrorMessage(err, "We couldn't start the race. Please try again."),
+        kind: "error",
+      });
+    } finally {
+      if (startRequestRef.current === request) {
+        startRequestRef.current = null;
+        setStarting(false);
+      }
+    }
   }
 
   if (loading || authLoading || userLoading) {
@@ -474,6 +530,7 @@ export default function RoomPage() {
             {/* Configuration */}
             <button
               type="button"
+              disabled={starting}
               onClick={openConfig}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-brand/70 px-4 text-sm font-medium text-foreground transition-colors hover:bg-background"
             >
@@ -485,7 +542,7 @@ export default function RoomPage() {
             {/* Leave Room */}
             <button
               type="button"
-              disabled={leaving}
+              disabled={leaving || starting}
               onClick={handleLeaveRoom}
               title="Leave this room"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-500/70 px-4 text-sm font-medium text-red-400 opacity-70 disabled:cursor-not-allowed"
@@ -504,11 +561,6 @@ export default function RoomPage() {
               Retry
             </button>
           </div>
-        )}
-        {startedMatchId !== null && (
-          <p role="status" className="mt-4 text-sm text-brand">
-            Race started (match #{startedMatchId}). Waiting for the race page integration.
-          </p>
         )}
 
         <div className="my-7 h-px bg-border" />
@@ -529,7 +581,7 @@ export default function RoomPage() {
 
             // Clicking an empty slot opens invitations for the host.
             if (!player) {
-              const canInvite = isHost && room.status === "waiting";
+              const canInvite = isHost && room.status === "waiting" && !starting;
 
               return (
                 <button
@@ -618,7 +670,7 @@ export default function RoomPage() {
                 <button
                   type="button"
                   disabled={
-                    !isCurrentUser || room.status !== "waiting" || readyLoading
+                    !isCurrentUser || room.status !== "waiting" || readyLoading || starting
                   }
                   onClick={() => toggleReady(player.id)}
                   aria-pressed={isCurrentUser ? isReady : undefined}
@@ -635,7 +687,7 @@ export default function RoomPage() {
                       ${
                         isCurrentUser &&
                         room.status === "waiting" &&
-                        !readyLoading
+                        !readyLoading && !starting
                           ? "cursor-pointer hover:border-primary"
                           : "cursor-default"
                       }
@@ -665,19 +717,22 @@ export default function RoomPage() {
           <div className="flex flex-col items-center gap-3">
             <button
               type="button"
-              disabled={!canStart}
+              disabled={!canStart || starting || leaving || saving || readyLoading}
+              aria-busy={starting}
               onClick={handleStartRace}
               className="flex h-[54px] w-full max-w-[360px] items-center justify-center rounded-[10px] bg-brand px-6 text-base font-semibold text-primary-foreground transition-colors hover:enabled:bg-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Start Race
+              {starting ? "Starting..." : "Start Race"}
             </button>
 
-            {!canStart && (
+            {!canStart && !starting && (
               <p className="flex items-center gap-2 text-center text-sm text-muted-foreground">
                 <Info size={16} className="shrink-0" />
-                {players.length < 2
-                  ? "At least two players are required to start."
-                  : "All players must be ready to start."}
+                {room.status !== "waiting"
+                  ? "This room is no longer waiting to start."
+                  : players.length < 2
+                    ? "At least two players are required to start."
+                    : "All players must be ready to start."}
               </p>
             )}
           </div>
