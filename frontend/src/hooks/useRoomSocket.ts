@@ -15,7 +15,7 @@ type RoomClosed = {
   reason: "HOST_LEFT" | "HOST_LOGOUT";
 };
 
-type RoomStarted = {
+type MatchStarting = {
   roomId: number;
   matchId: number;
 };
@@ -70,8 +70,9 @@ export function useRoomSocket(
     }
 
     // 4. Handle race start.
-    function handleRoomStarted(data: RoomStarted) {
+    function handleMatchStarting(data: MatchStarting) {
       if (data.roomId !== roomId) return;
+      if (!Number.isSafeInteger(data.matchId) || data.matchId <= 0) return;
 
       handlersRef.current.onRoomStarted(data.matchId);
     }
@@ -98,7 +99,7 @@ export function useRoomSocket(
     socket.on("connect", handleConnect);
     socket.on("room:state", handleRoomState);
     socket.on("room:closed", handleRoomClosed);
-    socket.on("room:started", handleRoomStarted);
+    socket.on("match:starting", handleMatchStarting);
     socket.on("room:error", handleRoomError);
 
     // The socket might already be connected.
@@ -111,7 +112,7 @@ export function useRoomSocket(
       socket.off("connect", handleConnect);
       socket.off("room:state", handleRoomState);
       socket.off("room:closed", handleRoomClosed);
-      socket.off("room:started", handleRoomStarted);
+      socket.off("match:starting", handleMatchStarting);
       socket.off("room:error", handleRoomError);
 
       if (socket.connected) {
