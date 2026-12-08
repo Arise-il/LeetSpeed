@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Plus, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info, LogOut, Plus, Users, X } from "lucide-react";
 import { getActiveRoom, joinRoom, leaveRoom } from "../../../services/roomApi";
 import { ApiError, getErrorMessage } from "../../../services/apiError";
 import { useToast } from "../../../hooks/useToast";
@@ -112,6 +112,12 @@ export default function PrivateRaceModal({
     };
   }, [onClose, checkActiveRoom]);
 
+  useEffect(() => {
+    if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+      dialogRef.current.focus();
+    }
+  }, [activeRoomId]);
+
   async function handleLeaveExistingRoom() {
     if (activeRoomId === null || leavingRef.current || submittingRef.current) return;
 
@@ -122,6 +128,8 @@ export default function PrivateRaceModal({
       await leaveRoom(activeRoomId);
       if (activeRef.current) {
         setActiveRoomId(null);
+        setStep("choose");
+        setRoomCode("");
         showToast({
           kind: "success",
           title: "Room left",
@@ -243,37 +251,6 @@ export default function PrivateRaceModal({
           </p>
         )}
 
-        {activeRoomId !== null && (
-          <div className="mb-5 rounded-xl border border-primary/50 bg-accent p-4">
-            <p className="font-semibold">You're already in a room</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Return to room #{activeRoomId}, or leave it before creating or joining another.
-              If you're the host, leaving may close the room for everyone.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={leavingRoom || loading}
-                onClick={() => {
-                  onClose();
-                  navigate(`/room/${activeRoomId}`);
-                }}
-                className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-              >
-                Return to Room
-              </button>
-              <button
-                type="button"
-                disabled={leavingRoom || loading}
-                onClick={() => void handleLeaveExistingRoom()}
-                className="rounded-lg border border-red-500/60 px-3 py-2 text-sm text-red-300 disabled:opacity-50"
-              >
-                {leavingRoom ? "Leaving..." : "Leave Current Room"}
-              </button>
-            </div>
-          </div>
-        )}
-
         {roomCheckFailed && (
           <button
             type="button"
@@ -284,7 +261,62 @@ export default function PrivateRaceModal({
           </button>
         )}
 
-        {step === "choose" ? (
+        {activeRoomId !== null ? (
+          <>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                aria-label="Close dialog"
+                disabled={leavingRoom || loading}
+                onClick={onClose}
+                className="cursor-pointer rounded-lg p-2 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mb-6 flex flex-col items-center gap-3 text-center">
+              <div className="flex size-16 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary">
+                <Users size={32} aria-hidden="true" />
+              </div>
+              <h2 id="private-race-title" className="text-2xl font-semibold">
+                You're already in a room
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Return to your current room or leave it before creating or joining another one.
+              </p>
+            </div>
+
+            <div className="mb-6 flex items-start gap-3 rounded-xl border border-border bg-accent/50 p-4 text-sm text-muted-foreground">
+              <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+              <p>If you're the host, leaving may close the room for everyone.</p>
+            </div>
+
+            <div className="space-y-3" aria-busy={leavingRoom}>
+              <button
+                type="button"
+                disabled={leavingRoom || loading || checkingRoom || roomCheckFailed}
+                onClick={() => {
+                  onClose();
+                  navigate(`/room/${activeRoomId}`);
+                }}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Return to Room
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={leavingRoom || loading || checkingRoom || roomCheckFailed}
+                onClick={() => void handleLeaveExistingRoom()}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-500/60 px-4 py-3 font-medium text-red-300 transition-colors hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <LogOut size={18} aria-hidden="true" />
+                {leavingRoom ? "Leaving..." : "Leave Current Room"}
+              </button>
+            </div>
+          </>
+        ) : step === "choose" ? (
           <>
             <div className="mb-2 flex items-center justify-between">
               <h2

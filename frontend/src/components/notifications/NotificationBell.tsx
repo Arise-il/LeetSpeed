@@ -159,7 +159,7 @@ export default function NotificationBell() {
       return `${notification.senderUsername} sent you a friend request.`;
     }
 
-    return `${notification.senderUsername} invited you to a private room${notification.roomId !== null ? ` (#${notification.roomId})` : ""}.`;
+    return `${notification.senderUsername} invited you to a private room.`;
   }
 
   return (
