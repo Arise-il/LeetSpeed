@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { MatchStatus } from '../generated/prisma/enums.js';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { MatchStatus, RoomStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 interface RoomSnapshot {
@@ -28,8 +28,68 @@ interface RoomSnapshot {
 }
 
 @Injectable()
-export class MatchesSessionService {
+export class MatchesSessionService implements OnModuleDestroy {
+  private readonly logger = new Logger(MatchesSessionService.name);
+  private readonly startTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
   constructor(private readonly prisma: PrismaService) { }
+
+  async scheduleRaceStart(roomId: number, matchId: number): Promise<void> {
+    const match = await this.prisma.match.findFirst({
+      where: { id: matchId, roomId, status: MatchStatus.STARTING },
+      select: { startedAt: true },
+    });
+    if (!match?.startedAt) {
+      this.logger.warn(`Cannot schedule start for match ${matchId}: no starting match or start time found`);
+      return;
+    }
+
+    const previousTimer = this.startTimers.get(matchId);
+    if (previousTimer) clearTimeout(previousTimer);
+
+    const delay = Math.max(0, match.startedAt.getTime() - Date.now());
+    const timer = setTimeout(() => {
+      this.startTimers.delete(matchId);
+      void this.transitionToRacing(roomId, matchId).catch((error: unknown) => {
+        this.logger.error(
+          `Failed to transition match ${matchId} to racing`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      });
+    }, delay);
+    this.startTimers.set(matchId, timer);
+  }
+
+  onModuleDestroy(): void {
+    for (const timer of this.startTimers.values()) clearTimeout(timer);
+    this.startTimers.clear();
+  }
+
+  private async transitionToRacing(roomId: number, matchId: number): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const roomTransition = await tx.room.updateMany({
+        where: {
+          id: roomId,
+          currentMatchId: matchId,
+          status: RoomStatus.STARTING,
+        },
+        data: { status: RoomStatus.RACING },
+      });
+      if (roomTransition.count !== 1) return;
+
+      const matchTransition = await tx.match.updateMany({
+        where: {
+          id: matchId,
+          roomId,
+          status: MatchStatus.STARTING,
+        },
+        data: { status: MatchStatus.RACING },
+      });
+      if (matchTransition.count !== 1) {
+        throw new Error(`Match ${matchId} was not in the starting state`);
+      }
+    });
+  }
 
   async getRoomSnapshot(roomId: number, userId: number): Promise<RoomSnapshot | null> {
     const room = await this.prisma.room.findUnique({
@@ -87,8 +147,8 @@ export class MatchesSessionService {
       phase = 'finished';
     } else if (match?.status === MatchStatus.RACING) {
       phase = 'running';
-    } else if (match?.status === MatchStatus.STARTING) {
-      phase = 'countdown';
+    } else if (match?.status === MatchStatus.STARTING && startAt !== null) {
+      phase = serverNow < startAt ? 'countdown' : 'running';
     }
 
     const participants = match?.participants ?? room.participants;

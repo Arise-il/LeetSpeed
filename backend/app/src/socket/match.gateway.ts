@@ -19,7 +19,9 @@ export class MatchGateway {
 
   private readonly logger = new Logger(MatchGateway.name);
 
-  publishMatchStarting(roomId: number, matchId: number, participantIds: number[]): void {
+  async publishMatchStarting(roomId: number, matchId: number, participantIds: number[]): Promise<void> {
+    await this.service.scheduleRaceStart(roomId, matchId);
+
     if (!this.server) {
       this.logger.warn('Cannot publish match:starting before the socket server is ready');
       return;

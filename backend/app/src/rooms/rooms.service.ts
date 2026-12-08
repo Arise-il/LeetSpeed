@@ -561,6 +561,7 @@ export class RoomsService {
           paragraphId,
           paragraphText,
           maxTime: room.maxTime,
+          startedAt: new Date(Date.now() + 3000),
           status: MatchStatus.STARTING,
           participants: {
             create: participants.map(({ userId: participantId }) => ({ userId: participantId })),
@@ -591,7 +592,7 @@ export class RoomsService {
       };
     });
 
-    this.matchGateway.publishMatchStarting(
+    await this.matchGateway.publishMatchStarting(
       result.roomId,
       result.matchId,
       result.players.map((player) => player.id),

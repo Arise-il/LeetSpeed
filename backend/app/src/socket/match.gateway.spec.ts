@@ -8,6 +8,7 @@ describe('MatchGateway', () => {
   const to = vi.fn(() => ({ emit }));
   const service = {
     getRoomSnapshot: vi.fn(),
+    scheduleRaceStart: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
@@ -16,9 +17,10 @@ describe('MatchGateway', () => {
     gateway.server = { to } as unknown as Server;
   });
 
-  it('emits the match start event only to the participant user rooms', () => {
-    gateway.publishMatchStarting(42, 500, [7, 9]);
+  it('schedules the race before emitting the match start event to participant rooms', async () => {
+    await gateway.publishMatchStarting(42, 500, [7, 9]);
 
+    expect(service.scheduleRaceStart).toHaveBeenCalledWith(42, 500);
     expect(to).toHaveBeenNthCalledWith(1, 'user:7');
     expect(to).toHaveBeenNthCalledWith(2, 'user:9');
     expect(emit).toHaveBeenCalledTimes(2);
