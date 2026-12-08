@@ -44,16 +44,9 @@ export class CatchEverythingFilter implements ExceptionFilter {
       }
 
       if (prismaCode === 'P2021') {
-        console.error('Missing database table:', exception);
-
         response
-          .status(HttpStatus.INTERNAL_SERVER_ERROR)
-          .json(
-            this.error(
-              'DATABASE_ERROR',
-              'An unexpected database error occurred.',
-            ),
-          );
+          .status(HttpStatus.NOT_FOUND)
+          .json(this.error('NOT_FOUND', `The table '${this.prismaTable(exception)}' does not exist in the current database.`));
         return;
       }
 
