@@ -14,7 +14,7 @@ const matchStatusToApi: Record<MatchStatus, ApiMatchStatus> = {
 
 @Injectable()
 export class MatchesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async getMatchForParticipant(matchId: number, userId: number) {
     const match = await this.prisma.match.findFirst({

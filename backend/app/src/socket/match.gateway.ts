@@ -8,11 +8,15 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { AuthenticatedUser } from '../auth/types.js';
+import { MatchesSessionService } from '../matches/matches-session.service.js';
 
 @WebSocketGateway()
 export class MatchGateway {
+  constructor(private readonly service: MatchesSessionService) { }
+
   @WebSocketServer()
   server: Server;
+
   private readonly logger = new Logger(MatchGateway.name);
 
   publishMatchStarting(roomId: number, matchId: number, participantIds: number[]): void {
@@ -27,6 +31,48 @@ export class MatchGateway {
     }
   }
 
+  @SubscribeMessage('room:sync')
+  async handleSyncRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: unknown,
+  ) {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) {
+      client.emit('room:error', {
+        code: 'UNAUTHENTICATED',
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+
+    if (!isRecord(data) || !isPositiveInteger(data.roomId)) {
+      client.emit('room:error', {
+        code: 'INVALID_ROOM_ID',
+        message: 'A valid roomId is required.',
+      });
+      return;
+    }
+
+    const roomId = data.roomId;
+    const snapshot = await this.service.getRoomSnapshot(roomId, user.id);
+    if (!snapshot) {
+      client.emit('room:error', {
+        code: 'NOT_ROOM_PARTICIPANT',
+        message: 'You are not a participant in this room or match.',
+      });
+      return;
+    }
+
+    const previousRoomId = client.data.matchRoomId;
+    if (typeof previousRoomId === 'number' && previousRoomId !== roomId) {
+      await client.leave(`room:${previousRoomId}`);
+    }
+    await client.join(`room:${roomId}`);
+    client.data.matchRoomId = roomId;
+    client.emit('room:snapshot', snapshot);
+  }
+
+
   @SubscribeMessage('match:test')
   handleJoinMatch(
     @ConnectedSocket() client: Socket,
@@ -38,4 +84,12 @@ export class MatchGateway {
     this.logger.log(`User ${user.id} test match ${data.matchId}`);
   }
 
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0;
 }
