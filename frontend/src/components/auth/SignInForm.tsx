@@ -1,9 +1,9 @@
 import { useState, type SubmitEventHandler } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 
 import { signin } from "../../services/authApi";
-import { getErrorMessage } from "../../services/apiError";
+import { ApiError, getErrorMessage } from "../../services/apiError";
 import { useAuth } from "../../context/AuthContext";
 
 export default function SignInForm() {
@@ -44,7 +44,15 @@ export default function SignInForm() {
 
       navigate(from, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (
+        err instanceof ApiError &&
+        err.status === 401 &&
+        (err.code === "UNAUTHENTICATED" || err.code === "INVALID_CREDENTIALS")
+      ) {
+        setError("Incorrect email or password. Please try again.");
+      } else {
+        setError(getErrorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -121,6 +129,7 @@ export default function SignInForm() {
             autoComplete="current-password"
             required
             disabled={loading}
+            aria-describedby={error ? "signin-error" : undefined}
             className={inputStyle}
           />
 
@@ -147,11 +156,16 @@ export default function SignInForm() {
         </Link>
       </div>
 
-      {/*API error */}
+      {/* Keep authentication errors close to the form, not in a toast. */}
       {error && (
-        <p role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
+        <div
+          role="alert"
+          id="signin-error"
+          className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2.5 text-sm text-red-300"
+        >
+          <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
       )}
 
       {/* Submit button */}

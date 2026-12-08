@@ -1,18 +1,29 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { CircleAlert } from "lucide-react";
 
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
 import { createRoom, getActiveRoom, leaveRoom } from "../services/roomApi";
-import { getErrorMessage } from "../services/apiError";
+import { ApiError, getErrorMessage } from "../services/apiError";
+import { useToast } from "../hooks/useToast";
 
 import type { RoomConfig } from "../types/room";
 
+// Do not expose unexpected internal errors in the UI.
+function getRoomErrorMessage(error: unknown): string {
+  if (error instanceof ApiError || error instanceof TypeError) {
+    return getErrorMessage(error);
+  }
+  return "Something went wrong. Please try again.";
+}
+
 export default function PrivateRacePage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [loading, setLoading] = useState(false);
   const [checkingRoom, setCheckingRoom] = useState(true);
+  const [roomCheckAttempt, setRoomCheckAttempt] = useState(0);
   const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
   const [leavingRoom, setLeavingRoom] = useState(false);
   const [roomCheckError, setRoomCheckError] = useState<string | null>(null);
@@ -32,14 +43,21 @@ export default function PrivateRacePage() {
           setRoomCheckError(null);
         }
       } catch (err) {
-        if (!cancelled) setRoomCheckError(getErrorMessage(err));
+        if (!cancelled) setRoomCheckError(getRoomErrorMessage(err));
       } finally {
         if (!cancelled) setCheckingRoom(false);
       }
     }
     void checkRoom();
     return () => { cancelled = true; };
-  }, []);
+  }, [roomCheckAttempt]);
+
+  function retryRoomCheck() {
+    setCheckingRoom(true);
+    setRoomCheckError(null);
+    setError(null);
+    setRoomCheckAttempt((attempt) => attempt + 1);
+  }
 
   async function handleLeaveExistingRoom() {
     if (activeRoomId === null || leavingRef.current) return;
@@ -50,8 +68,17 @@ export default function PrivateRacePage() {
     try {
       await leaveRoom(activeRoomId);
       setActiveRoomId(null);
+      showToast({
+        title: "Room left",
+        message: "You can now create or join another room.",
+        kind: "success",
+      });
     } catch (err) {
-      setRoomCheckError(getErrorMessage(err));
+      showToast({
+        title: "Unable to leave room",
+        message: getRoomErrorMessage(err),
+        kind: "error",
+      });
     } finally {
       leavingRef.current = false;
       setLeavingRoom(false);
@@ -74,6 +101,11 @@ export default function PrivateRacePage() {
       }
 
       const room = await createRoom(config);
+      showToast({
+        title: "Room created",
+        message: "Your private room is ready. Invite your friends to join.",
+        kind: "success",
+      });
       navigate(`/room/${room.roomId}`);
     } catch (err) {
       // Recover gracefully if a competing request created/joined a room.
@@ -86,7 +118,7 @@ export default function PrivateRacePage() {
       } catch {
         // Preserve the original error.
       }
-      setError(getErrorMessage(err));
+      setError(getRoomErrorMessage(err));
     } finally {
       submittingRef.current = false;
       setLoading(false);
@@ -166,9 +198,23 @@ export default function PrivateRacePage() {
             )}
 
             {roomCheckError && (
-              <p role="alert" className="mb-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400">
-                Could not verify your active room: {roomCheckError}
-              </p>
+              <div className="mb-4 rounded-xl border border-red-400/30 bg-red-400/10 p-4">
+                <div role="alert" className="flex items-start gap-3 text-sm text-red-300">
+                  <CircleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Unable to check your active room</p>
+                    <p className="mt-1">{roomCheckError}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={checkingRoom || leavingRoom || loading}
+                  onClick={retryRoomCheck}
+                  className="mt-3 rounded-lg border border-brand px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
+                >
+                  Try again
+                </button>
+              </div>
             )}
 
             <fieldset
@@ -194,12 +240,16 @@ export default function PrivateRacePage() {
 
             {/*API error */}
             {error && (
-              <p
+              <div
                 role="alert"
-                className="mt-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
+                className="mt-4 flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300"
               >
-                {error}
-              </p>
+                <CircleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-semibold">Unable to create room</p>
+                  <p className="mt-1">{error}</p>
+                </div>
+              </div>
             )}
           </div>
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Check,
+  CircleAlert,
   Copy,
   Crown,
   Eye,
@@ -25,6 +26,7 @@ import { getFriends } from "../services/friendsApi";
 import { sendRoomInvite } from "../services/notificationApi";
 import { useAuth } from "../context/AuthContext";
 import { useRoomSocket } from "../hooks/useRoomSocket";
+import { useToast } from "../hooks/useToast";
 
 import type { Room, RoomConfig } from "../types/room";
 
@@ -37,8 +39,17 @@ const avatarColors = [
   "bg-[#A9A0E8]",
 ];
 
+// Keep unexpected technical errors out of the room UI.
+function getRoomErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError || error instanceof TypeError) {
+    return getErrorMessage(error);
+  }
+  return fallback;
+}
+
 export default function RoomPage() {
   const { roomId } = useParams();
+  const { showToast } = useToast();
 
   const { user, authLoading, userLoading } = useAuth();
   const currentUserId = user?.id ?? null;
@@ -46,6 +57,8 @@ export default function RoomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [roomRetry, setRoomRetry] = useState(0);
+  const [canRetryRoom, setCanRetryRoom] = useState(true);
   const [roomSocketError, setRoomSocketError] = useState<string | null>(null);
   const [startedMatchId, setStartedMatchId] = useState<number | null>(null);
   const [showConfig, setShowConfig] = useState(false);
@@ -54,10 +67,10 @@ export default function RoomPage() {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteBusyId, setInviteBusyId] = useState<number | null>(null);
-  const [invitedIds, setInvitedIds] = useState<number[]>([]);
+  const [friendsRetry, setFriendsRetry] = useState(0);
+  const inviteBusyRef = useRef(false);
 
   const [readyLoading, setReadyLoading] = useState(false);
-  const [readyError, setReadyError] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -65,17 +78,11 @@ export default function RoomPage() {
   const [copied, setCopied] = useState(false);
 
   const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   const navigate = useNavigate();
   const leaveRef = useRef(false);
 
   const savingRef = useRef(false);
-
-  // Invitation button state belongs to the current room only.
-  useEffect(() => {
-    setInvitedIds([]);
-  }, [roomId]);
 
   // Start room updates only after the initial room has loaded.
   // The server sends a fresh snapshot after each successful subscription.
@@ -86,6 +93,9 @@ export default function RoomPage() {
     },
     onRoomClosed: (message) => {
       setRoom(null);
+      setCanRetryRoom(false);
+      setShowInvite(false);
+      setShowConfig(false);
       setError(message);
     },
     onRoomStarted: (matchId) => {
@@ -107,19 +117,29 @@ export default function RoomPage() {
     async function loadRoom() {
       setLoading(true);
       setError(null);
+      setCanRetryRoom(true);
       setRoomSocketError(null);
       setStartedMatchId(null);
+      setCopied(false);
       setRoom(null);
 
       try {
         const id = Number(roomId);
 
         if (!roomId || !Number.isSafeInteger(id) || id <= 0) {
-          throw new Error("Invalid room ID");
+          if (!cancelled) {
+            setError("This room link is invalid. Please check the link and try again.");
+            setCanRetryRoom(false);
+          }
+          return;
         }
 
         if (currentUserId === null) {
-          throw new Error("You must sign in first");
+          if (!cancelled) {
+            setError("Please sign in to access this room.");
+            setCanRetryRoom(false);
+          }
+          return;
         }
 
         const data = await getRoom(id);
@@ -129,7 +149,11 @@ export default function RoomPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(getErrorMessage(err));
+          setError(getRoomErrorMessage(err, "We couldn't load your room. Please try again."));
+          if (err instanceof ApiError &&
+              (err.status === 404 || err.status === 401 || err.status === 403)) {
+            setCanRetryRoom(false);
+          }
         }
       } finally {
         if (!cancelled) {
@@ -143,7 +167,7 @@ export default function RoomPage() {
     return () => {
       cancelled = true;
     };
-  }, [roomId, currentUserId, authLoading, userLoading]);
+  }, [roomId, currentUserId, authLoading, userLoading, roomRetry]);
 
   async function toggleReady(playerId: number) {
     if (!room || playerId !== currentUserId || readyLoading) {
@@ -157,13 +181,12 @@ export default function RoomPage() {
     if (!player) return;
 
     setReadyLoading(true);
-    setReadyError(null);
 
     try {
       const result = await setPlayerReady(room.roomId, !player.isReady);
 
       setRoom((previous) => {
-        if (!previous) return previous;
+        if (!previous || previous.roomId !== room.roomId) return previous;
 
         return {
           ...previous,
@@ -175,7 +198,11 @@ export default function RoomPage() {
         };
       });
     } catch (err) {
-      setReadyError(getErrorMessage(err));
+      showToast({
+        title: "Unable to update readiness",
+        message: getRoomErrorMessage(err, "We couldn't update your ready status. Please try again."),
+        kind: "error",
+      });
     } finally {
       setReadyLoading(false);
     }
@@ -193,10 +220,15 @@ export default function RoomPage() {
     try {
       const updatedRoom = await updateRoom(room.roomId, updatedConfig);
 
-      setRoom(updatedRoom);
+      setRoom((previous) => previous?.roomId === updatedRoom.roomId ? updatedRoom : previous);
       setShowConfig(false);
+      showToast({
+        title: "Room settings saved",
+        message: "Your room configuration has been updated.",
+        kind: "success",
+      });
     } catch (err) {
-      setSaveError(getErrorMessage(err));
+      setSaveError(getRoomErrorMessage(err, "We couldn't save your room settings. Please try again."));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -222,11 +254,12 @@ export default function RoomPage() {
     async function loadFriends() {
       setInviteLoading(true);
       setInviteError(null);
+      setInviteFriends([]);
       try {
         const response = await getFriends(1, 100);
         if (!cancelled) setInviteFriends(response.items);
       } catch (err) {
-        if (!cancelled) setInviteError(getErrorMessage(err));
+        if (!cancelled) setInviteError(getRoomErrorMessage(err, "We couldn't load your friends. Please try again."));
       } finally {
         if (!cancelled) setInviteLoading(false);
       }
@@ -236,29 +269,42 @@ export default function RoomPage() {
     return () => {
       cancelled = true;
     };
-  }, [showInvite]);
+  }, [showInvite, friendsRetry]);
 
   async function handleInviteFriend(receiverUserId: number) {
-    if (!room || inviteBusyId !== null || invitedIds.includes(receiverUserId))
-      return;
+    if (
+      !room || inviteBusyRef.current ||
+      room.ownerId !== currentUserId || room.status !== "waiting" ||
+      room.players.length >= room.config.maxPlayers ||
+      room.players.some((player) => player.id === receiverUserId)
+    ) return;
+
+    // Only block requests in flight. The backend checks pending invitations.
+    inviteBusyRef.current = true;
     setInviteBusyId(receiverUserId);
-    setInviteError(null);
     try {
       await sendRoomInvite(room.roomId, receiverUserId);
-      setInvitedIds((previous) => [...previous, receiverUserId]);
+      showToast({
+        title: "Invitation sent",
+        message: "Your friend has been invited to the room.",
+        kind: "success",
+      });
     } catch (err) {
       if (err instanceof ApiError && err.code === "INVITE_ALREADY_EXISTS") {
-        // The invitation exists already (possibly from before a page refresh).
-        setInvitedIds((previous) =>
-          previous.includes(receiverUserId)
-            ? previous
-            : [...previous, receiverUserId],
-        );
-        setInviteError(null);
+        showToast({
+          title: "Already invited",
+          message: "An invitation already exists for this friend.",
+          kind: "warning",
+        });
       } else {
-        setInviteError(getErrorMessage(err));
+        showToast({
+          title: "Unable to send invitation",
+          message: getRoomErrorMessage(err, "We couldn't send the invitation. Please try again."),
+          kind: "error",
+        });
       }
     } finally {
+      inviteBusyRef.current = false;
       setInviteBusyId(null);
     }
   }
@@ -271,6 +317,11 @@ export default function RoomPage() {
       setCopied(true);
     } catch {
       setCopied(false);
+      showToast({
+        title: "Unable to copy room code",
+        message: "Please copy the room code manually.",
+        kind: "error",
+      });
     }
   }
 
@@ -278,15 +329,23 @@ export default function RoomPage() {
     if (!room || leaveRef.current) return;
 
     leaveRef.current = true;
-    setLeaveError(null);
     setLeaving(true);
 
     try {
       await leaveRoom(room.roomId);
 
+      showToast({
+        title: "Room left",
+        message: "You've left the private room.",
+        kind: "success",
+      });
       navigate("/", { replace: true });
     } catch (err) {
-      setLeaveError(getErrorMessage(err));
+      showToast({
+        title: "Unable to leave room",
+        message: getRoomErrorMessage(err, "We couldn't leave the room. Please try again."),
+        kind: "error",
+      });
     } finally {
       setLeaving(false);
       leaveRef.current = false;
@@ -306,7 +365,11 @@ export default function RoomPage() {
     if (!isHost || !canStart) return;
 
     // TODO: Call the backend Start Race API.
-    console.log("Start Race requested");
+    showToast({
+      title: "Race not available yet",
+      message: "Starting a private race is not available yet.",
+      kind: "info",
+    });
   }
 
   if (loading || authLoading || userLoading) {
@@ -317,20 +380,26 @@ export default function RoomPage() {
     );
   }
 
-  if (error) {
+  if (error || !room) {
     return (
-      <section className="flex h-full items-center justify-center px-4">
-        <p role="alert" className="text-center text-red-400">
-          {error}
-        </p>
-      </section>
-    );
-  }
-
-  if (!room) {
-    return (
-      <section className="h-full w-full min-w-0 overflow-y-auto px-4 py-6">
-        <p className="text-foreground">Room not found.</p>
+      <section className="flex h-full w-full items-center justify-center overflow-y-auto px-4 py-6">
+        <div className="w-full max-w-md rounded-[18px] border border-border bg-surface p-6 text-center shadow-xl sm:p-8">
+          <CircleAlert size={36} aria-hidden="true" className="mx-auto mb-4 text-red-300" />
+          <h1 className="text-xl font-semibold text-foreground">Unable to access room</h1>
+          <p role="alert" className="mt-2 text-sm text-red-300">
+            {error ?? "This room is no longer available."}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {canRetryRoom && error && (
+              <button type="button" onClick={() => setRoomRetry((value) => value + 1)} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary">
+                Try again
+              </button>
+            )}
+            <button type="button" onClick={() => navigate("/", { replace: true })} className="rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-background">
+              Back to Home
+            </button>
+          </div>
+        </div>
       </section>
     );
   }
@@ -418,7 +487,7 @@ export default function RoomPage() {
               type="button"
               disabled={leaving}
               onClick={handleLeaveRoom}
-              title="Leave Room will be available soon"
+              title="Leave this room"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-500/70 px-4 text-sm font-medium text-red-400 opacity-70 disabled:cursor-not-allowed"
             >
               <LogOut size={17} />
@@ -428,9 +497,13 @@ export default function RoomPage() {
         </div>
 
         {roomSocketError && (
-          <p role="alert" className="mt-4 text-sm text-red-400">
-            {roomSocketError}
-          </p>
+          <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300">
+            <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="flex-1">{roomSocketError}</span>
+            <button type="button" onClick={() => setRoomRetry((value) => value + 1)} className="shrink-0 font-medium underline">
+              Retry
+            </button>
+          </div>
         )}
         {startedMatchId !== null && (
           <p role="status" className="mt-4 text-sm text-brand">
@@ -438,11 +511,6 @@ export default function RoomPage() {
           </p>
         )}
 
-        {leaveError && (
-          <p role="alert" className="mt-4 text-sm text-red-400">
-            {leaveError}
-          </p>
-        )}
         <div className="my-7 h-px bg-border" />
 
         {/* Players heading */}
@@ -542,7 +610,7 @@ export default function RoomPage() {
                   </div>
 
                   <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                    {player.eloRating} eloRating
+                    Rating: {player.eloRating ?? "—"}
                   </p>
                 </div>
 
@@ -589,16 +657,6 @@ export default function RoomPage() {
             );
           })}
         </div>
-
-        {/* Ready / Not Ready API error */}
-        {readyError && (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
-          >
-            {readyError}
-          </p>
-        )}
 
         <div className="my-8 h-px bg-border" />
 
@@ -664,12 +722,13 @@ export default function RoomPage() {
             </div>
 
             {inviteError && (
-              <p
-                role="alert"
-                className="mx-6 mb-3 rounded-lg border border-red-400/40 bg-red-400/10 px-3 py-2 text-sm text-red-300 sm:mx-9"
-              >
-                {inviteError}
-              </p>
+              <div role="alert" className="mx-6 mb-3 flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-300 sm:mx-9">
+                <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1">{inviteError}</span>
+                <button type="button" onClick={() => setFriendsRetry((value) => value + 1)} className="shrink-0 font-medium underline">
+                  Retry
+                </button>
+              </div>
             )}
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-9 sm:pb-8">
@@ -677,7 +736,7 @@ export default function RoomPage() {
                 <p className="py-12 text-center text-muted-foreground">
                   Loading friends...
                 </p>
-              ) : inviteFriends.filter(
+              ) : inviteError ? null : inviteFriends.filter(
                   (friend) =>
                     !players.some((player) => player.id === friend.userId),
                 ).length === 0 ? (
@@ -692,7 +751,6 @@ export default function RoomPage() {
                         !players.some((player) => player.id === friend.userId),
                     )
                     .map((friend, index) => {
-                      const invited = invitedIds.includes(friend.userId);
                       const avatarColor =
                         avatarColors[index % avatarColors.length];
 
@@ -711,7 +769,7 @@ export default function RoomPage() {
                               {friend.username}
                             </p>
                             <p className="text-sm text-[#898989] sm:text-lg">
-                              {friend.eloRating} eloRating
+                              Rating: {friend.eloRating ?? "—"}
                             </p>
                           </div>
                           <button
@@ -719,14 +777,10 @@ export default function RoomPage() {
                             onClick={() =>
                               void handleInviteFriend(friend.userId)
                             }
-                            disabled={invited || inviteBusyId !== null}
+                            disabled={inviteBusyId !== null || !isHost || room.status !== "waiting" || players.length >= config.maxPlayers}
                             className="inline-flex h-11 min-w-[90px] shrink-0 items-center justify-center rounded-[10px] border border-[#84A98C] bg-[#14282C] px-3 text-sm font-medium text-[#D8E5CF] transition-colors hover:bg-[#284447] disabled:cursor-not-allowed disabled:opacity-50 sm:h-[54px] sm:min-w-[120px] sm:text-base"
                           >
-                            {invited
-                              ? "Invited"
-                              : inviteBusyId === friend.userId
-                                ? "Sending..."
-                                : "Invite"}
+                            {inviteBusyId === friend.userId ? "Sending..." : "Invite"}
                           </button>
                         </div>
                       );
@@ -768,12 +822,10 @@ export default function RoomPage() {
             </div>
 
             {saveError && (
-              <p
-                role="alert"
-                className="mb-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-400"
-              >
-                {saveError}
-              </p>
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300">
+                <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{saveError}</span>
+              </div>
             )}
 
             <fieldset disabled={saving} className="min-w-0 disabled:opacity-60">
