@@ -8,9 +8,12 @@ import {
   Users,
 } from "lucide-react";
 
+import UserAvatar from "../../ui/UserAvatar";
+
 export type HeaderUser = {
   name: string;
   eloRating: number;
+  avatarUrl?: string | null;
 };
 
 type UserMenuProps = {
@@ -53,16 +56,18 @@ export default function UserMenu({ user, onSignOut }: UserMenuProps) {
         onClick={() => setOpen((current) => !current)}
         className="flex cursor-pointer items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent"
       >
-        <span className="flex size-10 items-center justify-center rounded-full bg-secondary font-semibold text-foreground">
-          {user.name.charAt(0).toUpperCase()}
-        </span>
+        <UserAvatar
+          username={user.name}
+          avatarUrl={user.avatarUrl}
+          className="size-10 bg-secondary font-semibold text-foreground"
+        />
 
         <span className="text-left">
           <span className="block text-sm font-medium text-foreground">
             {user.name}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {user.eloRating} eloRating
+            {user.eloRating} Rating
           </span>
         </span>
 

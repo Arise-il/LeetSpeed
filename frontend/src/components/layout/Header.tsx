@@ -34,6 +34,7 @@ export default function Header() {
     ? {
         name: currentUser.username,
         eloRating: currentUser.eloRating,
+        avatarUrl: currentUser.avatarUrl,
       }
     : null;
 
@@ -254,7 +255,7 @@ export default function Header() {
               {user ? (
                 <div className="space-y-1">
                   <p className="px-3 pb-2 text-sm text-muted-foreground">
-                    {user.name} · {user.eloRating} eloRating
+                    {user.name} · {user.eloRating} Rating
                   </p>
 
                   <Link

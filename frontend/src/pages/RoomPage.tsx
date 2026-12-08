@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import UserAvatar from "../components/ui/UserAvatar";
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
 import {
   getRoom,
@@ -628,19 +629,11 @@ export default function RoomPage() {
                 className="flex min-h-[110px] min-w-0 items-center gap-3 rounded-xl border border-brand/50 bg-background/30 p-4 transition-colors sm:gap-4 sm:p-5"
               >
                 {/* Avatar */}
-                <div
-                  className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-xl font-semibold text-primary-foreground sm:size-14 ${avatarColor}`}
-                >
-                  {player.avatarUrl ? (
-                    <img
-                      src={player.avatarUrl}
-                      alt={`${player.name}'s avatar`}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span>{player.name.charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
+                <UserAvatar
+                  username={player.name}
+                  avatarUrl={player.avatarUrl}
+                  className={`size-12 text-xl font-semibold text-primary-foreground sm:size-14 ${avatarColor}`}
+                />
 
                 {/* Player information */}
                 <div className="min-w-0 flex-1">

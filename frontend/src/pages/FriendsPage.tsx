@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import UserAvatar from "../components/ui/UserAvatar";
 
 import {
   getFriends,
@@ -48,10 +49,6 @@ function calculateTotalPages(total: number, limit: number) {
   return Math.max(1, Math.ceil(total / limit));
 }
 
-function getInitial(username: string) {
-  return username.charAt(0).toUpperCase();
-}
-
 function Pagination({
   page,
   totalPages,
@@ -90,11 +87,13 @@ function Pagination({
   );
 }
 
-function PlayerAvatar({ username }: { username: string }) {
+function PlayerAvatar({ username, avatarUrl }: { username: string; avatarUrl?: string | null }) {
   return (
-    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#84A98C] font-semibold text-[#14282C] sm:size-12 sm:text-lg">
-      {getInitial(username)}
-    </div>
+    <UserAvatar
+      username={username}
+      avatarUrl={avatarUrl}
+      className="size-10 bg-[#84A98C] font-semibold text-[#14282C] sm:size-12 sm:text-lg"
+    />
   );
 }
 
@@ -399,7 +398,7 @@ export default function FriendsPage() {
                       key={player.userId}
                       className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-[#456F68] bg-[#20373B] p-3"
                     >
-                      <PlayerAvatar username={player.username} />
+                      <PlayerAvatar username={player.username} avatarUrl={player.avatarUrl} />
 
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">
@@ -535,7 +534,7 @@ export default function FriendsPage() {
                           key={friend.userId}
                           className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-[#456F68] bg-[#20373B] p-3"
                         >
-                          <PlayerAvatar username={friend.username} />
+                          <PlayerAvatar username={friend.username} avatarUrl={friend.avatarUrl} />
 
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-medium">
@@ -631,6 +630,7 @@ export default function FriendsPage() {
                           <div className="flex items-center gap-3">
                             <PlayerAvatar
                               username={request.sender.username}
+                              avatarUrl={request.sender.avatarUrl}
                             />
 
                             <div className="min-w-0">
