@@ -94,10 +94,13 @@ export class AuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   async logout(
-    @Req() req: Request,
+    @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logout(req.cookies?.refresh_token);
+    await this.authService.logout(
+      req.cookies?.refresh_token,
+      req.user.id,
+    );
 
     res.clearCookie('access_token', {
       httpOnly: true,
@@ -128,4 +131,3 @@ export class AuthController {
     });
   }
 }
-
