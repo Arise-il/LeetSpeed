@@ -33,6 +33,38 @@ export class MatchGateway {
     }
   }
 
+  @SubscribeMessage('race:started')
+  async handleRaceStarted(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: unknown,
+  ): Promise<void> {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) {
+      client.emit('room:error', {
+        code: 'UNAUTHENTICATED',
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+
+    if (!isRecord(data) || !isPositiveInteger(data.sessionId)) {
+      client.emit('race:error', {
+        code: 'INVALID_SESSION',
+        message: 'A valid match session is required.',
+      });
+      return;
+    }
+
+    const markedStarted = await this.service.markPlayerStarted(data.sessionId, user.id);
+    if (!markedStarted) {
+      client.emit('race:error', {
+        code: 'NOT_MATCH_PARTICIPANT',
+        message: 'You are not a participant in this match.',
+      });
+      return;
+    }
+  }
+
   @SubscribeMessage('room:sync')
   async handleSyncRoom(
     @ConnectedSocket() client: Socket,

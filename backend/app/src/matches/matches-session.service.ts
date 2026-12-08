@@ -31,8 +31,34 @@ interface RoomSnapshot {
 export class MatchesSessionService implements OnModuleDestroy {
   private readonly logger = new Logger(MatchesSessionService.name);
   private readonly startTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly startedPlayersByMatch = new Map<number, Set<number>>();
 
   constructor(private readonly prisma: PrismaService) { }
+
+  async isMatchParticipant(matchId: number, userId: number): Promise<boolean> {
+    const participant = await this.prisma.matchParticipant.findUnique({
+      where: { matchId_userId: { matchId, userId } },
+      select: { id: true },
+    });
+
+    return participant !== null;
+  }
+
+  async markPlayerStarted(matchId: number, userId: number): Promise<boolean> {
+    if (!await this.isMatchParticipant(matchId, userId)) return false;
+
+    let startedPlayers = this.startedPlayersByMatch.get(matchId);
+    if (!startedPlayers) {
+      startedPlayers = new Set<number>();
+      this.startedPlayersByMatch.set(matchId, startedPlayers);
+    }
+    startedPlayers.add(userId);
+    return true;
+  }
+
+  hasPlayerStarted(matchId: number, userId: number): boolean {
+    return this.startedPlayersByMatch.get(matchId)?.has(userId) ?? false;
+  }
 
   async scheduleRaceStart(roomId: number, matchId: number): Promise<void> {
     const match = await this.prisma.match.findFirst({
@@ -63,6 +89,7 @@ export class MatchesSessionService implements OnModuleDestroy {
   onModuleDestroy(): void {
     for (const timer of this.startTimers.values()) clearTimeout(timer);
     this.startTimers.clear();
+    this.startedPlayersByMatch.clear();
   }
 
   private async transitionToRacing(roomId: number, matchId: number): Promise<void> {
@@ -166,7 +193,7 @@ export class MatchesSessionService implements OnModuleDestroy {
         id,
         name: user.username,
         progress: 0,
-        hasStarted: false,
+        hasStarted: match ? this.hasPlayerStarted(match.id, id) : false,
       })),
       selfInput: {
         typed: '',
