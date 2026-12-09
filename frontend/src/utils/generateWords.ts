@@ -25,11 +25,16 @@ export function generateWords(
 
   // Combine several randomly selected passages to supply enough words for the timer.
   for (let i = 0; i < 12; i++)
-    words.push(...source[Math.floor(Math.random() * source.length)].trim().split(/\s+/));
+    words.push(
+      ...source[Math.floor(Math.random() * source.length)].trim().split(/\s+/),
+    );
 
   // Optionally replace some words with numbers and add punctuation at fixed positions.
   return words.map((word, i) => {
-    let result = settings.numbers && i % 9 === 6 ? String(Math.floor(Math.random() * 999)) : word;
+    let result =
+      settings.numbers && i % 9 === 6
+        ? String(Math.floor(Math.random() * 999))
+        : word;
     if (settings.punctuation) {
       if (i % 12 === 0) result = result[0].toUpperCase() + result.slice(1);
       if (i % 12 === 5) result += ",";

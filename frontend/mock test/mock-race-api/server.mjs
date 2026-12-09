@@ -15,7 +15,7 @@ export function createRaceServer({ now = Date.now, raceDuration = duration } = {
       const correct = i === 0 ? [...s.input.typed].reduce((n,c,j) => n + Number(c === text[j]), 0) : count - mistakes;
       const total = i === 0 ? s.input.total : count;
       return { id: i === 0 ? 'you' : `enemy-${i}`, name: i === 0 ? 'Name (you)' : `enemy ${i}`, skin: i, color: colors[i],
-        progress: count / text.length * 100, correctCharacters: correct, mistakes,
+        progress: (i === 0 ? correct : count) / text.length * 100, correctCharacters: correct, mistakes,
         accuracy: total ? (total - mistakes) / total * 100 : 100,
         wpm: elapsed > 0 ? Math.round(correct * 12 / elapsed) : 0,
         finishedAt: i === 0 ? s.input.finishedAt : count === text.length ? text.length * 12 / [0,65,52,40][i] : null };

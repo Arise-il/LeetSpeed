@@ -17,7 +17,22 @@ const rows = [
     "=|+",
     "BACKSPACE",
   ],
-  ["TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[|{", "]|}", "\\||"],
+  [
+    "TAB",
+    "Q",
+    "W",
+    "E",
+    "R",
+    "T",
+    "Y",
+    "U",
+    "I",
+    "O",
+    "P",
+    "[|{",
+    "]|}",
+    "\\||",
+  ],
   ["CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";|:", "'|\"", "ENTER"],
   ["SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",|<", ".|>", "/|?", "SHIFT"],
   ["CTRL", "WIN", "ALT", "SPACE", "ALT", "FN", "MENU", "CTRL"],
@@ -87,7 +102,16 @@ const keyCodes = [
     "Slash",
     "ShiftRight",
   ],
-  ["ControlLeft", "MetaLeft", "AltLeft", "Space", "AltRight", "Fn", "ContextMenu", "ControlRight"],
+  [
+    "ControlLeft",
+    "MetaLeft",
+    "AltLeft",
+    "Space",
+    "AltRight",
+    "Fn",
+    "ContextMenu",
+    "ControlRight",
+  ],
 ];
 
 // Memoization lets unchanged keys skip rendering when another key is pressed.
@@ -119,7 +143,7 @@ const Keycap = memo(function Keycap({
             ? 1.7
             : special && r === 4
               ? 1.25
-              : 1; 
+              : 1;
   return (
     <div
       data-key-code={code}
@@ -134,7 +158,11 @@ const Keycap = memo(function Keycap({
 });
 
 // Build the visual keyboard from the labels, physical codes, and held-key feedback.
-const Keyboard = memo(function Keyboard({ pressed }: { pressed: Record<string, KeyFeedback> }) {
+const Keyboard = memo(function Keyboard({
+  pressed,
+}: {
+  pressed: Record<string, KeyFeedback>;
+}) {
   return (
     <div
       className="mx-auto mt-0 flex w-full max-w-[900px] shrink-0 flex-col gap-[5px] rounded-[15px] border-[3px] border-[#3a4f38] bg-[#1d3438] p-3 max-[900px]:p-2 max-[520px]:hidden"

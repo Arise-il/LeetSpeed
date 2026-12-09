@@ -21,7 +21,9 @@ const Word = memo(function Word({
   const reached = stage !== "future";
   const isActive = stage === "active";
   const wrong =
-    stage === "past" ? answer !== word : [...answer].some((char, j) => char !== word[j]);
+    stage === "past"
+      ? answer !== word
+      : [...answer].some((char, j) => char !== word[j]);
   return (
     <span
       ref={isActive ? activeRef : undefined}
@@ -174,7 +176,12 @@ const TextDisplay = memo(function TextDisplay({
           if (value.length === 1) onCharacter(value);
         }}
       />
-      <TypingArea words={words} answers={answers} typed={typed} finished={status === "finished"} />
+      <TypingArea
+        words={words}
+        answers={answers}
+        typed={typed}
+        finished={status === "finished"}
+      />
       {/* Cover the typing area with results after completion or timeout. */}
       {status === "finished" && (
         <div

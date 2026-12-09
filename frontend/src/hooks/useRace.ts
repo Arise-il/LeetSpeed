@@ -45,15 +45,27 @@ export function useRace() {
     const previous = input.current.typed;
     const deleting = value.length < previous.length && previous.startsWith(value);
     const inserting = value.length > previous.length && value.startsWith(previous);
-    if ((!deleting && !inserting) || value.length > snapshot.settings.text.length) return;
+    if (!deleting && !inserting) return;
+
+    const text = snapshot.settings.text;
+    let next = deleting ? value : previous;
+    let blocked = !text.startsWith(next);
     if (inserting) {
-      const added = value.slice(previous.length);
-      for (let j = 0; j < added.length; j++) if (added[j] !== snapshot.settings.text[previous.length + j]) input.current.mistakes++;
-      input.current.total += added.length;
+      for (let i = previous.length; i < value.length; i++) {
+        if (!blocked && next.length === text.length) break;
+        input.current.total++;
+        if (blocked) {
+          input.current.mistakes++;
+          continue;
+        }
+        blocked = value[i] !== text[next.length];
+        next += value[i];
+        if (blocked) input.current.mistakes++;
+      }
     }
-    input.current.typed = value;
-    input.current.finishedAt = value.length === snapshot.settings.text.length ? (time - snapshot.startAt) / 1000 : null;
-    setTyped(value);
+    input.current.typed = next;
+    input.current.finishedAt = next === text ? (input.current.finishedAt ?? (time - snapshot.startAt) / 1000) : null;
+    setTyped(next);
     setNow(time);
   }
 
@@ -63,14 +75,14 @@ export function useRace() {
   const waiting = !!room && now < room.countdownAt;
   const countdown = room && !waiting && !started ? Math.max(0, Math.ceil((room.startAt - now) / 1000) - 1) : null;
   const accuracy = input.current.total ? (input.current.total - input.current.mistakes) / input.current.total * 100 : 100;
+  const blocked = !!room && !room.settings.text.startsWith(typed);
   const decorate = (p: RoomSnapshot["players"][number]): RacePlayer => ({ ...p, ...raceAssets(p.skin) });
   const players = (room?.players ?? []).map(p => {
     const display = decorate(p);
     if (p.id !== room?.selfId) return display;
     // Your own lane reacts immediately; opponents only move when a snapshot arrives.
-    let correct = 0;
-    for (let j = 0; j < typed.length; j++) if (typed[j] === room.settings.text[j]) correct++;
-    return { ...display, progress: typed.length / room.settings.text.length * 100,
+    const correct = typed.length - Number(blocked);
+    return { ...display, progress: correct / room.settings.text.length * 100,
       correctCharacters: correct, accuracy, mistakes: input.current.mistakes,
       wpm: elapsed > 0 ? Math.round(correct * 12 / elapsed) : 0, finishedAt: input.current.finishedAt };
   });
@@ -80,6 +92,6 @@ export function useRace() {
     remaining: room ? Math.max(0, room.settings.duration - elapsed) : 0,
     place: ranked.findIndex(p => p.id === room?.selfId) + 1,
     resultsReady: room?.phase === "finished" && ranked.length > 0,
-    textComplete: !!room && typed.length === room.settings.text.length,
+    blocked, textComplete: !!room && typed === room.settings.text,
     mistakes: input.current.mistakes, accuracy };
 }

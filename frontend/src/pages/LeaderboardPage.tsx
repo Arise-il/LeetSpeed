@@ -25,11 +25,18 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchLeaderboard(controller.signal).then((data) => {
-      if (!controller.signal.aborted) setResult(data);
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Could not load leaderboard.");
-    });
+    fetchLeaderboard(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult(data);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not load leaderboard.",
+          );
+      });
     return () => controller.abort();
   }, [retry]);
 
@@ -51,7 +58,6 @@ export default function LeaderboardPage() {
         <p className="mt-2 max-w-[480px] text-center text-sm text-[#898989] sm:text-base">
           See how players rank by rating.
         </p>
-
       </div>
 
       {/* Rounded panel expands into the remaining available height */}
@@ -107,7 +113,7 @@ export default function LeaderboardPage() {
                     key={label}
                     scope="col"
                     className={`sticky top-0 z-20 h-11 bg-[#1D3438] px-2 text-xs font-medium text-[#898989] shadow-[0_-2px_0_0_#1D3438] sm:px-3 sm:text-sm lg:text-base ${
-                    label === "Player" ? "text-left" : "text-center"
+                      label === "Player" ? "text-left" : "text-center"
                     }`}
                   >
                     {label}
@@ -119,23 +125,29 @@ export default function LeaderboardPage() {
             {/* Player results */}
             <tbody>
               {(loading || error || players.length === 0) && (
-                <tr><td colSpan={3} className="px-4 py-10 text-center text-[#CAD2C5]">
-                  <p role={error ? "alert" : "status"}>
-                    {error || (loading ? "Loading leaderboard…" : "No players yet.")}
-                  </p>
-                  {error && (
-                    <button
-                      type="button"
-                      className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]"
-                      onClick={() => {
-                        setError(null);
-                        setRetry((value) => value + 1);
-                      }}
-                    >
-                      Retry
-                    </button>
-                  )}
-                </td></tr>
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="px-4 py-10 text-center text-[#CAD2C5]"
+                  >
+                    <p role={error ? "alert" : "status"}>
+                      {error ||
+                        (loading ? "Loading leaderboard…" : "No players yet.")}
+                    </p>
+                    {error && (
+                      <button
+                        type="button"
+                        className="mt-4 rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]"
+                        onClick={() => {
+                          setError(null);
+                          setRetry((value) => value + 1);
+                        }}
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </td>
+                </tr>
               )}
               {players.map((player, index) => {
                 const rank = index + 1;
@@ -151,7 +163,9 @@ export default function LeaderboardPage() {
                         ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:border after:border-[var(--rank-color)] after:content-['']"
                         : ""
                     }`}
-                    style={{ "--rank-color": outlineColor } as React.CSSProperties}
+                    style={
+                      { "--rank-color": outlineColor } as React.CSSProperties
+                    }
                   >
                     {/* Rank number and optional podium trophy */}
                     <td

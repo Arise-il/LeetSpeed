@@ -14,7 +14,8 @@ export function connectRace(options: {
   const base = import.meta.env.VITE_RACE_API_URL?.replace(/\/$/, "");
 
   async function request(path: string, body?: RaceSubmission) {
-    if (!base) throw new Error("Set VITE_RACE_API_URL in .env.local and restart Vite.");
+    if (!base)
+      throw new Error("Set VITE_RACE_API_URL in .env.local and restart Vite.");
     const pending = new AbortController();
     const cancel = () => pending.abort();
     controller.signal.addEventListener("abort", cancel, { once: true });
@@ -23,18 +24,30 @@ export function connectRace(options: {
     const before = performance.now();
     try {
       const response = await fetch(`${base}${path}`, {
-        method: "POST", signal: pending.signal,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        method: "POST",
+        signal: pending.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify(body ?? {}),
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(typeof error.message === "string" ? error.message : `Race API: HTTP ${response.status}`);
+        throw new Error(
+          typeof error.message === "string"
+            ? error.message
+            : `Race API: HTTP ${response.status}`,
+        );
       }
       const data: unknown = await response.json();
-      if (!isRoom(data)) throw new Error("Race API returned invalid room data.");
+      if (!isRoom(data))
+        throw new Error("Race API returned invalid room data.");
       if (!closed) {
-        options.onSnapshot(data, data.serverNow + (performance.now() - before) / 2);
+        options.onSnapshot(
+          data,
+          data.serverNow + (performance.now() - before) / 2,
+        );
         options.onError("");
       }
       return data;
@@ -51,41 +64,108 @@ export function connectRace(options: {
       timer = setInterval(() => {
         if (busy || closed) return; // Never pile up requests on a slow connection.
         busy = true;
-        void request(`/sessions/${encodeURIComponent(room.sessionId)}/progress`, options.getSubmission())
-          .then(snapshot => { if (snapshot.phase === "finished") clearInterval(timer); })
-          .catch((error: unknown) => {
-            if (!closed) options.onError(error instanceof Error ? error.message : "Connection interrupted; retrying…");
+        void request(
+          `/sessions/${encodeURIComponent(room.sessionId)}/progress`,
+          options.getSubmission(),
+        )
+          .then((snapshot) => {
+            if (snapshot.phase === "finished") clearInterval(timer);
           })
-          .finally(() => { busy = false; });
+          .catch((error: unknown) => {
+            if (!closed)
+              options.onError(
+                error instanceof Error
+                  ? error.message
+                  : "Connection interrupted; retrying…",
+              );
+          })
+          .finally(() => {
+            busy = false;
+          });
       }, 100);
     } catch (error) {
-      if (!closed) options.onError(error instanceof Error ? error.message : "Could not load room.");
+      if (!closed)
+        options.onError(
+          error instanceof Error ? error.message : "Could not load room.",
+        );
     }
   })();
-  return () => { closed = true; clearInterval(timer); controller.abort(); };
+  return () => {
+    closed = true;
+    clearInterval(timer);
+    controller.abort();
+  };
 }
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 function isRoom(value: unknown): value is RoomSnapshot {
-  if (!object(value) || !object(value.settings) || !Array.isArray(value.players)) return false;
+  if (
+    !object(value) ||
+    !object(value.settings) ||
+    !Array.isArray(value.players)
+  )
+    return false;
   const players = value.players;
-  const player = (p: unknown) => object(p) && typeof p.id === "string" && typeof p.name === "string" && typeof p.color === "string" &&
-    finite(p.skin) && Number.isInteger(p.skin) && p.skin >= 0 && p.skin <= 3 &&
-    finite(p.progress) && p.progress >= 0 && p.progress <= 100 && finite(p.wpm) && p.wpm >= 0 &&
-    finite(p.accuracy) && p.accuracy >= 0 && p.accuracy <= 100 && finite(p.mistakes) && p.mistakes >= 0 &&
-    finite(p.correctCharacters) && p.correctCharacters >= 0 && (p.finishedAt === null || finite(p.finishedAt));
-  return typeof value.sessionId === "string" && typeof value.roomId === "string" && typeof value.selfId === "string" &&
-    finite(value.serverNow) && finite(value.countdownAt) && finite(value.startAt) && finite(value.endAt) &&
-    value.countdownAt <= value.startAt && value.startAt < value.endAt &&
-    ["waiting", "countdown", "running", "awaiting_results", "finished"].includes(String(value.phase)) &&
-    finite(value.settings.duration) && value.settings.duration > 0 &&
-    typeof value.settings.text === "string" && value.settings.text.length > 0 &&
-    [2,3,4].includes(Number(value.settings.playerCount)) && value.players.length === value.settings.playerCount &&
-    value.players.every(player) && value.players.some(p => p.id === value.selfId) &&
-    new Set(value.players.map(p => p.id)).size === value.players.length &&
-    (value.phase === "finished" ? Array.isArray(value.ranking) && value.ranking.length === value.players.length && value.ranking.every(player) &&
-      new Set(value.ranking.map(p => p.id)).size === value.players.length && value.ranking.every(p => players.some((q: { id: string }) => q.id === p.id)) : value.ranking === null);
+  const player = (p: unknown) =>
+    object(p) &&
+    typeof p.id === "string" &&
+    typeof p.name === "string" &&
+    typeof p.color === "string" &&
+    finite(p.skin) &&
+    Number.isInteger(p.skin) &&
+    p.skin >= 0 &&
+    p.skin <= 3 &&
+    finite(p.progress) &&
+    p.progress >= 0 &&
+    p.progress <= 100 &&
+    finite(p.wpm) &&
+    p.wpm >= 0 &&
+    finite(p.accuracy) &&
+    p.accuracy >= 0 &&
+    p.accuracy <= 100 &&
+    finite(p.mistakes) &&
+    p.mistakes >= 0 &&
+    finite(p.correctCharacters) &&
+    p.correctCharacters >= 0 &&
+    (p.finishedAt === null || finite(p.finishedAt));
+  return (
+    typeof value.sessionId === "string" &&
+    typeof value.roomId === "string" &&
+    typeof value.selfId === "string" &&
+    finite(value.serverNow) &&
+    finite(value.countdownAt) &&
+    finite(value.startAt) &&
+    finite(value.endAt) &&
+    value.countdownAt <= value.startAt &&
+    value.startAt < value.endAt &&
+    [
+      "waiting",
+      "countdown",
+      "running",
+      "awaiting_results",
+      "finished",
+    ].includes(String(value.phase)) &&
+    finite(value.settings.duration) &&
+    value.settings.duration > 0 &&
+    typeof value.settings.text === "string" &&
+    value.settings.text.length > 0 &&
+    [2, 3, 4].includes(Number(value.settings.playerCount)) &&
+    value.players.length === value.settings.playerCount &&
+    value.players.every(player) &&
+    value.players.some((p) => p.id === value.selfId) &&
+    new Set(value.players.map((p) => p.id)).size === value.players.length &&
+    (value.phase === "finished"
+      ? Array.isArray(value.ranking) &&
+        value.ranking.length === value.players.length &&
+        value.ranking.every(player) &&
+        new Set(value.ranking.map((p) => p.id)).size === value.players.length &&
+        value.ranking.every((p) =>
+          players.some((q: { id: string }) => q.id === p.id),
+        )
+      : value.ranking === null)
+  );
 }

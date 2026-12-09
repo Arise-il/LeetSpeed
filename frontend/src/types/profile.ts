@@ -32,5 +32,4 @@ export interface PlayerProfile {
   recentGames?: GameResult[] | null;
 }
 
-
 export type ProfileUpdate = Pick<PlayerProfile, "username">;
