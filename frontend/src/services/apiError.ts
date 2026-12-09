@@ -16,6 +16,15 @@ const errorMessages: Record<string, string> = {
   USERNAME_ALREADY_TAKEN: "This username is already taken.",
   TOO_MANY_ATTEMPTS: "Too many attempts. Please try again later.",
 
+  EMAIL_NOT_VERIFIED: "Please verify your email before signing in.",
+  INVALID_PASSWORD: "Your password does not meet the password requirements.",
+  INVALID_VERIFICATION_TOKEN: "This verification link is invalid or has already been used.",
+  VERIFICATION_TOKEN_EXPIRED: "This verification link has expired. Request a new one.",
+  INVALID_RESET_TOKEN: "This password reset link is invalid or has already been used.",
+  RESET_TOKEN_EXPIRED: "This password reset link has expired. Request a new one.",
+  INTERNAL_ERROR: "The server encountered a problem. Please try again later.",
+  SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Please try again later.",
+
   // Private rooms
   INVALID_CONFIG: "Please check your room settings and try again.",
   NOT_ROOM_OWNER: "Only the host can perform this action.",

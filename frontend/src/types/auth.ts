@@ -28,3 +28,13 @@ export type User = {
   avatarUrl: string | null;
   eloRating: number;
 };
+
+export type VerifyEmailRequest = { token: string };
+export type ResendVerificationRequest = { email: string };
+export type ForgotPasswordRequest = { email: string };
+export type ResetPasswordRequest = {
+  token: string;
+  newPassword: string;
+};
+
+export type AuthMessageResponse = { message: string };

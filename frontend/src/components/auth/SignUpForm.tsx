@@ -1,5 +1,4 @@
 import { useState, type SubmitEventHandler } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
@@ -9,14 +8,13 @@ import {
   Mail,
   UserRound,
 } from "lucide-react";
-import { signup, signin } from "../../services/authApi";
-import { useAuth } from "../../context/AuthContext";
+import { signup } from "../../services/authApi";
 import { ApiError, getErrorMessage } from "../../services/apiError";
 
 type Field = "username" | "email" | "password";
 type FieldErrors = Partial<Record<Field, string>>;
 
-export default function SignUpForm() {
+export default function SignUpForm({ onCreated }: { onCreated: (email: string) => void }) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,16 +23,11 @@ export default function SignUpForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [accountCreated, setAccountCreated] = useState(false);
 
   function clearFieldError(field: Field) {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
     setError(null);
   }
-
-  const navigate = useNavigate();
-
-  const { login } = useAuth();
 
   const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault();
@@ -50,27 +43,17 @@ export default function SignUpForm() {
       password,
     };
 
-    let created = accountCreated;
     try {
-      if (!created) {
-        await signup({
-          username: username.trim(),
-          ...credentials,
-        });
-        created = true;
-        setAccountCreated(true);
-      }
-
-      const tokens = await signin(credentials);
-      login(tokens.accessToken);
-      navigate("/", { replace: true });
+      await signup({ username: username.trim(), ...credentials });
+      setPassword("");
+      onCreated(credentials.email);
     } catch (err) {
-      if (created) {
-        setError("Your account was created, but sign-in failed. Try again or use the Sign In page.");
-      } else if (err instanceof ApiError && err.code === "USERNAME_ALREADY_TAKEN") {
+      if (err instanceof ApiError && err.code === "USERNAME_ALREADY_TAKEN") {
         setFieldErrors({ username: getErrorMessage(err) });
       } else if (err instanceof ApiError && err.code === "EMAIL_ALREADY_REGISTERED") {
         setFieldErrors({ email: getErrorMessage(err) });
+      } else if (err instanceof ApiError && err.code === "INVALID_PASSWORD") {
+        setFieldErrors({ password: getErrorMessage(err) });
       } else if (err instanceof ApiError && err.code === "CONFLICT") {
         // The backend doesn't specify which field conflicts.
         setError("This username or email is already in use. Please try different details.");
@@ -117,7 +100,7 @@ export default function SignUpForm() {
             placeholder="Choose a username"
             autoComplete="username"
             required
-            disabled={loading || accountCreated}
+            disabled={loading}
             aria-invalid={Boolean(fieldErrors.username)}
             aria-describedby={fieldErrors.username ? "signup-username-error" : undefined}
             className={inputStyle}
@@ -156,7 +139,7 @@ export default function SignUpForm() {
             placeholder="you@example.com"
             autoComplete="email"
             required
-            disabled={loading || accountCreated}
+            disabled={loading}
             aria-invalid={Boolean(fieldErrors.email)}
             aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
             className={inputStyle}
@@ -195,7 +178,7 @@ export default function SignUpForm() {
             placeholder="Enter your password"
             autoComplete="new-password"
             required
-            disabled={loading || accountCreated}
+            disabled={loading}
             aria-invalid={Boolean(fieldErrors.password)}
             aria-describedby={fieldErrors.password ? "signup-password-error" : undefined}
             className={inputStyle}
@@ -233,7 +216,7 @@ export default function SignUpForm() {
         disabled={loading}
         className="mt-7 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17.5px] bg-brand text-[18px] font-semibold text-primary-foreground"
       >
-        {loading ? "Please wait..." : accountCreated ? "Try signing in again" : "Create account"}
+        {loading ? "Please wait..." : "Create account"}
         {!loading && <ArrowRight size={20} />}
       </button>
     </form>
