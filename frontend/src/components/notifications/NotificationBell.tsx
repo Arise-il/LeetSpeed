@@ -1,8 +1,11 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getErrorMessage } from "../../services/apiError";
 
 import type { Notification } from "../../types/notification";
+import { useAuth } from "../../context/AuthContext";
+import { useNotificationSocket } from "../../hooks/useNotificationSocket";
 
 import {
   getNotifications,
@@ -16,10 +19,9 @@ import {
   declineFriendRequest,
 } from "../../services/friendsApi";
 
-const POLLING_INTERVAL = 5000;
-
 export default function NotificationBell() {
   const navigate = useNavigate();
+  const { accessToken, authLoading } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -28,34 +30,67 @@ export default function NotificationBell() {
   const [actionId, setActionId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
+  const isAuthenticated = !authLoading && accessToken !== null;
+  const authenticatedRef = useRef(isAuthenticated);
+  authenticatedRef.current = isAuthenticated;
+
+  const sessionVersionRef = useRef(0);
+  const fetchingRef = useRef(false);
+  const fetchAgainRef = useRef(false);
+
   const fetchNotifications = useCallback(async () => {
+    if (!authenticatedRef.current) return;
+
+    // One request at a time. If an event arrives during a request,
+    // fetch again afterward to avoid missing the newest change.
+    if (fetchingRef.current) {
+      fetchAgainRef.current = true;
+      return;
+    }
+
+    fetchingRef.current = true;
+
     try {
-      const data = await getNotifications();
-      setNotifications(data.items);
-      setUnreadCount(data.unreadCount);
-      setError("");
-    } catch {
-      setError("Failed to load notifications.");
+      do {
+        fetchAgainRef.current = false;
+        const version = sessionVersionRef.current;
+
+        try {
+          const data = await getNotifications();
+          if (version === sessionVersionRef.current && authenticatedRef.current) {
+            setNotifications(data.items);
+            setUnreadCount(data.unreadCount);
+            setError("");
+          }
+        } catch {
+          if (version === sessionVersionRef.current && authenticatedRef.current) {
+            setError("Unable to update notifications. Please try again.");
+          }
+        }
+      } while (fetchAgainRef.current && authenticatedRef.current);
+    } finally {
+      fetchingRef.current = false;
     }
   }, []);
 
+  // Fetch once when authentication becomes ready or the session changes.
   useEffect(() => {
-    if (!isOpen) return;
+    sessionVersionRef.current += 1;
 
-    const initialFetch = async () => {
-      setLoading(true);
-      await fetchNotifications();
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setError("");
       setLoading(false);
-    };
+      return;
+    }
 
-    void initialFetch();
+    setLoading(true);
+    void fetchNotifications().finally(() => setLoading(false));
+  }, [isAuthenticated, fetchNotifications]);
 
-    const interval = window.setInterval(() => {
-      void fetchNotifications();
-    }, POLLING_INTERVAL);
-
-    return () => window.clearInterval(interval);
-  }, [isOpen, fetchNotifications]);
+  // Receive notifications on any page and catch up after reconnecting.
+  useNotificationSocket(isAuthenticated, fetchNotifications);
 
   async function handleMarkAsRead(notificationId: number) {
     try {
@@ -77,16 +112,19 @@ export default function NotificationBell() {
       setError("");
 
       if (notification.type === "FRIEND_REQUEST") {
+        if (notification.referenceId === null) {
+          throw new Error("This friend request is missing its reference.");
+        }
         await acceptFriendRequest(notification.referenceId);
+        await fetchNotifications();
       } else {
-        await acceptRoomInvite(notification.id);
+        const accepted = await acceptRoomInvite(notification.id);
+        void fetchNotifications();
         setIsOpen(false);
-        navigate(`/room/${notification.referenceId}`);
+        navigate(`/room/${accepted.roomId}`);
       }
-
-      await fetchNotifications();
-    } catch {
-      setError("Failed to accept the request.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setActionId(null);
     }
@@ -100,14 +138,17 @@ export default function NotificationBell() {
       setError("");
 
       if (notification.type === "FRIEND_REQUEST") {
+        if (notification.referenceId === null) {
+          throw new Error("This friend request is missing its reference.");
+        }
         await declineFriendRequest(notification.referenceId);
       } else {
         await declineRoomInvite(notification.id);
       }
 
       await fetchNotifications();
-    } catch {
-      setError("Failed to decline the request.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setActionId(null);
     }
@@ -118,7 +159,7 @@ export default function NotificationBell() {
       return `${notification.senderUsername} sent you a friend request.`;
     }
 
-    return `${notification.senderUsername} invited you to room #${notification.referenceId}.`;
+    return `${notification.senderUsername} invited you to a private room.`;
   }
 
   return (

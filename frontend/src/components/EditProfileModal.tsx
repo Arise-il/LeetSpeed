@@ -1,4 +1,4 @@
-import {useRef, useState, useEffect} from "react";
+import { useRef, useState, useEffect } from "react";
 import type { FormEvent } from "react";
 
 const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -11,8 +11,12 @@ type EditProfileModalProps = {
   onSave: (username: string, avatar: File | null) => Promise<void>;
 };
 
-
-export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: EditProfileModalProps) {
+export function EditProfileModal({
+  username,
+  avatarUrl,
+  onClose,
+  onSave,
+}: EditProfileModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -26,7 +30,6 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
   const isCheckingAvatar = avatar !== null && !previewUrl && !avatarError;
   const displayedAvatarUrl = previewUrl ?? avatarUrl;
 
-  
   // A native modal dialog appears above the layout and traps keyboard focus.
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,7 +53,10 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
         if (isCurrent) setPreviewUrl(url);
       },
       () => {
-        if (isCurrent) setAvatarError("This image could not be opened. Choose another photo.");
+        if (isCurrent)
+          setAvatarError(
+            "This image could not be opened. Choose another photo.",
+          );
       },
     );
 
@@ -98,7 +104,11 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
     try {
       await onSave(trimmedName, avatar);
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "Could not save profile. Please retry.");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not save profile. Please retry.",
+      );
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -107,14 +117,14 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
 
   return (
     <dialog
-        ref={dialogRef}
-        aria-labelledby="edit-profile-title"
-        onCancel={(event) => {
-          // Escape discards the draft, just like Cancel.
-          event.preventDefault();
-          if (!savingRef.current) onClose();
-        }}
-        className="
+      ref={dialogRef}
+      aria-labelledby="edit-profile-title"
+      onCancel={(event) => {
+        // Escape discards the draft, just like Cancel.
+        event.preventDefault();
+        if (!savingRef.current) onClose();
+      }}
+      className="
           fixed inset-0 m-auto
           max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md
           overflow-y-auto rounded-3xl
@@ -122,9 +132,13 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
           p-5 text-[#CAD2C5] shadow-2xl
           backdrop:bg-black/70 sm:p-7
         "
+    >
+      <form
+        aria-busy={isSaving}
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-5"
       >
-        <form aria-busy={isSaving} onSubmit={handleSubmit} className="flex flex-col gap-5">
-          {/* Popup heading and close button */}
+        {/* Popup heading and close button */}
         <div className="flex items-center justify-between gap-4">
           <h2 id="edit-profile-title" className="text-2xl font-semibold">
             Edit profile
@@ -132,7 +146,9 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
 
           <button
             type="button"
-            onClick={() => { if (!savingRef.current) onClose(); }}
+            onClick={() => {
+              if (!savingRef.current) onClose();
+            }}
             disabled={isSaving}
             aria-label="Close edit profile"
             className="flex size-10 items-center justify-center rounded-lg text-2xl hover:bg-white/10"
@@ -163,7 +179,11 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
             id="profile-avatar"
             type="file"
             accept={avatarTypes.join(",")}
-            aria-describedby={avatarError ? "profile-avatar-help profile-avatar-error" : "profile-avatar-help"}
+            aria-describedby={
+              avatarError
+                ? "profile-avatar-help profile-avatar-error"
+                : "profile-avatar-help"
+            }
             aria-invalid={avatarError ? true : undefined}
             disabled={isSaving}
             onChange={(event) => chooseAvatar(event.target.files?.[0] ?? null)}
@@ -173,7 +193,11 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
             JPG, PNG, or WebP up to 2 MB.
           </p>
           {avatarError && (
-            <p id="profile-avatar-error" role="alert" className="text-sm text-[#F5A3A3]">
+            <p
+              id="profile-avatar-error"
+              role="alert"
+              className="text-sm text-[#F5A3A3]"
+            >
               {avatarError}
             </p>
           )}
@@ -212,7 +236,9 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
         <div className="flex justify-end gap-3">
           <button
             type="button"
-            onClick={() => { if (!savingRef.current) onClose(); }}
+            onClick={() => {
+              if (!savingRef.current) onClose();
+            }}
             disabled={isSaving}
             className="rounded-xl border border-[#40595B] px-4 py-2.5 hover:bg-white/5"
           >
@@ -221,7 +247,9 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
 
           <button
             type="submit"
-            disabled={isSaving || isCheckingAvatar || !!avatarError || !draftName.trim()}
+            disabled={
+              isSaving || isCheckingAvatar || !!avatarError || !draftName.trim()
+            }
             className="
               rounded-xl bg-[#A9C7A6] px-4 py-2.5
               font-medium text-[#14282C]
@@ -232,7 +260,7 @@ export function EditProfileModal({ username, avatarUrl, onClose, onSave, }: Edit
             {isSaving ? "Saving…" : "Save changes"}
           </button>
         </div>
-        </form>
+      </form>
     </dialog>
   );
 }

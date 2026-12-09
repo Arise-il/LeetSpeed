@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, TrendingUp } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import NotFoundPage from "./NotFoundPage";
-import { EditProfileModal } from '../components/EditProfileModal'
+import { EditProfileModal } from "../components/EditProfileModal";
 
-import { fetchProfile, updateProfile, uploadProfileAvatar } from "../services/profileApi";
+import {
+  fetchProfile,
+  updateProfile,
+  uploadProfileAvatar,
+} from "../services/profileApi";
 import type { PlayerProfile } from "../types/profile";
 
 import bestWpmIcon from "../assets/profile/best-wpm.svg";
@@ -29,8 +33,6 @@ function formatDate(date: string) {
     timeZone: "UTC",
   });
 }
-
-
 
 export default function ProfilePage() {
   const { userId } = useParams<"userId">();
@@ -63,19 +65,25 @@ function ProfileView({ userId }: { userId?: number }) {
   useEffect(() => {
     const controller = new AbortController();
     setLoadError("");
-    fetchProfile(controller.signal, userId).then((profile) => {
-      if (!controller.signal.aborted) setPlayer(profile);
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted)
-        setLoadError(error instanceof Error ? error.message : "Could not load profile.");
-    });
+    fetchProfile(controller.signal, userId)
+      .then((profile) => {
+        if (!controller.signal.aborted) setPlayer(profile);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load profile.",
+          );
+      });
     return () => controller.abort();
   }, [retry, userId]);
 
   async function saveProfile(username: string, avatar: File | null) {
     if (username !== player?.username) {
       const updated = await updateProfile({ username });
-      setPlayer((current) => current && { ...current, username: updated.username });
+      setPlayer(
+        (current) => current && { ...current, username: updated.username },
+      );
     }
 
     if (avatar) {
@@ -85,13 +93,27 @@ function ProfileView({ userId }: { userId?: number }) {
     setIsEditing(false);
   }
 
-  if (!player) return (
-    <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]">
-      {backToFriends}
-      <p role={loadError ? "alert" : "status"}>{loadError || "Loading profile…"}</p>
-      {loadError && <button type="button" className="rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]" onClick={() => { setLoadError(""); setRetry((value) => value + 1); }}>Retry</button>}
-    </div>
-  );
+  if (!player)
+    return (
+      <div className="mx-auto flex h-full w-full max-w-[1366px] flex-col items-center justify-center gap-4 p-6 text-[#CAD2C5]">
+        {backToFriends}
+        <p role={loadError ? "alert" : "status"}>
+          {loadError || "Loading profile…"}
+        </p>
+        {loadError && (
+          <button
+            type="button"
+            className="rounded-xl bg-[#A9C7A6] px-5 py-2 text-[#14282C]"
+            onClick={() => {
+              setLoadError("");
+              setRetry((value) => value + 1);
+            }}
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    );
 
   const accuracy = player.stats?.averageaccuracy;
   const joinedAt = player.joinedAt ?? player.createdAt;
@@ -128,7 +150,6 @@ function ProfileView({ userId }: { userId?: number }) {
       className="h-full min-h-0 min-w-0 w-full overflow-y-auto"
       style={scrollbarStyle}
     >
-
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
         {backToFriends}
         {/* Profile information */}
@@ -164,7 +185,6 @@ function ProfileView({ userId }: { userId?: number }) {
                   {player.username}
                 </h1>
 
-
                 {isOwnProfile && (
                   <button
                     type="button"
@@ -184,7 +204,9 @@ function ProfileView({ userId }: { userId?: number }) {
                     className="size-8 shrink-0 text-[#A9C7A6] xl:size-10"
                   />
                   <span className="min-w-0 break-words">
-                    <strong>{player.eloRating?.toLocaleString("en-US") ?? "—"}</strong>{" "}
+                    <strong>
+                      {player.eloRating?.toLocaleString("en-US") ?? "—"}
+                    </strong>{" "}
                     Elo Rating
                   </span>
                 </div>
@@ -198,10 +220,10 @@ function ProfileView({ userId }: { userId?: number }) {
                   <span className="min-w-0">
                     Joined{" "}
                     {joinedAt ? (
-                      <time dateTime={joinedAt}>
-                        {formatDate(joinedAt)}
-                      </time>
-                    ) : "Null"}
+                      <time dateTime={joinedAt}>{formatDate(joinedAt)}</time>
+                    ) : (
+                      "Null"
+                    )}
                   </span>
                 </div>
 
@@ -213,7 +235,9 @@ function ProfileView({ userId }: { userId?: number }) {
                   />
                   <span className="min-w-0">
                     <strong>
-                      {player.globalRank == null ? "Null" : `#${player.globalRank.toLocaleString("en-US")}`}
+                      {player.globalRank == null
+                        ? "Null"
+                        : `#${player.globalRank.toLocaleString("en-US")}`}
                     </strong>{" "}
                     Global Rank
                   </span>
@@ -309,10 +333,7 @@ function ProfileView({ userId }: { userId?: number }) {
 
                   <tbody>
                     {recentGames.map((game) => (
-                      <tr
-                        key={game.id}
-                        className="border-b border-[#40595B]"
-                      >
+                      <tr key={game.id} className="border-b border-[#40595B]">
                         <td className="whitespace-nowrap px-3 py-3 sm:px-4">
                           {formatDate(game.playedAt)}
                         </td>
@@ -355,11 +376,8 @@ function ProfileView({ userId }: { userId?: number }) {
               </div>
             </div>
           )}
-
         </section>
-
       </div>
-
     </div>
   );
 }

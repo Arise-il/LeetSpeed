@@ -21,7 +21,9 @@ export interface RacePlayer extends MockPlayer {
 }
 
 // Wire data contains asset identifiers, never frontend build paths.
-export interface RoomPlayer extends Omit<RacePlayer, "car" | "flag"> { skin: number; }
+export interface RoomPlayer extends Omit<RacePlayer, "car" | "flag"> {
+  skin: number;
+}
 export interface RoomSnapshot {
   sessionId: string;
   roomId: string;

@@ -46,13 +46,17 @@ const PracticeSettings = memo(function PracticeSettings({
         <button
           className="relative min-w-[98px] [&>img]:absolute [&>img]:top-0 [&>img]:left-0 [&>img]:max-w-none [&>span]:relative"
           aria-pressed={settings.numbers}
-          onClick={() => changeSettings({ numbers: !settings.numbers, custom: "" })}
+          onClick={() =>
+            changeSettings({ numbers: !settings.numbers, custom: "" })
+          }
         >
           <span>numbers</span>
         </button>
         <button
           aria-pressed={settings.punctuation}
-          onClick={() => changeSettings({ punctuation: !settings.punctuation, custom: "" })}
+          onClick={() =>
+            changeSettings({ punctuation: !settings.punctuation, custom: "" })
+          }
         >
           punctuation
         </button>

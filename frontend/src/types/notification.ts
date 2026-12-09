@@ -17,9 +17,11 @@ export interface Notification {
   senderUsername: string;
   receiverId: number;
 
-  // Friendship ID for friend requests.
-  // Room ID for room invitations.
-  referenceId: number;
+  // Friendship ID for friend requests; null for room invitations.
+  referenceId: number | null;
+
+  // Room ID for room invitations; null for friend requests.
+  roomId: number | null;
 
   isRead: boolean;
   status: NotificationStatus;
@@ -34,4 +36,10 @@ export interface NotificationsResponse {
 
 export interface SendRoomInviteRequest {
   receiverUserId: number;
+}
+
+export interface AcceptRoomInviteResponse {
+  notificationId: number;
+  roomId: number;
+  status: "ACCEPTED";
 }

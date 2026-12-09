@@ -3,13 +3,14 @@ import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
 
 import type {
+  AcceptRoomInviteResponse,
   NotificationsResponse,
   SendRoomInviteRequest,
 } from "../types/notification";
 
 // 1. Get the authenticated user's notifications
 export async function getNotifications(): Promise<NotificationsResponse> {
-  const response = await apiClient("/notifications");
+  const response = await apiClient("/api/notifications");
 
   if (!response.ok) {
     await throwApiError(response);
@@ -23,7 +24,7 @@ export async function markNotificationRead(
   notificationId: number,
 ): Promise<void> {
   const response = await apiClient(
-    `/notifications/${notificationId}/read`,
+    `/api/notifications/${notificationId}/read`,
     {
       method: "PATCH",
     },
@@ -62,9 +63,9 @@ export async function sendRoomInvite(
 // 4. Accept a room invitation
 export async function acceptRoomInvite(
   notificationId: number,
-): Promise<void> {
+): Promise<AcceptRoomInviteResponse> {
   const response = await apiClient(
-    `/notifications/${notificationId}/accept`,
+    `/api/notifications/${notificationId}/accept`,
     {
       method: "POST",
     },
@@ -73,6 +74,8 @@ export async function acceptRoomInvite(
   if (!response.ok) {
     await throwApiError(response);
   }
+
+  return (await response.json()) as AcceptRoomInviteResponse;
 }
 
 // 5. Decline a room invitation
@@ -80,7 +83,7 @@ export async function declineRoomInvite(
   notificationId: number,
 ): Promise<void> {
   const response = await apiClient(
-    `/notifications/${notificationId}/decline`,
+    `/api/notifications/${notificationId}/decline`,
     {
       method: "POST",
     },
