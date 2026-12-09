@@ -19,7 +19,9 @@ services:
       - proxy-network
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: production
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -32,12 +34,23 @@ services:
       DB_NAME: transcendence
       DB_USER: app_user
       DB_PASSWORD: ${APP_DB_PASSWORD}
+      DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Required}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:?Required}
+      FRONTEND_URL: https://localhost
+      CORS_ORIGIN: https://localhost
+      UPLOAD_DIR: /app/uploads
     depends_on:
       database:
         condition: service_healthy
     networks:
     - proxy-network
     - database-network
+    volumes:
+      - uploads_data:/app/uploads
 
   database:
     image: postgres:16
@@ -94,6 +107,7 @@ services:
       - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
     networks:
       - monitoring-network
+      - management-network
     depends_on:
       - prometheus
     security_opt:
@@ -136,7 +150,17 @@ services:
       - ALL
     mem_limit: 128m
     cpus: 0.25
-
+  migration:
+    build:
+      context: ./backend
+      target: migration
+    environment:
+      DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - database-network
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     restart: unless-stopped
@@ -162,6 +186,7 @@ volumes:
   postgres_data:
   prometheus_data:
   grafana_data:
+  uploads_data:
 
 networks:
   proxy-network:
@@ -172,3 +197,5 @@ networks:
   monitoring-network:
     driver: bridge
     internal: true
+  management-network:
+    driver: bridge
