@@ -375,7 +375,7 @@ Room payload (`RoomDTO`), returned by create, get, join and edit:
 - **README:** `src/matches/README.md`.
 
 #### Step 5.1b — Race engine: match socket contract  · Notion: part 2 of 3 · ~2h
-The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO contract. It replaces the earlier `docs/MATCH_WS_PROPOSAL.md`. Keep live progress implementation in step 5.1c.
+The proposed shared Socket.IO contract is `docs/MATCH-SOCKET-CONTRACT.md`. It uses `match:sync { sessionId }` and supports matches with or without a room. Frontend agreement is pending; keep live progress work aligned with the approved contract.
 
 #### Step 5.1c — Race engine: live progress over sockets  · Notion: part 3 of 3 · ~5h
 - Implement the approved proposal. The server owns the clock and validates progress. When the race ends it calls `MatchesService.finalizeMatch` (step 5.2). Update step 4.1's interim "leaving mid-match" rule to match the approved forfeit behaviour.
@@ -453,7 +453,7 @@ The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO cont
 
 **Phase 5 — Matches**
 - [x] 5.1a Start match and paragraph selection
-- [x] 5.1b Match socket contract (`docs/MATCH-FLOW.md`)
+- [ ] 5.1b Match socket contract (`docs/MATCH-SOCKET-CONTRACT.md`; frontend agreement pending)
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
