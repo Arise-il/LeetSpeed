@@ -1,7 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
-import cursorLine from "../../assets/home/imgLine22.svg";
 import { Divider } from "./PracticeSettings";
+
+const cursorBox = "rounded-[5px] outline-2 outline-[#84a98c]";
 
 const Word = memo(function Word({
   word,
@@ -33,16 +34,9 @@ const Word = memo(function Word({
       {[...word].map((char, j) => (
         <span
           key={j}
-          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${stage === "active" && j === answer.length && !finished ? "relative rounded-[5px] outline-2 outline-[#84a98c]" : ""}`}
+          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${isActive && j === answer.length && !finished ? cursorBox : ""}`}
         >
           {char}
-          {stage === "active" && j === answer.length && !finished && (
-            <img
-              className="pointer-events-none absolute top-1/2 left-[-23px] max-w-none rotate-90 max-[900px]:hidden"
-              src={cursorLine}
-              alt=""
-            />
-          )}
         </span>
       ))}
       {[...answer.slice(word.length)].map((char, j) => (
@@ -50,8 +44,10 @@ const Word = memo(function Word({
           {char}
         </span>
       ))}
-      {stage === "active" && answer.length >= word.length && !finished && (
-        <span className="inline-block h-[1em] border-l-2 border-[#84a98c] align-middle" />
+      {isActive && answer.length >= word.length && !finished && (
+        <span aria-hidden="true" className="relative">
+          <span className={`pointer-events-none absolute inset-y-0 left-[5px] w-[calc(.55em-4px)] ${cursorBox}`} />
+        </span>
       )}
     </span>
   );
