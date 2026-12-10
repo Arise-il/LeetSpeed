@@ -83,10 +83,17 @@ export default function HomePage() {
 
   // Refs hold DOM elements and mutable counters without triggering a render.
   const inputRef = useRef<HTMLInputElement>(null);
+  const restorePracticeFocus = useRef(false);
   const started = useRef<number | null>(null);
   const attempts = useRef({ correct: 0, total: 0 });
   // The number of submitted words is also the current word index.
   const index = answers.length;
+
+  useLayoutEffect(() => {
+    if (customOpen || !ready || !restorePracticeFocus.current) return;
+    restorePracticeFocus.current = false;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [customOpen, ready]);
 
   // Restart with the same words, or regenerate when requested by settings/shortcuts.
   function reset(regenerate = false) {
@@ -125,7 +132,7 @@ export default function HomePage() {
 
   // Process one printable character immediately; input is never debounced.
   function accept(character: string) {
-    if (!ready || status === "finished") return;
+    if (customOpen || !ready || status === "finished") return;
     const now = performance.now();
     if (
       started.current !== null &&
@@ -340,12 +347,12 @@ export default function HomePage() {
   const applyCustom = useLatestCallback(() => {
     if (!draft.trim()) return;
     changeSettings({ custom: draft.trim() });
+    restorePracticeFocus.current = true;
     setCustomOpen(false);
-    requestAnimationFrame(() => inputRef.current?.focus());
   });
   const cancelCustom = useLatestCallback(() => {
+    restorePracticeFocus.current = true;
     setCustomOpen(false);
-    inputRef.current?.focus();
   });
 
   return (
@@ -400,6 +407,7 @@ export default function HomePage() {
             elapsed={elapsed}
             wpm={wpm}
             accuracy={accuracy}
+            inputLocked={customOpen}
             inputRef={inputRef}
             onCharacter={handleCharacter}
             onRestart={restartPractice}

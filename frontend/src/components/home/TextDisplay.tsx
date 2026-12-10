@@ -124,6 +124,7 @@ type TextDisplayProps = {
   elapsed: number;
   wpm: number;
   accuracy: number;
+  inputLocked: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onCharacter: (character: string) => void;
   onRestart: () => void;
@@ -139,6 +140,7 @@ const TextDisplay = memo(function TextDisplay({
   elapsed,
   wpm,
   accuracy,
+  inputLocked,
   inputRef,
   onCharacter,
   onRestart,
@@ -148,6 +150,7 @@ const TextDisplay = memo(function TextDisplay({
     <section
       className={`relative mx-auto w-full max-w-[1366px] shrink-0 cursor-text rounded-[35px] border border-[#354f52] bg-[#1d3438] px-6 pt-3 pb-3 max-[900px]:rounded-3xl max-[900px]:px-5 max-[900px]:py-3 max-[520px]:px-3 max-[520px]:py-3 ${focused ? "focused" : ""}`}
       aria-label="Typing practice"
+      inert={inputLocked}
       onClick={() => inputRef.current?.focus()}
     >
       <div className="flex items-center justify-between px-[10px] text-xl [&>div]:flex [&>div]:items-center [&>div]:gap-[18px] max-[900px]:text-base max-[900px]:[&>div]:gap-[5px] max-[520px]:px-0 max-[520px]:text-sm max-[520px]:[&_.practice-divider]:mx-0 max-[520px]:[&_.practice-divider]:w-[10px]">
