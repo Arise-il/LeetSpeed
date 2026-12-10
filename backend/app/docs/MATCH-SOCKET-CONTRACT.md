@@ -12,8 +12,8 @@ give room matches and roomless Quick Races one match-oriented Socket.IO flow.
 - A match may belong to a room (`roomId` is a number) or be a Quick Race
   (`roomId` is `null`). A Quick Race does not create a persistent lobby.
 - This contract starts after the server has created the `Match` and its
-  `MatchParticipant` rows. The Quick Race queue/join request that creates the
-  match needs its own frontend/backend agreement.
+  `MatchParticipant` rows. Quick Race queueing and the `match:found` event are
+  defined in [QUICK-RACE-API-CONTRACT.md](./QUICK-RACE-API-CONTRACT.md).
 - User identity always comes from the verified access token in
   `client.data.user`. Never accept a user ID from an event payload.
 
@@ -22,6 +22,7 @@ give room matches and roomless Quick Races one match-oriented Socket.IO flow.
 | Direction | Event | Payload / response |
 |---|---|---|
 | Server → participant | `match:starting` | `{ sessionId }` |
+| Server → participant | `match:found` | Quick Race pairing result; see the Quick Race API contract |
 | Client → server | `match:sync` | `{ sessionId }`; server replies with `match:snapshot` |
 | Server → client | `match:snapshot` | Authoritative match state and the caller's input state |
 | Client → server | `race:started` | `{ sessionId, observedStartAt }` |
@@ -37,8 +38,10 @@ envelope.
 ## Connection, start, and synchronization
 
 1. The client connects with the access token in Socket.IO `auth.token`.
-2. After creating the match and participants, the server emits
-   `match:starting` to each participant's private `user:<userId>` room:
+2. After creating the match and participants, the server emits the appropriate
+   notification to each participant's private `user:<userId>` room. For Quick
+   Race, `match:found` carries the queue and opponent details; `match:starting`
+   is a separate race lifecycle notification with only the session ID:
 
    ```json
    { "sessionId": 500 }
@@ -118,6 +121,9 @@ When the frontend unlocks typing, it sends:
 `observedStartAt` is informational only. The server authenticates the caller,
 validates that they participate in the match, and records their `hasStarted`
 flag. It must not use the client timestamp to set the race clock.
+
+`match:found` reports the pairing result; `match:starting` reports the race
+lifecycle. They are distinct events with distinct payloads and timing.
 
 ## Progress input
 
@@ -248,8 +254,8 @@ the result contract is treated as final.
 
 1. Agree on this event and snapshot contract, including `roomId: null` for
    Quick Races.
-2. Agree on the Quick Race queue/start API and how each participant receives
-   the `sessionId` in `match:starting`.
+2. Agree on the `match:found` versus `match:starting` timing relative to the
+   Match Found presentation and server `startAt`.
 3. Confirm stable error codes and the exact error payloads.
 4. Confirm `deleteWord` behavior and `typed` while input is blocked against
    the frontend's input implementation.
