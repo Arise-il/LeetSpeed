@@ -35,7 +35,7 @@ export default function RaceTextDisplay({
       onClick={() => input.current?.focus()}
     >
       <div
-        className="relative h-full overflow-auto text-[clamp(23px,2.1vw,40px)] leading-[2] font-semibold tracking-[.08em] text-[#898989] [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] [overflow-wrap:anywhere] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-[580px]:text-[22px] max-[580px]:leading-[1.9] max-[580px]:tracking-[.025em]"
+        className="relative h-full overflow-auto text-[clamp(23px,2.1vw,40px)] leading-[2] font-semibold tracking-[.08em] text-[#898989] [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] [overflow-wrap:anywhere] max-[580px]:text-[22px] max-[580px]:leading-[1.9] max-[580px]:tracking-[.025em]"
         ref={viewport}
         aria-hidden="true"
       >

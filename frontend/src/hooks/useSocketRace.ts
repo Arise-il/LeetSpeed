@@ -39,14 +39,14 @@ function applyActions(input: MatchInput, text: string, actions: RaceAction[]): M
   return { typed, correctAttempts, mistakes };
 }
 
-export function matchResultPlayers(ranking: MatchRank[], selfId: number, names: Map<number, string>) {
+function matchResultPlayers(ranking: MatchRank[], selfId: number, names: Map<number, string>) {
   return [...ranking].sort((a, b) => a.placement - b.placement).map(row => ({
     ...row, id: String(row.id), name: names.get(row.id) ?? (row.id === selfId ? "You" : `Player ${row.id}`),
     ...raceAssets(0), color: colors[0], correctCharacters: 0, finishedAt: null,
   }));
 }
 
-export function useSocketRace(matchId: number, roomId: number): RaceViewState {
+export function useSocketRace(sessionId: number): RaceViewState & { aborted: boolean } {
   const [view, setView] = useState<{
     snapshot: MatchSnapshot | null; input: MatchInput; now: number; error: string; ready: boolean;
   }>({ snapshot: null, input: emptyInput, now: 0, error: "", ready: false });
@@ -82,35 +82,28 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
       ready = false;
       error = "";
       syncDeadline = performance.now() + 5000;
-      socket.emit("room:sync", { roomId });
+      socket.emit("match:sync", { sessionId });
       publish();
     }
 
     function onSnapshot(next: MatchSnapshot) {
-      if ((next.roomId != null && next.roomId !== roomId) || (next.sessionId !== null && next.sessionId !== matchId)) return;
+      if (next.sessionId !== sessionId) return;
       syncDeadline = undefined;
-      if (next.sessionId === null || !next.passage || next.startAt === null || next.endAt === null) {
-        error = "The match is waiting for its race data.";
-        publish();
-        return;
-      }
       snapshot = next;
       offset = next.serverNow - performance.now();
-      if (next.selfInput) {
-        sequence = next.selfInput.lastProcessedSequence;
-        if (outstanding && outstanding.sequence <= sequence) outstanding = undefined;
-        input = applyActions(next.selfInput, next.passage, [...(outstanding?.actions ?? []), ...pending]);
-      } else if (!outstanding && !pending.length) {
-        input = emptyInput;
-      }
+      ready = next.phase === "countdown" || next.phase === "running";
+      sequence = next.selfInput.lastProcessedSequence;
+      if (!ready || (outstanding && outstanding.sequence <= sequence)) outstanding = undefined;
+      if (!ready) pending = [];
+      input = applyActions(next.selfInput, next.passage, [...(outstanding?.actions ?? []), ...pending]);
       started = next.players.some(player => player.id === next.selfId && player.hasStarted);
-      ready = true;
       error = "";
       publish();
     }
 
     function onState(update: { sessionId: number; players: { id: number; progress: number }[] }) {
-      if (!snapshot || update.sessionId !== matchId || snapshot.phase === "finished") return;
+      if (!snapshot || update.sessionId !== sessionId ||
+          snapshot.phase === "finished" || snapshot.phase === "aborted") return;
       const progress = new Map(update.players.map(player => [player.id, player.progress]));
       snapshot = { ...snapshot, players: snapshot.players.map(player => ({
         ...player, progress: progress.get(player.id) ?? player.progress,
@@ -119,15 +112,15 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
     }
 
     function onResults(update: { sessionId: number; ranking: MatchRank[] }) {
-      if (!snapshot || update.sessionId !== matchId) return;
+      if (!snapshot || update.sessionId !== sessionId || snapshot.phase === "aborted") return;
       snapshot = { ...snapshot, phase: "finished", ranking: update.ranking };
+      ready = false;
       error = "";
       publish();
     }
 
     function onError(message: MatchSocketError) {
-      if ((message.roomId != null && message.roomId !== roomId) ||
-          (message.sessionId != null && message.sessionId !== matchId)) return;
+      if (message.sessionId != null && message.sessionId !== sessionId) return;
       syncDeadline = undefined;
       error = message.message;
       publish();
@@ -138,14 +131,15 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
       ready = false;
       sending = false;
       syncDeadline = undefined;
-      error = snapshot?.phase === "finished" ? "" : "Connection lost. Reconnecting…";
+      error = snapshot?.phase === "finished" || snapshot?.phase === "aborted"
+        ? "" : "Connection lost. Reconnecting…";
       publish();
     }
 
     function acknowledgeStart(time: number) {
       if (started) return;
       started = true;
-      socket.emit("race:started", { sessionId: matchId, observedStartAt: Math.round(time) });
+      socket.emit("race:started", { sessionId, observedStartAt: Math.round(time) });
     }
 
     function tick() {
@@ -153,15 +147,14 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
         syncDeadline = undefined;
         error = "The race server did not respond. Try syncing again.";
       }
-      if (ready && snapshot?.passage && snapshot.startAt !== null && snapshot.endAt !== null &&
-          snapshot.phase !== "finished" && socket.connected) {
+      if (ready && snapshot && socket.connected) {
         const time = now();
         if (time >= snapshot.startAt && time < snapshot.endAt) acknowledgeStart(time);
         if (!sending && time < snapshot.endAt) sendProgress(snapshot.passage);
         if (!finished && !pending.length && !outstanding && input.typed === snapshot.passage) {
           finished = true;
           socket.emit("race:finish", {
-            sessionId: matchId,
+            sessionId,
             progress: 100,
             wpm: raceWpm(input.typed.length, completionElapsed ?? (Math.min(time, snapshot.endAt) - snapshot.startAt)),
             accuracy: raceAccuracy(input),
@@ -175,7 +168,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
     function sendProgress(passage: string) {
       if (performance.now() - lastProgressSentAt < 100) return;
       if (!outstanding && pending.length) {
-        outstanding = { sessionId: matchId, sequence: sequence + 1, actions: pending };
+        outstanding = { sessionId, sequence: sequence + 1, actions: pending };
         pending = [];
       }
       if (!outstanding) return;
@@ -184,7 +177,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
       sending = true;
       lastProgressSentAt = performance.now();
       socket.timeout(2000).emit("race:progress", batch, (failure: Error | null, ack?: MatchProgressAck | MatchSocketError) => {
-        if (epoch !== sentEpoch || snapshot?.phase === "finished") return;
+        if (epoch !== sentEpoch || !ready) return;
         sending = false;
         if (failure || !ack) return; // The next tick retries the exact same sequence.
         if (!ack.ok) {
@@ -199,7 +192,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
           }
           return;
         }
-        if (ack.sessionId !== matchId || ack.lastProcessedSequence < batch.sequence) return;
+        if (ack.sessionId !== sessionId || ack.lastProcessedSequence < batch.sequence) return;
         sequence = ack.lastProcessedSequence;
         outstanding = undefined;
         input = applyActions(ack, passage, pending);
@@ -211,8 +204,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
 
     function changeText(value: string, deleteWord?: boolean) {
       const time = now();
-      if (!ready || !snapshot?.passage || snapshot.startAt === null || snapshot.endAt === null ||
-          snapshot.phase === "finished" || time < snapshot.startAt || time >= snapshot.endAt) return;
+      if (!ready || !snapshot || time < snapshot.startAt || time >= snapshot.endAt) return;
       acknowledgeStart(time);
       const previous = input.typed;
       let actions: RaceAction[];
@@ -235,8 +227,8 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
     controls.current = { retry: sync, changeText };
     socket.on("connect", sync);
     socket.on("disconnect", onDisconnect);
-    socket.on("room:snapshot", onSnapshot);
-    socket.on("room:error", onError);
+    socket.on("match:snapshot", onSnapshot);
+    socket.on("match:error", onError);
     socket.on("race:error", onError);
     socket.on("race:state", onState);
     socket.on("race:results", onResults);
@@ -247,20 +239,21 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
       window.clearInterval(timer);
       socket.off("connect", sync);
       socket.off("disconnect", onDisconnect);
-      socket.off("room:snapshot", onSnapshot);
-      socket.off("room:error", onError);
+      socket.off("match:snapshot", onSnapshot);
+      socket.off("match:error", onError);
       socket.off("race:error", onError);
       socket.off("race:state", onState);
       socket.off("race:results", onResults);
     };
-  }, [matchId, roomId]);
+  }, [sessionId]);
 
   const { snapshot, input, now, error, ready } = view;
   const text = snapshot?.passage ?? "";
   const start = snapshot?.startAt ?? Infinity;
   const end = snapshot?.endAt ?? Infinity;
   const started = now >= start;
-  const ended = now >= end || snapshot?.phase === "finished";
+  const aborted = snapshot?.phase === "aborted";
+  const ended = now >= end || snapshot?.phase === "finished" || aborted;
   const remaining = Math.max(0, end - now) / 1000;
   const blocked = !text.startsWith(input.typed);
   const correct = input.typed.length - Number(blocked);
@@ -286,7 +279,7 @@ export function useSocketRace(matchId: number, roomId: number): RaceViewState {
     room: snapshot && text ? { selfId, settings: { text } } : null,
     error, retry: () => controls.current.retry(),
     changeText: (value, deleteWord) => controls.current.changeText(value, deleteWord),
-    waiting: snapshot?.phase === "waiting", started, ended, remaining,
+    waiting: false, started, ended, aborted, remaining,
     countdown: !started && Number.isFinite(start) ? Math.ceil((start - now) / 1000) : null,
     inputLocked: !ready || textComplete, typed: input.typed, blocked, textComplete,
     players, self: players.find(player => player.id === selfId), accuracy, mistakes: input.mistakes,

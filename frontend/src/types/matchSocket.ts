@@ -24,7 +24,6 @@ export interface MatchProgressAck extends MatchInput {
 export interface MatchSocketError {
   ok?: false;
   sessionId?: number;
-  roomId?: number;
   code: string;
   message: string;
 }
@@ -39,16 +38,16 @@ export interface MatchRank {
 }
 
 export interface MatchSnapshot {
-  roomId: number;
-  sessionId: number | null;
+  roomId: number | null;
+  sessionId: number;
   selfId: number;
-  phase: "waiting" | "countdown" | "running" | "finished";
-  passage: string | null;
+  phase: "countdown" | "running" | "finished" | "aborted";
+  passage: string;
   duration: number;
   serverNow: number;
-  startAt: number | null;
-  endAt: number | null;
+  startAt: number;
+  endAt: number;
   players: { id: number; name: string; progress: number; hasStarted: boolean }[];
-  selfInput?: (MatchInput & { lastProcessedSequence: number }) | null;
-  ranking?: MatchRank[] | null;
+  selfInput: MatchInput & { lastProcessedSequence: number };
+  ranking: MatchRank[] | null;
 }
