@@ -148,7 +148,7 @@ const Keycap = memo(function Keycap({
     <div
       data-key-code={code}
       data-feedback={feedback ?? "idle"}
-      className={`transition-colors duration-75 motion-reduce:transition-none flex h-[clamp(28px,4.8dvh,43px)] min-w-0 items-start justify-between rounded-[7px] p-[7px] shadow-[0_2px_2px_#0004] text-[13px] font-semibold [font-family:Arial,sans-serif] [&_small]:text-[11px] [&_small]:opacity-60 max-[900px]:p-[5px] max-[900px]:text-[9px] max-[900px]:[&_small]:text-[8px] ${active ? (feedback === "incorrect" ? "translate-y-[2px] border-b-[3px] border-[#a72e2e] bg-[#dc5454] text-white" : feedback === "correct" ? "translate-y-[2px] border-b-[3px] border-[#287545] bg-[#4da66c] text-white" : "translate-y-[2px] border-b-[3px] border-[#64748b] bg-[#94a3b8] text-[#14282c]") : label === "ESC" ? "border-b-[6px] border-[#b22204] bg-[#ff5335] text-[#e5eee1]" : special ? "border-b-[6px] border-[#a4a5ae] bg-[#d5d6dc] text-[#464a53]" : "border-b-[6px] border-[#91ae90] bg-[#a9c7a6] text-[#2c2f3a]"}`}
+      className={`transition-colors duration-75 motion-reduce:transition-none flex h-[clamp(27px,4.2dvh,43px)] min-w-0 items-start justify-between rounded-[7px] p-[clamp(3px,.7dvh,7px)] shadow-[0_2px_2px_#0004] text-[13px] leading-none font-semibold [font-family:Arial,sans-serif] [&_small]:text-[11px] [&_small]:opacity-60 max-[900px]:text-[9px] max-[900px]:[&_small]:text-[8px] ${active ? (feedback === "incorrect" ? "translate-y-[2px] border-b-[3px] border-[#a72e2e] bg-[#dc5454] text-white" : feedback === "correct" ? "translate-y-[2px] border-b-[3px] border-[#287545] bg-[#4da66c] text-white" : "translate-y-[2px] border-b-[3px] border-[#64748b] bg-[#94a3b8] text-[#14282c]") : label === "ESC" ? "border-b-[6px] border-[#b22204] bg-[#ff5335] text-[#e5eee1]" : special ? "border-b-[6px] border-[#a4a5ae] bg-[#d5d6dc] text-[#464a53]" : "border-b-[6px] border-[#91ae90] bg-[#a9c7a6] text-[#2c2f3a]"}`}
       style={{ flex: weight }}
     >
       <span>{label === "SPACE" ? "" : label}</span>
@@ -165,7 +165,7 @@ const Keyboard = memo(function Keyboard({
 }) {
   return (
     <div
-      className="mx-auto mt-0 flex w-full max-w-[900px] shrink-0 flex-col gap-[5px] rounded-[15px] border-[3px] border-[#3a4f38] bg-[#1d3438] p-3 max-[900px]:p-2 max-[520px]:hidden"
+      className="mx-auto mt-0 flex w-full max-w-[900px] shrink-0 flex-col gap-[5px] rounded-[15px] border-[3px] border-[#3a4f38] bg-[#1d3438] p-3 max-[900px]:p-2 max-[520px]:hidden [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:p-2"
       aria-hidden="true"
     >
       {rows.map((row, r) => (

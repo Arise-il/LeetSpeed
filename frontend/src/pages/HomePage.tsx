@@ -47,35 +47,35 @@ const initial: Settings = {
   punctuation: false,
   custom: "",
 };
+const initialStatistics = { wpm: 0, accuracy: 100 };
 
 export default function HomePage() {
   const [settings, setSettings] = useState(initial);
   const [words, setWords] = useState<string[]>([]);
   const [passages, setPassages] = useState<PracticePassages | null>(null);
-  const [generation, setGeneration] = useState(0);
-  const ready = passages !== null && words.length > 0;
+  const ready = words.length > 0;
 
+  const loadPassages = useLatestCallback((data: PracticePassages) => {
+    setPassages(data);
+    setWords(generateWords(settings, data));
+  });
   useEffect(() => {
     const controller = new AbortController();
     fetchPracticePassages(controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setPassages(data);
+        if (!controller.signal.aborted) loadPassages(data);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPassages(practiceFallback);
+        if (!controller.signal.aborted) loadPassages(practiceFallback);
       });
     return () => controller.abort();
-  }, []);
-
-  // Settings can change while fetching; always use the latest selection.
-  useEffect(() => {
-    if (passages) setWords(generateWords(settings, passages));
-  }, [passages, settings, generation]);
+  }, [loadPassages]);
   // answers contains submitted words; typed contains the current unfinished word.
   const [answers, setAnswers] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [status, setStatus] = useState<"idle" | "running" | "finished">("idle");
   const [elapsed, setElapsed] = useState(0);
+  const [statistics, setStatistics] = useState(initialStatistics);
   // Only held keys are stored here. Releasing a key removes its color feedback.
   const [pressed, setPressed] = useState<Record<string, KeyFeedback>>({});
   const [customOpen, setCustomOpen] = useState(false);
@@ -83,13 +83,21 @@ export default function HomePage() {
 
   // Refs hold DOM elements and mutable counters without triggering a render.
   const inputRef = useRef<HTMLInputElement>(null);
+  const restorePracticeFocus = useRef(false);
   const started = useRef<number | null>(null);
   const attempts = useRef({ correct: 0, total: 0 });
   // The number of submitted words is also the current word index.
   const index = answers.length;
+  const currentWord = words[index];
+  const canSubmitWord = currentWord !== undefined && typed.length >= currentWord.length;
 
-  // Restart with the same words, or regenerate when requested by settings/shortcuts.
-  function reset(regenerate = false) {
+  useLayoutEffect(() => {
+    if (customOpen || !ready || !restorePracticeFocus.current) return;
+    restorePracticeFocus.current = false;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [customOpen, ready]);
+
+  function reset() {
     started.current = null;
     attempts.current = { correct: 0, total: 0 };
     setElapsed(0);
@@ -97,18 +105,20 @@ export default function HomePage() {
     setTyped("");
     setStatus("idle");
     setPressed({});
-    if (regenerate) {
-      setWords([]);
-      setGeneration((value) => value + 1);
-    }
+    setStatistics(initialStatistics);
     inputRef.current?.focus({ preventScroll: true });
+  }
+
+  function replacePracticeText(nextSettings = settings) {
+    if (passages) setWords(generateWords(nextSettings, passages));
+    reset();
   }
 
   // Changing a setting starts a fresh session with the updated options.
   function changeSettings(patch: Partial<Settings>) {
     const next = { ...settings, ...patch };
     setSettings(next);
-    reset(true);
+    replacePracticeText(next);
   }
 
   // Freeze elapsed time and display the results overlay.
@@ -125,7 +135,8 @@ export default function HomePage() {
 
   // Process one printable character immediately; input is never debounced.
   function accept(character: string) {
-    if (!ready || status === "finished") return;
+    if (customOpen || !ready || status === "finished") return;
+    if (character === " " && !canSubmitWord) return;
     const now = performance.now();
     if (
       started.current !== null &&
@@ -138,10 +149,9 @@ export default function HomePage() {
       started.current = now;
       setStatus("running");
     }
-    // Space submits the word. Any missing letters also count as accuracy errors.
+    // Space submits the word once every character position has been typed.
     if (character === " ") {
-      attempts.current.total +=
-        1 + Math.max(0, words[index].length - typed.length);
+      attempts.current.total++;
       if (typed === words[index]) attempts.current.correct++;
       setAnswers([...answers, typed]);
       setTyped("");
@@ -217,7 +227,7 @@ export default function HomePage() {
           ? typed === words[index]
           : event.key === words[index]?.[typed.length];
       const feedback: KeyFeedback =
-        printable && status !== "finished" && !expired
+        printable && status !== "finished" && !expired && (event.key !== " " || canSubmitWord)
           ? correct
             ? "correct"
             : "incorrect"
@@ -245,7 +255,7 @@ export default function HomePage() {
       (event.ctrlKey && event.shiftKey && event.code === "KeyC")
     ) {
       event.preventDefault();
-      reset(true);
+      replacePracticeText();
       setPressed({ [event.code]: "neutral" });
       return;
     }
@@ -311,9 +321,9 @@ export default function HomePage() {
   useLayoutEffect(() => {
     score.current = { correctCharacters, ...attempts.current };
   });
-  const [statistics, setStatistics] = useState({ wpm: 0, accuracy: 100 });
   // Refresh numbers on timer ticks; never delay input or key feedback.
   useEffect(() => {
+    if (status === "idle") return;
     const current = score.current;
     setStatistics({
       // Standard WPM uses five characters per word: characters / 5 * 60 / seconds.
@@ -325,7 +335,7 @@ export default function HomePage() {
         ? Math.round((current.correct / current.total) * 100)
         : 100,
     });
-  }, [elapsed, status, words]);
+  }, [elapsed, status]);
   const { wpm, accuracy } = statistics;
   // Stable action references allow the memoized settings component to skip renders.
   const updateSettings = useLatestCallback(changeSettings);
@@ -340,28 +350,28 @@ export default function HomePage() {
   const applyCustom = useLatestCallback(() => {
     if (!draft.trim()) return;
     changeSettings({ custom: draft.trim() });
+    restorePracticeFocus.current = true;
     setCustomOpen(false);
-    requestAnimationFrame(() => inputRef.current?.focus());
   });
   const cancelCustom = useLatestCallback(() => {
+    restorePracticeFocus.current = true;
     setCustomOpen(false);
-    inputRef.current?.focus();
   });
 
   return (
-    <main className="box-border mx-auto flex h-full w-full min-h-0 min-w-0 flex-1 flex-col justify-evenly gap-4 overflow-y-auto px-6 py-3 text-[#cad2c5] [font-family:Inter,Arial,sans-serif] [&_*]:box-border [&_button]:cursor-pointer [&_button]:[font:inherit] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-[#cad2c5] [&_button:focus-visible]:outline-offset-4 max-[900px]:px-4 max-[900px]:py-2">
+    <main className="box-border mx-auto flex h-full w-full min-h-0 min-w-0 flex-1 flex-col justify-evenly gap-4 overflow-y-auto px-6 py-3 text-[#cad2c5] [font-family:Inter,Arial,sans-serif] [&_*]:box-border [&_button]:cursor-pointer [&_button]:[font:inherit] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-[#cad2c5] [&_button:focus-visible]:outline-offset-4 max-[900px]:px-4 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:py-2">
       {/* The layout supplies the available height; avoid h-screen here because
           the shared header and footer also need space in the viewport. */}
-      <header className="shrink-0 text-center [zoom:0.95]">
-        <h1 className="m-0 text-[clamp(44px,4.3vw,72px)] font-normal leading-[1.08] tracking-tight">
-          <span className="text-[#cad2c5] max-[520px]:block max-[520px]:text-[clamp(42px,10.5vw,54px)]">
+      <header className="shrink-0 text-center">
+        <h1 className="m-0 text-[clamp(44px,4.3vw,72px)] font-normal leading-[1.08] tracking-tight [@media(max-height:820px)]:text-[clamp(30px,3.8vw,50px)]">
+          <span className="text-[#cad2c5] max-[520px]:block max-[520px]:text-[clamp(32px,9vw,44px)]">
             Type Faster.
           </span>{" "}
           <span className="text-[#84a98c] max-[520px]:mt-1 max-[520px]:block max-[520px]:text-[clamp(34px,8.5vw,44px)]">
             Improve daily
           </span>
         </h1>
-        <p className="mx-auto mt-2 mb-0 max-w-[900px] text-[clamp(15px,1.3vw,22px)] leading-relaxed text-[#898989] max-[520px]:max-w-[340px]">
+        <p className="mx-auto mt-2 mb-0 max-w-[900px] text-[clamp(15px,1.3vw,22px)] leading-relaxed text-[#898989] max-[520px]:max-w-[340px] [@media(max-height:820px)]:mt-1 [@media(max-height:820px)]:text-sm">
           Practice your typing, track your progress, and race players around the
           world.
         </p>
@@ -369,7 +379,7 @@ export default function HomePage() {
 
       {/* Keep the settings, paragraph, and instructions together while the outer
           justify-evenly gives each main section equal surrounding vertical space. */}
-      <div className="flex w-full shrink-0 flex-col [zoom:0.95]">
+      <div className="flex w-full shrink-0 flex-col">
         {/* Options for the next practice session. */}
         <PracticeSettings
           settings={settings}
@@ -385,7 +395,7 @@ export default function HomePage() {
         {/* Timer, statistics, typing input, and visible words. */}
         {!ready ? (
           <div
-            className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6"
+            className="mx-auto flex min-h-[200px] w-full max-w-[1366px] [@media(max-height:820px)]:min-h-[150px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6"
             aria-busy="true"
           >
             <p role="status">Loading practice text…</p>
@@ -400,6 +410,7 @@ export default function HomePage() {
             elapsed={elapsed}
             wpm={wpm}
             accuracy={accuracy}
+            inputLocked={customOpen}
             inputRef={inputRef}
             onCharacter={handleCharacter}
             onRestart={restartPractice}
@@ -416,7 +427,7 @@ export default function HomePage() {
             Restart
           </button>
           <Divider />
-          <button onClick={() => reset(true)}>
+          <button onClick={() => replacePracticeText()}>
             <kbd>Escape</kbd>
             <span>or</span>
             <kbd>ctrl + shift + c</kbd>
@@ -430,29 +441,6 @@ export default function HomePage() {
             Delete a word
           </span>
         </div>
-
-        {/* switche between desktop instructions and the mobile tap hint. */}
-        <p
-          id="practice-instructions"
-          className="mt-1 mb-0 min-h-[15px] shrink-0 text-center text-xs text-[#898989]"
-        >
-          <span className="hidden md:inline">
-            {!ready
-              ? ""
-              : status === "idle"
-                ? "Press a character key to start"
-                : status === "running"
-                  ? "Space: next word · Backspace: correct"
-                  : "Restart to practice again"}
-          </span>
-          <span className="md:hidden">
-            {!ready
-              ? ""
-              : status === "finished"
-                ? "Tap Try again to restart"
-                : "Tap the paragraph to open your keyboard"}
-          </span>
-        </p>
       </div>
 
       {/* Display-only keyboard: physical key events control its feedback colors. */}

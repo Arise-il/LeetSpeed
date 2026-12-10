@@ -1,7 +1,10 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
-import cursorLine from "../../assets/home/imgLine22.svg";
 import { Divider } from "./PracticeSettings";
+
+const cursorBox =
+  "relative after:pointer-events-none after:absolute after:top-1/2 after:h-[1.3em] after:w-[calc(1ch+4px)] " +
+  "after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-[5px] after:border-2 after:border-[#84a98c]";
 
 const Word = memo(function Word({
   word,
@@ -33,25 +36,18 @@ const Word = memo(function Word({
       {[...word].map((char, j) => (
         <span
           key={j}
-          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${stage === "active" && j === answer.length && !finished ? "relative rounded-[5px] outline-2 outline-[#84a98c]" : ""}`}
+          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${isActive && j === answer.length && !finished ? `${cursorBox} after:left-1/2` : ""}`}
         >
           {char}
-          {stage === "active" && j === answer.length && !finished && (
-            <img
-              className="pointer-events-none absolute top-1/2 left-[-23px] max-w-none rotate-90 max-[900px]:hidden"
-              src={cursorLine}
-              alt=""
-            />
-          )}
         </span>
       ))}
       {[...answer.slice(word.length)].map((char, j) => (
-        <span key={`extra-${j}`} className="text-[#f56f6f]">
+        <span key={`extra-${j}`} className="text-[#f56f6f] underline decoration-dotted">
           {char}
         </span>
       ))}
-      {stage === "active" && answer.length >= word.length && !finished && (
-        <span className="inline-block h-[1em] border-l-2 border-[#84a98c] align-middle" />
+      {isActive && answer.length >= word.length && !finished && (
+        <span aria-hidden="true" className={`${cursorBox} after:left-[calc(3px+.275em)]`} />
       )}
     </span>
   );
@@ -92,7 +88,7 @@ const TypingArea = memo(function TypingArea({
   }, [index, typed, start, words]);
   return (
     <div
-      className="relative h-[clamp(112px,22dvh,192px)] overflow-auto text-[clamp(24px,2.1vw,36px)] leading-[1.8] text-[#898989] [overflow-wrap:anywhere] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] max-[900px]:h-[clamp(112px,22dvh,180px)] max-[900px]:text-[28px] max-[900px]:leading-[70px] max-[520px]:h-[180px] max-[520px]:text-2xl max-[520px]:leading-[58px]"
+      className="relative h-[clamp(112px,22dvh,192px)] overflow-auto text-[clamp(24px,2.1vw,36px)] leading-[1.8] text-[#898989] [overflow-wrap:anywhere] [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] [scrollbar-width:none] [@media(max-height:820px)]:h-[clamp(112px,18dvh,148px)] max-[900px]:text-[28px] max-[520px]:text-2xl"
       ref={viewportRef}
     >
       {visible.map((word, offset) => {
@@ -124,6 +120,7 @@ type TextDisplayProps = {
   elapsed: number;
   wpm: number;
   accuracy: number;
+  inputLocked: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onCharacter: (character: string) => void;
   onRestart: () => void;
@@ -139,6 +136,7 @@ const TextDisplay = memo(function TextDisplay({
   elapsed,
   wpm,
   accuracy,
+  inputLocked,
   inputRef,
   onCharacter,
   onRestart,
@@ -148,6 +146,7 @@ const TextDisplay = memo(function TextDisplay({
     <section
       className={`relative mx-auto w-full max-w-[1366px] shrink-0 cursor-text rounded-[35px] border border-[#354f52] bg-[#1d3438] px-6 pt-3 pb-3 max-[900px]:rounded-3xl max-[900px]:px-5 max-[900px]:py-3 max-[520px]:px-3 max-[520px]:py-3 ${focused ? "focused" : ""}`}
       aria-label="Typing practice"
+      inert={inputLocked}
       onClick={() => inputRef.current?.focus()}
     >
       <div className="flex items-center justify-between px-[10px] text-xl [&>div]:flex [&>div]:items-center [&>div]:gap-[18px] max-[900px]:text-base max-[900px]:[&>div]:gap-[5px] max-[520px]:px-0 max-[520px]:text-sm max-[520px]:[&_.practice-divider]:mx-0 max-[520px]:[&_.practice-divider]:w-[10px]">
@@ -163,7 +162,6 @@ const TextDisplay = memo(function TextDisplay({
         ref={inputRef}
         className="absolute top-[55px] left-6 h-px w-px border-0 p-0 text-base opacity-0"
         aria-label="Type the displayed words"
-        aria-describedby="practice-instructions"
         value=""
         autoComplete="off"
         autoCapitalize="off"
@@ -182,10 +180,10 @@ const TextDisplay = memo(function TextDisplay({
         typed={typed}
         finished={status === "finished"}
       />
-      {/* Cover the typing area with results after completion or timeout. */}
+      {/* Cover the practice panel with results after completion or timeout. */}
       {status === "finished" && (
         <div
-          className="absolute inset-x-3 top-[55px] bottom-3 flex cursor-default flex-col items-center justify-center gap-4 rounded-3xl bg-[#14282cf5] text-[22px] [&_button]:rounded-[10px] [&_button]:bg-[#a9c7a6] [&_button]:px-5 [&_button]:py-[10px] [&_button]:text-[#14282c]"
+          className="absolute inset-0 flex cursor-default flex-col items-center justify-center gap-4 rounded-[inherit] bg-[#14282c] text-[22px] [&_button]:rounded-[10px] [&_button]:bg-[#a9c7a6] [&_button]:px-5 [&_button]:py-[10px] [&_button]:text-[#14282c]"
           role="status"
         >
           <strong>Practice complete</strong>

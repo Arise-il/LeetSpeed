@@ -42,7 +42,13 @@ const errorMessages: Record<string, string> = {
   PLAYERS_NOT_READY: "All players must be ready before starting.",
   NOT_ENOUGH_PLAYERS: "At least two players are required to start.",
   INVALID_ROOM_CODE: "Please enter a valid room code.",
+
+  // Matchmaking
+  ALREADY_IN_ROOM: "Leave your current room before starting a Quick Race.",
+  QUEUE_MISMATCH: "Your matchmaking session has changed. Please try again.",
+  NO_PARAGRAPH_AVAILABLE: "No race paragraph is available. Please try again later.",
 };
+
 
 export class ApiError extends Error {
   constructor(

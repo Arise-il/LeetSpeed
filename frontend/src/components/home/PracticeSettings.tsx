@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { FileText } from "lucide-react";
 import divider from "../../assets/home/imgLine21.svg";
 
 export type Difficulty = "easy" | "medium" | "hard";
@@ -16,6 +17,10 @@ export function Divider() {
     </span>
   );
 }
+
+const optionClass =
+  "min-h-8 rounded-lg px-2 text-nav-foreground transition-colors hover:bg-accent sm:min-h-7 " +
+  "aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 // Settings only need to rerender when their values or action references change.
 const PracticeSettings = memo(function PracticeSettings({
@@ -40,71 +45,95 @@ const PracticeSettings = memo(function PracticeSettings({
   return (
     <>
       <div
-        className="mx-auto mb-3 flex shrink-0 flex-wrap items-center justify-center gap-[10px] text-sm [&_button]:min-h-[38px] [&_button]:rounded-[13.5px] [&_button]:bg-[#2f3e46] [&_button]:px-5 [&_button]:py-2 [&_button]:text-[#cad2c5] [&_button[aria-pressed=true]]:bg-[#a9c7a6] [&_button[aria-pressed=true]]:text-[#14282c] max-[900px]:[&>.practice-divider]:hidden max-[520px]:gap-2"
+        className="mx-auto mb-2 grid w-full max-w-[780px] grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-end gap-2 rounded-xl border border-border bg-surface p-2 text-xs [zoom:0.9] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]"
+        role="group"
         aria-label="Practice settings"
       >
-        <button
-          className="relative min-w-[98px] [&>img]:absolute [&>img]:top-0 [&>img]:left-0 [&>img]:max-w-none [&>span]:relative"
-          aria-pressed={settings.numbers}
-          onClick={() =>
-            changeSettings({ numbers: !settings.numbers, custom: "" })
-          }
-        >
-          <span>numbers</span>
-        </button>
-        <button
-          aria-pressed={settings.punctuation}
-          onClick={() =>
-            changeSettings({ punctuation: !settings.punctuation, custom: "" })
-          }
-        >
-          punctuation
-        </button>
-        <Divider />
-        <div className="flex items-center gap-1 rounded-[14px] bg-[#2f3e46] p-1 [&>span]:px-3 [&>button]:min-h-[34px] [&>button]:border [&>button]:border-[#a9c7a6] [&>button]:px-4 [&>button]:py-1 max-[520px]:[&>button]:px-[10px] max-[520px]:[&>span]:px-[6px] bg-[#a9c7a6] text-[#2f3e46] [&>button]:px-3 [&>button[aria-pressed=true]]:border-[#2f3e46]">
-          <span>Time</span>
-          {[15, 30, 60].map((time) => (
-            <button
-              key={time}
-              aria-pressed={settings.duration === time}
-              onClick={() => changeSettings({ duration: time })}
-            >
-              {time}s
-            </button>
-          ))}
+        <div role="group" aria-label="Time">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1">
+            {[15, 30, 60].map((time) => (
+              <button
+                key={time}
+                type="button"
+                className={`${optionClass} max-[420px]:px-0`}
+                aria-pressed={settings.duration === time}
+                onClick={() => changeSettings({ duration: time })}
+              >
+                {time}s
+              </button>
+            ))}
+          </div>
         </div>
-        <Divider />
-        <div className="flex items-center gap-1 rounded-[14px] bg-[#2f3e46] p-1 [&>span]:px-3 [&>button]:min-h-[34px] [&>button]:border [&>button]:border-[#a9c7a6] [&>button]:px-4 [&>button]:py-1 max-[520px]:[&>button]:px-[10px] max-[520px]:[&>span]:px-[6px]">
-          <span>Difficulty</span>
-          {(["easy", "medium", "hard"] as const).map((difficulty) => (
-            <button
-              key={difficulty}
-              aria-pressed={settings.difficulty === difficulty}
-              onClick={() => changeSettings({ difficulty, custom: "" })}
-            >
-              {difficulty}
-            </button>
-          ))}
+        <div role="group" aria-label="Difficulty">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1">
+            {(["easy", "medium", "hard"] as const).map((difficulty) => (
+              <button
+                key={difficulty}
+                type="button"
+                className={`${optionClass} capitalize max-[420px]:px-0`}
+                aria-pressed={settings.difficulty === difficulty}
+                onClick={() => changeSettings({ difficulty, custom: "" })}
+              >
+                {difficulty}
+              </button>
+            ))}
+          </div>
         </div>
-        <Divider />
-        <button aria-pressed={!!settings.custom} onClick={onCustom}>
-          custom
-        </button>
+        <div className="col-span-2 flex flex-wrap items-end gap-2 lg:col-span-1">
+          <div
+            className="min-w-max flex-1 lg:flex-none"
+            role="group"
+            aria-label="Include"
+          >
+            <div className="flex gap-1 rounded-xl bg-background p-1">
+              <button
+                type="button"
+                className={`${optionClass} flex-1 sm:px-3`}
+                aria-pressed={settings.numbers}
+                onClick={() => changeSettings({ numbers: !settings.numbers, custom: "" })}
+              >
+                Numbers
+              </button>
+              <button
+                type="button"
+                className={`${optionClass} flex-1 sm:px-3`}
+                aria-pressed={settings.punctuation}
+                onClick={() => changeSettings({ punctuation: !settings.punctuation, custom: "" })}
+              >
+                Punctuation
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-brand/60 px-2.5 transition-colors sm:min-h-9 ${customOpen || settings.custom ? "bg-primary text-primary-foreground" : "bg-primary/10 text-nav-foreground hover:bg-primary/20"}`}
+            aria-expanded={customOpen}
+            aria-controls={customOpen ? "practice-custom-editor" : undefined}
+            onClick={onCustom}
+          >
+            <FileText size={15} aria-hidden="true" />
+            Custom text
+          </button>
+        </div>
       </div>
       {/* Show the custom paragraph editor only when requested. */}
       {customOpen && (
         <form
-          className="mx-auto mb-[18px] max-w-[900px] rounded-[20px] border border-[#354f52] bg-[#1d3438] p-5 [&_label]:mb-2 [&_label]:block [&_textarea]:min-h-[120px] [&_textarea]:w-full [&_textarea]:resize-y [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-[#84a98c] [&_textarea]:bg-[#14282c] [&_textarea]:p-3 [&_textarea]:text-[#cad2c5] [&_textarea]:[font:inherit] [&_button]:mt-[10px] [&_button]:mr-[10px] [&_button]:rounded-[10px] [&_button]:bg-[#a9c7a6] [&_button]:px-5 [&_button]:py-[10px] [&_button]:text-[#14282c] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-50"
+          id="practice-custom-editor"
+          className="mx-auto mb-2 w-full max-w-[780px] rounded-2xl border border-border bg-surface p-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!draft.trim()) return;
             onApplyCustom();
           }}
         >
-          <label htmlFor="practice-custom-text">Your practice text</label>
+          <label className="mb-2 block text-sm font-medium" htmlFor="practice-custom-text">
+            Your practice text
+          </label>
 
           <textarea
             id="practice-custom-text"
+            className="block min-h-28 w-full resize-y rounded-xl border border-border bg-background p-3 text-base text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40"
             autoFocus
             value={draft}
             maxLength={10000}
@@ -113,19 +142,26 @@ const PracticeSettings = memo(function PracticeSettings({
             required
           />
 
-          <button type="submit" disabled={!draft.trim()}>
-            Use this text
-          </button>
-          <button type="button" onClick={onCancelCustom}>
-            Cancel
-          </button>
+          <div className="mt-3 flex flex-wrap justify-end gap-2 text-sm">
+            <button
+              type="button"
+              className="min-h-10 rounded-lg px-4 text-foreground hover:bg-accent"
+              onClick={onCancelCustom}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="min-h-10 rounded-lg bg-primary px-4 text-primary-foreground enabled:hover:bg-primary/85 disabled:opacity-50"
+              disabled={!draft.trim()}
+            >
+              Use this text
+            </button>
+          </div>
         </form>
       )}
     </>
   );
 });
-
-// Render one word: correct letters are green, mistakes are red, and skipped
-// letters are underlined. The active character receives the cursor outline.
 
 export default PracticeSettings;
