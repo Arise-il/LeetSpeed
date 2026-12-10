@@ -1,9 +1,5 @@
 # Match Socket.IO Contract Proposal
 
-**Status: proposed; frontend agreement required.** This document replaces the
-room-based `MATCH-FLOW.md` walkthrough and backend notes. Its purpose is to
-give room matches and roomless Quick Races one match-oriented Socket.IO flow.
-
 ## Scope and identity
 
 - Transport is the existing authenticated Socket.IO connection.

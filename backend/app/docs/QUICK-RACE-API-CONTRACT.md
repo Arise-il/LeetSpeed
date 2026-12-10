@@ -1,10 +1,5 @@
 # Quick Race API Contract
 
-**Status: proposed integration contract.** This document adapts
-`LeetSpeed_Quick_Race_API_Contract_v0.1.pdf` to the agreed route and identifier
-names. Quick Race matchmaking routes use `/api/match`; JSON payloads use
-`sessionId`. The existing `GET /api/matches/:matchId` URL is unchanged.
-
 ## Scope
 
 Quick Race is a rated one-versus-one mode. The backend queues the authenticated
