@@ -17,6 +17,8 @@ the stored match into the API response.
 | Method | Path | Auth | Role | What it does |
 |---|---|---|---|---|
 | POST | `/api/match/join` | Bearer token | Player | Starts or recovers a Quick Race search; pairs eligible players |
+| DELETE | `/api/match/leave` | Bearer token | Player | Cancels the caller's search by `queueId` |
+| GET | `/api/match/status` | Bearer token | Player | Recovers the caller's current Quick Race state |
 | POST | `/api/rooms/:roomId/start` | Bearer token | Room owner | Selects the room paragraph and creates a match |
 | GET | `/api/matches/:matchId` | Bearer token | Match participant | Returns match details and players |
 
@@ -31,6 +33,19 @@ one roomless match with two participant rows in a transaction, then emits
 
 Errors: `401 UNAUTHENTICATED`, `409 ALREADY_IN_ROOM`, and
 `409 NO_PARAGRAPH_AVAILABLE`.
+
+### `DELETE /api/match/leave`
+
+Requires `{ "queueId": "..." }`. It returns `cancelled` for the same active
+search, the existing terminal state for a repeated cancellation, or the full
+`matched` response if pairing committed first. A stale queue ID returns
+`409 QUEUE_MISMATCH`; a malformed body returns `400 INVALID_REQUEST`.
+
+### `GET /api/match/status`
+
+Returns `idle`, `searching`, `matched`, `cancelled`, or `timeout`. It also
+recovers an active persisted roomless match after a backend restart. Queue
+searches themselves are process-local and do not survive restarts.
 
 ### `POST /api/rooms/:roomId/start`
 
@@ -64,6 +79,7 @@ and the participating users' public profile and Elo fields.
 4. Starting a match creates its participant rows and updates the room in one transaction.
 5. Quick Race searches are kept in memory for one backend instance and expire after 120 seconds.
 6. Quick Race pairing expands the allowed Elo difference with wait time; match creation and both participant rows commit before `match:found` is published.
+7. Cancellation is serialized with pairing; a match that commits first takes precedence over cancellation.
 
 ## Decisions / Contract concerns
 

@@ -16,6 +16,11 @@ type PlayerSummary = {
   eloRating: number;
 };
 
+type ActiveMatchRecord = {
+  id: number;
+  participants: { user: PlayerSummary }[];
+};
+
 type SearchingQueueEntry = {
   status: 'searching';
   user: PlayerSummary;
@@ -32,7 +37,12 @@ type MatchedQueueEntry = {
   opponent: PlayerSummary;
 };
 
-type QueueEntry = SearchingQueueEntry | MatchedQueueEntry;
+type TerminalQueueEntry = {
+  status: 'cancelled' | 'timeout';
+  queueId: string;
+};
+
+type QueueEntry = SearchingQueueEntry | MatchedQueueEntry | TerminalQueueEntry;
 
 @Injectable()
 export class QuickRaceService {
@@ -47,6 +57,57 @@ export class QuickRaceService {
 
   join(userId: number) {
     return this.withQueueLock(() => this.joinLocked(userId));
+  }
+
+  leave(userId: number, queueId: unknown) {
+    return this.withQueueLock(async () => {
+      if (typeof queueId !== 'string' || queueId.length === 0 || queueId.length > 128) {
+        throw new AppException(HttpStatus.BAD_REQUEST, 'INVALID_REQUEST', 'A valid queueId is required.');
+      }
+
+      const entry = this.entriesByUser.get(userId);
+      if (!entry) {
+        const activeMatch = await this.findActiveMatch(userId);
+        if (activeMatch?.participants[0] && queueId === `active-${activeMatch.id}-${userId}`) {
+          return this.activeMatchResponse(userId, activeMatch);
+        }
+      }
+      if (!entry || entry.queueId !== queueId) {
+        throw new AppException(HttpStatus.CONFLICT, 'QUEUE_MISMATCH', 'The queueId does not match the current search.');
+      }
+
+      if (entry.status === 'matched') return this.matchedResponse(entry);
+      if (entry.status !== 'searching') {
+        return { status: entry.status, queueId: entry.queueId };
+      }
+
+      clearTimeout(entry.timeout);
+      const cancelled: TerminalQueueEntry = { status: 'cancelled', queueId: entry.queueId };
+      this.entriesByUser.set(userId, cancelled);
+      return { status: cancelled.status, queueId: cancelled.queueId };
+    });
+  }
+
+  getStatus(userId: number) {
+    return this.withQueueLock(async () => {
+      const entry = this.entriesByUser.get(userId);
+      if (entry?.status === 'searching' && entry.expiresAt.getTime() <= Date.now()) {
+        clearTimeout(entry.timeout);
+        const timedOut: TerminalQueueEntry = { status: 'timeout', queueId: entry.queueId };
+        this.entriesByUser.set(userId, timedOut);
+        this.matchGateway.publishMatchmakingTimeout(userId, entry.queueId);
+        return { status: timedOut.status, queueId: timedOut.queueId };
+      }
+      if (entry?.status === 'searching') return this.searchingResponse(entry);
+      if (entry?.status === 'matched') return this.matchedResponse(entry);
+      if (entry) return { status: entry.status, queueId: entry.queueId };
+
+      const activeMatch = await this.findActiveMatch(userId);
+      if (activeMatch?.participants[0]) {
+        return this.activeMatchResponse(userId, activeMatch);
+      }
+      return { status: 'idle' as const };
+    });
   }
 
   private async joinLocked(userId: number) {
@@ -72,30 +133,9 @@ export class QuickRaceService {
       throw new AppException(HttpStatus.CONFLICT, 'ALREADY_IN_ROOM', 'Leave your current room before starting a Quick Race.');
     }
 
-    const activeMatch = await this.prisma.match.findFirst({
-      where: {
-        roomId: null,
-        status: { in: [MatchStatus.STARTING, MatchStatus.RACING] },
-        participants: { some: { userId } },
-      },
-      select: {
-        id: true,
-        participants: {
-          where: { userId: { not: userId } },
-          take: 1,
-          select: {
-            user: { select: { id: true, username: true, avatarUrl: true, eloRating: true } },
-          },
-        },
-      },
-    });
+    const activeMatch = await this.findActiveMatch(userId);
     if (activeMatch?.participants[0]) {
-      return {
-        status: 'matched' as const,
-        queueId: `active-${activeMatch.id}-${userId}`,
-        sessionId: activeMatch.id,
-        opponent: activeMatch.participants[0].user,
-      };
+      return this.activeMatchResponse(userId, activeMatch);
     }
 
     const now = new Date();
@@ -151,6 +191,38 @@ export class QuickRaceService {
     await this.matchGateway.publishMatchStarting(null, match.id, [userId, opponent.user.id]);
 
     return this.matchedResponse(ownMatched);
+  }
+
+  private async findActiveMatch(userId: number): Promise<ActiveMatchRecord | null> {
+    return this.prisma.match.findFirst({
+      where: {
+        roomId: null,
+        status: { in: [MatchStatus.STARTING, MatchStatus.RACING] },
+        participants: { some: { userId } },
+      },
+      select: {
+        id: true,
+        participants: {
+          where: { userId: { not: userId } },
+          take: 1,
+          select: {
+            user: { select: { id: true, username: true, avatarUrl: true, eloRating: true } },
+          },
+        },
+      },
+    });
+  }
+
+  private activeMatchResponse(
+    userId: number,
+    match: ActiveMatchRecord,
+  ) {
+    return {
+      status: 'matched' as const,
+      queueId: `active-${match.id}-${userId}`,
+      sessionId: match.id,
+      opponent: match.participants[0]!.user,
+    };
   }
 
   private async createRoomlessMatch(firstUserId: number, secondUserId: number) {
@@ -213,7 +285,7 @@ export class QuickRaceService {
     void this.withQueueLock(async () => {
       const entry = this.entriesByUser.get(userId);
       if (entry?.status !== 'searching' || entry.joinedAt.getTime() !== joinedAt) return;
-      this.entriesByUser.delete(userId);
+      this.entriesByUser.set(userId, { status: 'timeout', queueId: entry.queueId });
       this.matchGateway.publishMatchmakingTimeout(userId, entry.queueId);
     });
   }

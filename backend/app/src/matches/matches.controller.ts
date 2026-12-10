@@ -1,5 +1,7 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -11,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiNotFoundResponse,
@@ -23,6 +26,7 @@ import {
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 import { MatchesService } from './matches.service.js';
+import { LeaveQuickRaceDto } from './dto/leave-quick-race.dto.js';
 import { QuickRaceService } from './quick-race.service.js';
 
 @ApiTags('matches')
@@ -65,6 +69,69 @@ export class MatchesController {
   @ApiConflictResponse({ description: 'The player is in a room or no race paragraph is available.' })
   joinQuickRace(@Req() request: AuthenticatedRequest) {
     return this.quickRaceService.join(request.user.id);
+  }
+
+  @Delete('match/leave')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel the authenticated player’s Quick Race search' })
+  @ApiBody({ type: LeaveQuickRaceDto })
+  @ApiOkResponse({
+    description: 'The cancellation result, or the matched state if pairing already committed.',
+    schema: {
+      oneOf: [
+        { example: { status: 'cancelled', queueId: 'queue-123' } },
+        {
+          example: {
+            status: 'matched',
+            queueId: 'queue-123',
+            sessionId: 42,
+            opponent: { id: 15, username: 'player2', avatarUrl: null, eloRating: 1250 },
+          },
+        },
+      ],
+    },
+  })
+  @ApiBadRequestResponse({ description: 'The queueId is missing or malformed.' })
+  @ApiConflictResponse({ description: 'The queueId does not match the current search.' })
+  @ApiUnauthorizedResponse({ description: 'A valid access token is required.' })
+  leaveQuickRace(
+    @Body() body: LeaveQuickRaceDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.quickRaceService.leave(request.user.id, body.queueId);
+  }
+
+  @Get('match/status')
+  @ApiOperation({ summary: 'Recover the authenticated player’s Quick Race state' })
+  @ApiOkResponse({
+    description: 'The current search, match, terminal state, or idle state.',
+    schema: {
+      oneOf: [
+        { example: { status: 'idle' } },
+        { example: { status: 'cancelled', queueId: 'queue-123' } },
+        { example: { status: 'timeout', queueId: 'queue-123' } },
+        {
+          example: {
+            status: 'searching',
+            queueId: 'queue-123',
+            joinedAt: '2026-12-09T15:00:00.000Z',
+            expiresAt: '2026-12-09T15:02:00.000Z',
+          },
+        },
+        {
+          example: {
+            status: 'matched',
+            queueId: 'queue-123',
+            sessionId: 42,
+            opponent: { id: 15, username: 'player2', avatarUrl: null, eloRating: 1250 },
+          },
+        },
+      ],
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'A valid access token is required.' })
+  getQuickRaceStatus(@Req() request: AuthenticatedRequest) {
+    return this.quickRaceService.getStatus(request.user.id);
   }
 
   @Get('matches/:matchId')
