@@ -88,6 +88,8 @@ export default function HomePage() {
   const attempts = useRef({ correct: 0, total: 0 });
   // The number of submitted words is also the current word index.
   const index = answers.length;
+  const currentWord = words[index];
+  const canSubmitWord = currentWord !== undefined && typed.length >= currentWord.length;
 
   useLayoutEffect(() => {
     if (customOpen || !ready || !restorePracticeFocus.current) return;
@@ -133,6 +135,7 @@ export default function HomePage() {
   // Process one printable character immediately; input is never debounced.
   function accept(character: string) {
     if (customOpen || !ready || status === "finished") return;
+    if (character === " " && !canSubmitWord) return;
     const now = performance.now();
     if (
       started.current !== null &&
@@ -145,10 +148,9 @@ export default function HomePage() {
       started.current = now;
       setStatus("running");
     }
-    // Space submits the word. Any missing letters also count as accuracy errors.
+    // Space submits the word once every character position has been typed.
     if (character === " ") {
-      attempts.current.total +=
-        1 + Math.max(0, words[index].length - typed.length);
+      attempts.current.total++;
       if (typed === words[index]) attempts.current.correct++;
       setAnswers([...answers, typed]);
       setTyped("");
@@ -224,7 +226,7 @@ export default function HomePage() {
           ? typed === words[index]
           : event.key === words[index]?.[typed.length];
       const feedback: KeyFeedback =
-        printable && status !== "finished" && !expired
+        printable && status !== "finished" && !expired && (event.key !== " " || canSubmitWord)
           ? correct
             ? "correct"
             : "incorrect"
@@ -438,29 +440,6 @@ export default function HomePage() {
             Delete a word
           </span>
         </div>
-
-        {/* switche between desktop instructions and the mobile tap hint. */}
-        <p
-          id="practice-instructions"
-          className="mt-1 mb-0 min-h-[15px] shrink-0 text-center text-xs text-[#898989]"
-        >
-          <span className="hidden md:inline">
-            {!ready
-              ? ""
-              : status === "idle"
-                ? "Press a character key to start"
-                : status === "running"
-                  ? "Space: next word · Backspace: correct"
-                  : "Restart to practice again"}
-          </span>
-          <span className="md:hidden">
-            {!ready
-              ? ""
-              : status === "finished"
-                ? "Tap Try again to restart"
-                : "Tap the paragraph to open your keyboard"}
-          </span>
-        </p>
       </div>
 
       {/* Display-only keyboard: physical key events control its feedback colors. */}

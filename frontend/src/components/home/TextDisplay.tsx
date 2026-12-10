@@ -162,7 +162,6 @@ const TextDisplay = memo(function TextDisplay({
         ref={inputRef}
         className="absolute top-[55px] left-6 h-px w-px border-0 p-0 text-base opacity-0"
         aria-label="Type the displayed words"
-        aria-describedby="practice-instructions"
         value=""
         autoComplete="off"
         autoCapitalize="off"
