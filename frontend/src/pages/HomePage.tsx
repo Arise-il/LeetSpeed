@@ -356,19 +356,19 @@ export default function HomePage() {
   });
 
   return (
-    <main className="box-border mx-auto flex h-full w-full min-h-0 min-w-0 flex-1 flex-col justify-evenly gap-4 overflow-y-auto px-6 py-3 text-[#cad2c5] [font-family:Inter,Arial,sans-serif] [&_*]:box-border [&_button]:cursor-pointer [&_button]:[font:inherit] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-[#cad2c5] [&_button:focus-visible]:outline-offset-4 max-[900px]:px-4 max-[900px]:py-2">
+    <main className="box-border mx-auto flex h-full w-full min-h-0 min-w-0 flex-1 flex-col justify-evenly gap-4 overflow-y-auto px-6 py-3 text-[#cad2c5] [font-family:Inter,Arial,sans-serif] [&_*]:box-border [&_button]:cursor-pointer [&_button]:[font:inherit] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-[#cad2c5] [&_button:focus-visible]:outline-offset-4 max-[900px]:px-4 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:py-2">
       {/* The layout supplies the available height; avoid h-screen here because
           the shared header and footer also need space in the viewport. */}
-      <header className="shrink-0 text-center [zoom:0.95]">
-        <h1 className="m-0 text-[clamp(44px,4.3vw,72px)] font-normal leading-[1.08] tracking-tight">
-          <span className="text-[#cad2c5] max-[520px]:block max-[520px]:text-[clamp(42px,10.5vw,54px)]">
+      <header className="shrink-0 text-center">
+        <h1 className="m-0 text-[clamp(44px,4.3vw,72px)] font-normal leading-[1.08] tracking-tight [@media(max-height:820px)]:text-[clamp(30px,3.8vw,50px)]">
+          <span className="text-[#cad2c5] max-[520px]:block max-[520px]:text-[clamp(32px,9vw,44px)]">
             Type Faster.
           </span>{" "}
           <span className="text-[#84a98c] max-[520px]:mt-1 max-[520px]:block max-[520px]:text-[clamp(34px,8.5vw,44px)]">
             Improve daily
           </span>
         </h1>
-        <p className="mx-auto mt-2 mb-0 max-w-[900px] text-[clamp(15px,1.3vw,22px)] leading-relaxed text-[#898989] max-[520px]:max-w-[340px]">
+        <p className="mx-auto mt-2 mb-0 max-w-[900px] text-[clamp(15px,1.3vw,22px)] leading-relaxed text-[#898989] max-[520px]:max-w-[340px] [@media(max-height:820px)]:mt-1 [@media(max-height:820px)]:text-sm">
           Practice your typing, track your progress, and race players around the
           world.
         </p>
@@ -376,7 +376,7 @@ export default function HomePage() {
 
       {/* Keep the settings, paragraph, and instructions together while the outer
           justify-evenly gives each main section equal surrounding vertical space. */}
-      <div className="flex w-full shrink-0 flex-col [zoom:0.95]">
+      <div className="flex w-full shrink-0 flex-col">
         {/* Options for the next practice session. */}
         <PracticeSettings
           settings={settings}
@@ -392,7 +392,7 @@ export default function HomePage() {
         {/* Timer, statistics, typing input, and visible words. */}
         {!ready ? (
           <div
-            className="mx-auto flex min-h-[200px] w-full max-w-[1366px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6"
+            className="mx-auto flex min-h-[200px] w-full max-w-[1366px] [@media(max-height:820px)]:min-h-[150px] flex-col items-center justify-center gap-4 rounded-[35px] border border-[#354f52] bg-[#1d3438] p-6"
             aria-busy="true"
           >
             <p role="status">Loading practice text…</p>
