@@ -47,35 +47,35 @@ const initial: Settings = {
   punctuation: false,
   custom: "",
 };
+const initialStatistics = { wpm: 0, accuracy: 100 };
 
 export default function HomePage() {
   const [settings, setSettings] = useState(initial);
   const [words, setWords] = useState<string[]>([]);
   const [passages, setPassages] = useState<PracticePassages | null>(null);
-  const [generation, setGeneration] = useState(0);
-  const ready = passages !== null && words.length > 0;
+  const ready = words.length > 0;
 
+  const loadPassages = useLatestCallback((data: PracticePassages) => {
+    setPassages(data);
+    setWords(generateWords(settings, data));
+  });
   useEffect(() => {
     const controller = new AbortController();
     fetchPracticePassages(controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setPassages(data);
+        if (!controller.signal.aborted) loadPassages(data);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPassages(practiceFallback);
+        if (!controller.signal.aborted) loadPassages(practiceFallback);
       });
     return () => controller.abort();
-  }, []);
-
-  // Settings can change while fetching; always use the latest selection.
-  useEffect(() => {
-    if (passages) setWords(generateWords(settings, passages));
-  }, [passages, settings, generation]);
+  }, [loadPassages]);
   // answers contains submitted words; typed contains the current unfinished word.
   const [answers, setAnswers] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [status, setStatus] = useState<"idle" | "running" | "finished">("idle");
   const [elapsed, setElapsed] = useState(0);
+  const [statistics, setStatistics] = useState(initialStatistics);
   // Only held keys are stored here. Releasing a key removes its color feedback.
   const [pressed, setPressed] = useState<Record<string, KeyFeedback>>({});
   const [customOpen, setCustomOpen] = useState(false);
@@ -97,8 +97,7 @@ export default function HomePage() {
     inputRef.current?.focus({ preventScroll: true });
   }, [customOpen, ready]);
 
-  // Restart with the same words, or regenerate when requested by settings/shortcuts.
-  function reset(regenerate = false) {
+  function reset() {
     started.current = null;
     attempts.current = { correct: 0, total: 0 };
     setElapsed(0);
@@ -106,18 +105,20 @@ export default function HomePage() {
     setTyped("");
     setStatus("idle");
     setPressed({});
-    if (regenerate) {
-      setWords([]);
-      setGeneration((value) => value + 1);
-    }
+    setStatistics(initialStatistics);
     inputRef.current?.focus({ preventScroll: true });
+  }
+
+  function replacePracticeText(nextSettings = settings) {
+    if (passages) setWords(generateWords(nextSettings, passages));
+    reset();
   }
 
   // Changing a setting starts a fresh session with the updated options.
   function changeSettings(patch: Partial<Settings>) {
     const next = { ...settings, ...patch };
     setSettings(next);
-    reset(true);
+    replacePracticeText(next);
   }
 
   // Freeze elapsed time and display the results overlay.
@@ -254,7 +255,7 @@ export default function HomePage() {
       (event.ctrlKey && event.shiftKey && event.code === "KeyC")
     ) {
       event.preventDefault();
-      reset(true);
+      replacePracticeText();
       setPressed({ [event.code]: "neutral" });
       return;
     }
@@ -320,9 +321,9 @@ export default function HomePage() {
   useLayoutEffect(() => {
     score.current = { correctCharacters, ...attempts.current };
   });
-  const [statistics, setStatistics] = useState({ wpm: 0, accuracy: 100 });
   // Refresh numbers on timer ticks; never delay input or key feedback.
   useEffect(() => {
+    if (status === "idle") return;
     const current = score.current;
     setStatistics({
       // Standard WPM uses five characters per word: characters / 5 * 60 / seconds.
@@ -334,7 +335,7 @@ export default function HomePage() {
         ? Math.round((current.correct / current.total) * 100)
         : 100,
     });
-  }, [elapsed, status, words]);
+  }, [elapsed, status]);
   const { wpm, accuracy } = statistics;
   // Stable action references allow the memoized settings component to skip renders.
   const updateSettings = useLatestCallback(changeSettings);
@@ -426,7 +427,7 @@ export default function HomePage() {
             Restart
           </button>
           <Divider />
-          <button onClick={() => reset(true)}>
+          <button onClick={() => replacePracticeText()}>
             <kbd>Escape</kbd>
             <span>or</span>
             <kbd>ctrl + shift + c</kbd>
