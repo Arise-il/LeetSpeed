@@ -11,7 +11,7 @@ const prisma = {
   $transaction: vi.fn(),
 };
 
-const matchesService = { finalizeMatch: vi.fn() };
+const matchesService = { abortInterruptedMatches: vi.fn(), finalizeMatch: vi.fn() };
 const matchGateway = { publishRaceResults: vi.fn() };
 
 describe('MatchesSessionService race progress', () => {
@@ -71,6 +71,14 @@ describe('MatchesSessionService race progress', () => {
     ]);
   });
 
+  it('aborts matches left active by the previous process during startup', async () => {
+    matchesService.abortInterruptedMatches.mockResolvedValue(2);
+
+    await service.onModuleInit();
+
+    expect(matchesService.abortInterruptedMatches).toHaveBeenCalledWith(expect.any(Date));
+  });
+
   it('does not change player state when the batch is malformed or rate-limited', async () => {
     const malformed = await service.processRaceProgress(500, 7, 1, [
       { kind: 'type', character: 'cat' },
@@ -111,9 +119,79 @@ describe('MatchesSessionService race progress', () => {
     expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(
       500,
       expect.arrayContaining([
-        expect.objectContaining({ id: 7, placement: 1, progress: 100 }),
-        expect.objectContaining({ id: 9, placement: 2, progress: 100 }),
+        expect.objectContaining({ id: 7, progress: 100 }),
+        expect.objectContaining({ id: 9, progress: 100 }),
       ]),
     );
+  });
+
+  it('breaks equal finish-time ties by fewer mistakes, then higher accuracy', async () => {
+    matchesService.finalizeMatch.mockResolvedValue(true);
+    await service.processRaceProgress(500, 7, 1, [
+      { kind: 'type', character: 'x' },
+      { kind: 'deleteCharacter' },
+      { kind: 'type', character: 'c' },
+      { kind: 'type', character: 'a' },
+      { kind: 'type', character: 't' },
+    ]);
+    await service.processRaceProgress(500, 9, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+    await service.finishRace(500, 7);
+    await service.finishRace(500, 9);
+
+    expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 9, placement: 1, mistakes: 0 }),
+        expect.objectContaining({ id: 7, placement: 2, mistakes: 1 }),
+      ]),
+    );
+  });
+
+  it('uses higher accuracy after equal finish time and mistake count', async () => {
+    matchesService.finalizeMatch.mockResolvedValue(true);
+    await service.processRaceProgress(500, 7, 1, [
+      { kind: 'type', character: 'c' },
+      { kind: 'deleteCharacter' },
+      { kind: 'type', character: 'c' },
+      { kind: 'type', character: 'a' },
+      { kind: 'type', character: 't' },
+      { kind: 'type', character: 'x' },
+      { kind: 'deleteCharacter' },
+    ]);
+    await service.processRaceProgress(500, 9, 1, [
+      { kind: 'type', character: 'x' },
+      { kind: 'deleteCharacter' },
+      { kind: 'type', character: 'c' },
+      { kind: 'type', character: 'a' },
+      { kind: 'type', character: 't' },
+    ]);
+    await service.finishRace(500, 7);
+    await service.finishRace(500, 9);
+
+    expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 7, placement: 1, mistakes: 1, accuracy: 80 }),
+        expect.objectContaining({ id: 9, placement: 2, mistakes: 1, accuracy: 75 }),
+      ]),
+    );
+  });
+
+  it('uses a random tie-break when finish time, mistakes, and accuracy are equal', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0.8).mockReturnValueOnce(0.2);
+    matchesService.finalizeMatch.mockResolvedValue(true);
+    await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+    await service.processRaceProgress(500, 9, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+    await service.finishRace(500, 7);
+    await service.finishRace(500, 9);
+
+    expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 9, placement: 1 }),
+        expect.objectContaining({ id: 7, placement: 2 }),
+      ]),
+    );
+    random.mockRestore();
   });
 });

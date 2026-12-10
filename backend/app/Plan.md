@@ -454,7 +454,7 @@ The agreed shared contracts are `docs/QUICK-RACE-API-CONTRACT.md` for queueing/p
 **Phase 5 — Matches**
 - [x] 5.1a Start match and paragraph selection
 - [x] 5.1b Match/Quick Race contracts
-- [ ] 5.1c Live progress over sockets
+- [x] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
 **Phase 6 — Admin**

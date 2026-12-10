@@ -24,6 +24,45 @@ const matchStatusToApi: Record<MatchStatus, ApiMatchStatus> = {
 export class MatchesService {
   constructor(private readonly prisma: PrismaService) { }
 
+  async abortInterruptedMatches(endedAt: Date): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const interruptedMatches = await tx.match.findMany({
+        where: { status: { in: [MatchStatus.STARTING, MatchStatus.RACING] } },
+        select: { id: true, roomId: true },
+      });
+      if (interruptedMatches.length === 0) return 0;
+
+      const matchIds = interruptedMatches.map((match) => match.id);
+      const roomIds = [...new Set(
+        interruptedMatches.flatMap((match) => match.roomId === null ? [] : [match.roomId]),
+      )];
+      const aborted = await tx.match.updateMany({
+        where: {
+          id: { in: matchIds },
+          status: { in: [MatchStatus.STARTING, MatchStatus.RACING] },
+        },
+        data: { status: MatchStatus.ABORTED, endedAt },
+      });
+
+      if (roomIds.length > 0) {
+        await tx.room.updateMany({
+          where: {
+            currentMatchId: { in: matchIds },
+            id: { in: roomIds },
+            status: { in: [RoomStatus.STARTING, RoomStatus.RACING] },
+          },
+          data: { status: RoomStatus.WAITING, currentMatchId: null },
+        });
+        await tx.roomParticipant.updateMany({
+          where: { roomId: { in: roomIds }, leftAt: null },
+          data: { isReady: false },
+        });
+      }
+
+      return aborted.count;
+    });
+  }
+
   async finalizeMatch(
     matchId: number,
     results: MatchFinalParticipantResult[],

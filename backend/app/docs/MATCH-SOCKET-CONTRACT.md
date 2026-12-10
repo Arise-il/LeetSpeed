@@ -219,6 +219,17 @@ After finalization succeeds, the server broadcasts `race:results` to
 }
 ```
 
+The frontend confirms this ranking order for completed players:
+
+1. Earlier finish time ranks first.
+2. If finish times are equal, fewer mistakes ranks first, then higher accuracy.
+3. If those values are also equal, the server chooses a random order for that
+   match's final results.
+4. A player who misses the ten-second reconnect window is placed last.
+
+Players who reach the deadline without finishing are ordered by accepted
+progress, then user ID. This fallback order is confirmed by the team.
+
 ## Disconnects, authorization, and errors
 
 - Only authenticated match participants may sync, report `race:started`, send
@@ -228,10 +239,11 @@ After finalization succeeds, the server broadcasts `race:results` to
 - A disconnect starts a ten-second grace period. Reconnecting and syncing the
   same match in time cancels the forfeit. A socket disconnect does not delete
   a room participant.
-- If race state is held in process memory, it supports socket reconnects only
-  while that process is alive. On process restart, active matches must be
-  aborted or the team must choose durable state storage; do not claim that
-  process memory restores an active race.
+- Race input is held in process memory. On process startup, active persisted
+  matches left by a previous process are marked `ABORTED`. A room match returns
+  its room to `WAITING` and clears player readiness, so players can start a new
+  match. A participant syncing an aborted match receives a snapshot with
+  `phase: "aborted"`. Accepted typing is not restored.
 - Sync and event errors use `match:error` or `race:error` with `{ sessionId?,
   code, message }`. Progress validation errors use its acknowledgement shape
   with `ok: false`.
@@ -245,15 +257,3 @@ default, consistent with `ELO_PRIVATE_MATCHES=false`. The server determines
 whether a match is rated when it creates the match; clients do not submit or
 choose that value. Confirm this policy with the frontend/product team before
 the result contract is treated as final.
-
-## Decisions still needed from both sides
-
-1. Agree on this event and snapshot contract, including `roomId: null` for
-   Quick Races.
-2. Agree on the `match:found` versus `match:starting` timing relative to the
-   Match Found presentation and server `startAt`.
-3. Confirm stable error codes and the exact error payloads.
-4. Confirm `deleteWord` behavior and `typed` while input is blocked against
-   the frontend's input implementation.
-5. Confirm deterministic ranking tie-breaks and disconnect-forfeit placement.
-6. Confirm Quick Race rating and whether forfeit participants gain/lose Elo.

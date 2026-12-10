@@ -1,4 +1,4 @@
-import { forwardRef, Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { MatchStatus, RoomStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MatchGateway } from '../socket/match.gateway.js';
@@ -58,6 +58,12 @@ export interface RaceProgressAck {
   message?: string;
 }
 
+function calculateAccuracy(player: Pick<RacePlayer, 'correctAttempts' | 'mistakes'>): number {
+  const attempts = player.correctAttempts + player.mistakes;
+  if (attempts === 0) return 0;
+  return (player.correctAttempts / attempts) * 100;
+}
+
 interface MatchSnapshot {
   sessionId: number;
   roomId: number | null;
@@ -79,7 +85,7 @@ interface MatchSnapshot {
 }
 
 @Injectable()
-export class MatchesSessionService implements OnModuleDestroy {
+export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MatchesSessionService.name);
   private readonly raceStates = new Map<number, RaceState>();
   private readonly startTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -91,6 +97,13 @@ export class MatchesSessionService implements OnModuleDestroy {
     @Inject(forwardRef(() => MatchGateway))
     private readonly matchGateway: MatchGateway,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    const abortedCount = await this.matchesService.abortInterruptedMatches(new Date());
+    if (abortedCount > 0) {
+      this.logger.warn(`Aborted ${abortedCount} active match(es) left by the previous backend process`);
+    }
+  }
 
   async isMatchParticipant(matchId: number, userId: number): Promise<boolean> {
     const participant = await this.prisma.matchParticipant.findUnique({
@@ -151,6 +164,7 @@ export class MatchesSessionService implements OnModuleDestroy {
     const state = await this.getOrCreateRaceState(sessionId);
     const player = state?.players.get(userId);
     if (!state || !player || !player.socketIds.delete(socketId)) return;
+    if (state.status === MatchStatus.ABORTED) return;
     if (player.socketIds.size > 0 || player.finishedAt !== null || player.forfeited) return;
 
     player.disconnectTimer = setTimeout(() => {
@@ -391,7 +405,7 @@ export class MatchesSessionService implements OnModuleDestroy {
   }
 
   private async finalizeRace(state: RaceState, endedAt: number): Promise<void> {
-    if (state.finalizing || state.status === MatchStatus.FINISHED) return;
+    if (state.finalizing || state.status === MatchStatus.FINISHED || state.status === MatchStatus.ABORTED) return;
     state.finalizing = true;
 
     const ranking = this.buildRanking(state, endedAt);
@@ -431,9 +445,18 @@ export class MatchesSessionService implements OnModuleDestroy {
 
   private buildRanking(state: RaceState, endedAt: number): RaceRankingRow[] {
     const players = [...state.players.values()];
+    // Pick one random value per player so the sort comparator stays consistent.
+    const randomTieBreak = new Map(players.map((player) => [player.userId, Math.random()]));
     players.sort((a, b) => {
       if (a.forfeited !== b.forfeited) return a.forfeited ? 1 : -1;
-      if (a.finishedAt !== null && b.finishedAt !== null) return a.finishedAt - b.finishedAt;
+      if (a.finishedAt !== null && b.finishedAt !== null) {
+        const finishTimeDifference = a.finishedAt - b.finishedAt;
+        if (finishTimeDifference !== 0) return finishTimeDifference;
+        if (a.mistakes !== b.mistakes) return a.mistakes - b.mistakes;
+        const accuracyDifference = calculateAccuracy(b) - calculateAccuracy(a);
+        if (accuracyDifference !== 0) return accuracyDifference;
+        return randomTieBreak.get(a.userId)! - randomTieBreak.get(b.userId)!;
+      }
       if (a.finishedAt !== null) return -1;
       if (b.finishedAt !== null) return 1;
       const progressDifference = calculateProgress(state.passage, b.typed) - calculateProgress(state.passage, a.typed);
@@ -444,9 +467,7 @@ export class MatchesSessionService implements OnModuleDestroy {
     return players.map((player, index) => {
       const elapsedMs = Math.max(1, Math.min(endedAt, player.finishedAt ?? endedAt) - (state.startAt ?? endedAt));
       const elapsedMinutes = elapsedMs / 60_000;
-      const accuracy = player.correctAttempts + player.mistakes === 0
-        ? 0
-        : (player.correctAttempts / (player.correctAttempts + player.mistakes)) * 100;
+      const accuracy = calculateAccuracy(player);
       return {
         id: player.userId,
         placement: index + 1,

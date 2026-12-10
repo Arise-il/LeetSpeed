@@ -98,8 +98,10 @@ the ranking through `MatchesService.finalizeMatch` and broadcasts
 being marked as forfeited.
 
 Race input and reconnect grace timers live in memory on this backend process.
-They do not restore accepted typing after a process restart. Elo changes and
-the participant results HTTP endpoint are handled in step 5.2.
+When the service starts, active matches left by a previous process are marked
+aborted. Room matches return to the waiting state and players can start again;
+accepted typing is not restored. Elo changes and the participant results HTTP
+endpoint are handled in step 5.2.
 
 For input handling, a wrong character blocks typing until the player deletes;
 deletion clears the blocked character before removing accepted text. Backspace
@@ -114,10 +116,11 @@ separate `match:found` event. Queue state is process-local, so it is lost on
 backend restart; persisted active matches remain available through match
 snapshots. Quick Race currently uses a 60-second limit and selects from all
 stored paragraphs because the API proposal does not specify those settings.
-Race results use deterministic implementation defaults: completed players are
-ordered by finish time, unfinished players by progress, and forfeits last;
-equal progress is ordered by user ID. Confirm these ranking and forfeit rules
-against the frontend/product decision before treating them as final.
+Race results follow the frontend-confirmed ranking: completed players are
+ordered by finish time, then fewer mistakes, then higher accuracy, then random
+order. Forfeits rank last. Players who reach the deadline without finishing
+are currently ordered by progress and then user ID; this tie-break still needs
+frontend confirmation.
 
 ## Try it
 

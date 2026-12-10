@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MatchesService } from './matches.service.js';
 
 const prisma = {
-  match: { findFirst: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+  match: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   matchParticipant: { updateMany: vi.fn() },
   room: { updateMany: vi.fn() },
   roomParticipant: { updateMany: vi.fn() },
@@ -140,5 +140,63 @@ describe('MatchesService.finalizeMatch', () => {
 
     expect(finalized).toBe(false);
     expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('MatchesService.abortInterruptedMatches', () => {
+  let service: MatchesService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service = new MatchesService(prisma as unknown as PrismaService);
+  });
+
+  it('marks active matches aborted and returns their rooms to waiting', async () => {
+    const tx = {
+      match: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 500, roomId: 42 },
+          { id: 501, roomId: null },
+        ]),
+        updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+      },
+      room: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      roomParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+    const endedAt = new Date('2026-12-10T12:00:10.000Z');
+
+    const count = await service.abortInterruptedMatches(endedAt);
+
+    expect(count).toBe(2);
+    expect(tx.match.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [500, 501] }, status: { in: [MatchStatus.STARTING, MatchStatus.RACING] } },
+      data: { status: MatchStatus.ABORTED, endedAt },
+    });
+    expect(tx.room.updateMany).toHaveBeenCalledWith({
+      where: {
+        currentMatchId: { in: [500, 501] },
+        id: { in: [42] },
+        status: { in: ['STARTING', 'RACING'] },
+      },
+      data: { status: 'WAITING', currentMatchId: null },
+    });
+    expect(tx.roomParticipant.updateMany).toHaveBeenCalledWith({
+      where: { roomId: { in: [42] }, leftAt: null },
+      data: { isReady: false },
+    });
+  });
+
+  it('does not write when no matches were interrupted', async () => {
+    const tx = {
+      match: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
+      room: { updateMany: vi.fn() },
+      roomParticipant: { updateMany: vi.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+
+    await expect(service.abortInterruptedMatches(new Date())).resolves.toBe(0);
+    expect(tx.match.updateMany).not.toHaveBeenCalled();
+    expect(tx.room.updateMany).not.toHaveBeenCalled();
   });
 });
