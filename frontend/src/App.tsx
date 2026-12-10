@@ -1,5 +1,10 @@
-import { Routes, Route } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+  useNavigate,
+} from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
 import ProtectedRoutes from "./components/auth/ProtectedRoutes";
@@ -25,11 +30,13 @@ import FriendsPage from "./pages/FriendsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import GoogleCallback from "./components/auth/GoogleCallback";
 
-export default function App() {
+function TestRacePage() {
   const navigate = useNavigate();
+  return <RacePage onExit={() => navigate("/")} />;
+}
 
-  return (
-    <Routes>
+const router = createBrowserRouter(
+  createRoutesFromElements(
       <Route element={<MainLayout />}>
         {/* Public routes */}
         <Route path="/" element={<HomePage />} />
@@ -57,10 +64,13 @@ export default function App() {
         </Route>
 
         {/* to test the race page */}
-        <Route path="/race" element={<RacePage onExit={() => navigate("/")} />} />
+        <Route path="/race" element={<TestRacePage />} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-    </Routes>
- );
+  ),
+);
+
+export default function App() {
+  return <RouterProvider router={router} />;
 }
