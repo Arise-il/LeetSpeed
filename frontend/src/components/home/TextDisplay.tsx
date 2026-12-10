@@ -2,7 +2,9 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Divider } from "./PracticeSettings";
 
-const cursorBox = "rounded-[5px] outline-2 outline-[#84a98c]";
+const cursorBox =
+  "relative after:pointer-events-none after:absolute after:top-1/2 after:h-[1.3em] after:w-[calc(1ch+4px)] " +
+  "after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-[5px] after:border-2 after:border-[#84a98c]";
 
 const Word = memo(function Word({
   word,
@@ -34,20 +36,18 @@ const Word = memo(function Word({
       {[...word].map((char, j) => (
         <span
           key={j}
-          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${isActive && j === answer.length && !finished ? cursorBox : ""}`}
+          className={`${j < answer.length ? (answer[j] === char ? "text-[#b9e5bc]" : "text-[#f56f6f]") : stage === "past" ? "text-[#f56f6f] underline decoration-dotted" : ""} ${isActive && j === answer.length && !finished ? `${cursorBox} after:left-1/2` : ""}`}
         >
           {char}
         </span>
       ))}
       {[...answer.slice(word.length)].map((char, j) => (
-        <span key={`extra-${j}`} className="text-[#f56f6f]">
+        <span key={`extra-${j}`} className="text-[#f56f6f] underline decoration-dotted">
           {char}
         </span>
       ))}
       {isActive && answer.length >= word.length && !finished && (
-        <span aria-hidden="true" className="relative">
-          <span className={`pointer-events-none absolute inset-y-0 left-[5px] w-[calc(.55em-4px)] ${cursorBox}`} />
-        </span>
+        <span aria-hidden="true" className={`${cursorBox} after:left-[calc(3px+.275em)]`} />
       )}
     </span>
   );
