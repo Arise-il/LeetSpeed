@@ -60,7 +60,7 @@ export class MatchesSessionService implements OnModuleDestroy {
     return this.startedPlayersByMatch.get(matchId)?.has(userId) ?? false;
   }
 
-  async scheduleRaceStart(roomId: number, matchId: number): Promise<void> {
+  async scheduleRaceStart(roomId: number | null, matchId: number): Promise<void> {
     const match = await this.prisma.match.findFirst({
       where: { id: matchId, roomId, status: MatchStatus.STARTING },
       select: { startedAt: true },
@@ -92,17 +92,19 @@ export class MatchesSessionService implements OnModuleDestroy {
     this.startedPlayersByMatch.clear();
   }
 
-  private async transitionToRacing(roomId: number, matchId: number): Promise<void> {
+  private async transitionToRacing(roomId: number | null, matchId: number): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const roomTransition = await tx.room.updateMany({
-        where: {
-          id: roomId,
-          currentMatchId: matchId,
-          status: RoomStatus.STARTING,
-        },
-        data: { status: RoomStatus.RACING },
-      });
-      if (roomTransition.count !== 1) return;
+      if (roomId !== null) {
+        const roomTransition = await tx.room.updateMany({
+          where: {
+            id: roomId,
+            currentMatchId: matchId,
+            status: RoomStatus.STARTING,
+          },
+          data: { status: RoomStatus.RACING },
+        });
+        if (roomTransition.count !== 1) return;
+      }
 
       const matchTransition = await tx.match.updateMany({
         where: {

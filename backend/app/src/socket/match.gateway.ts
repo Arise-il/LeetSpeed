@@ -19,7 +19,33 @@ export class MatchGateway {
 
   private readonly logger = new Logger(MatchGateway.name);
 
-  async publishMatchStarting(roomId: number, matchId: number, participantIds: number[]): Promise<void> {
+  publishMatchFound(
+    players: { userId: number; queueId: string; opponent: QuickRaceOpponent }[],
+    sessionId: number,
+  ): void {
+    if (!this.server) {
+      this.logger.warn('Cannot publish match:found before the socket server is ready');
+      return;
+    }
+
+    for (const player of players) {
+      this.server.to(`user:${player.userId}`).emit('match:found', {
+        queueId: player.queueId,
+        sessionId,
+        opponent: player.opponent,
+      });
+    }
+  }
+
+  publishMatchmakingTimeout(userId: number, queueId: string): void {
+    if (!this.server) return;
+    this.server.to(`user:${userId}`).emit('matchmaking:timeout', {
+      queueId,
+      reason: 'NO_OPPONENT_FOUND',
+    });
+  }
+
+  async publishMatchStarting(roomId: number | null, matchId: number, participantIds: number[]): Promise<void> {
     await this.service.scheduleRaceStart(roomId, matchId);
 
     if (!this.server) {
@@ -107,6 +133,13 @@ export class MatchGateway {
   }
 
 }
+
+type QuickRaceOpponent = {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  eloRating: number;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -1,14 +1,18 @@
 import {
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
+  Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -19,15 +23,51 @@ import {
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/types.js';
 import { MatchesService } from './matches.service.js';
+import { QuickRaceService } from './quick-race.service.js';
 
 @ApiTags('matches')
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
-@Controller('matches')
+@Controller()
 export class MatchesController {
-  constructor(private readonly matchesService: MatchesService) {}
+  constructor(
+    private readonly matchesService: MatchesService,
+    private readonly quickRaceService: QuickRaceService,
+  ) {}
 
-  @Get(':matchId')
+  @Post('match/join')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Join or recover a Quick Race search' })
+  @ApiOkResponse({
+    description: 'The authenticated player’s searching or matched state.',
+    schema: {
+      oneOf: [
+        {
+          example: {
+            status: 'searching',
+            queueId: 'queue-123',
+            joinedAt: '2026-12-09T15:00:00.000Z',
+            expiresAt: '2026-12-09T15:02:00.000Z',
+          },
+        },
+        {
+          example: {
+            status: 'matched',
+            queueId: 'queue-123',
+            sessionId: 42,
+            opponent: { id: 15, username: 'player2', avatarUrl: null, eloRating: 1250 },
+          },
+        },
+      ],
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'A valid access token is required.' })
+  @ApiConflictResponse({ description: 'The player is in a room or no race paragraph is available.' })
+  joinQuickRace(@Req() request: AuthenticatedRequest) {
+    return this.quickRaceService.join(request.user.id);
+  }
+
+  @Get('matches/:matchId')
   @ApiOperation({ summary: 'Get a match for one of its participants' })
   @ApiParam({ name: 'matchId', type: Number, example: 500 })
   @ApiOkResponse({

@@ -16,8 +16,21 @@ the stored match into the API response.
 
 | Method | Path | Auth | Role | What it does |
 |---|---|---|---|---|
+| POST | `/api/match/join` | Bearer token | Player | Starts or recovers a Quick Race search; pairs eligible players |
 | POST | `/api/rooms/:roomId/start` | Bearer token | Room owner | Selects the room paragraph and creates a match |
 | GET | `/api/matches/:matchId` | Bearer token | Match participant | Returns match details and players |
+
+### `POST /api/match/join`
+
+Takes no request body. Returns either a `searching` response with `queueId`,
+`joinedAt`, and `expiresAt`, or a `matched` response with `queueId`,
+`sessionId`, and the opponent's public profile and Elo rating. A second join
+while searching returns the same queue state. Once paired, the service creates
+one roomless match with two participant rows in a transaction, then emits
+`match:found` to each player's private socket room.
+
+Errors: `401 UNAUTHENTICATED`, `409 ALREADY_IN_ROOM`, and
+`409 NO_PARAGRAPH_AVAILABLE`.
 
 ### `POST /api/rooms/:roomId/start`
 
@@ -40,8 +53,8 @@ the same `404 MATCH_NOT_FOUND` response as an unknown match ID.
 
 ## Data model
 
-Reads `Match`, `MatchParticipant`, and the participating users' username and
-avatar URL.
+Reads and writes `Match`, `MatchParticipant`, `RoomParticipant`, `Paragraph`,
+and the participating users' public profile and Elo fields.
 
 ## Rules
 
@@ -49,14 +62,16 @@ avatar URL.
 2. The API returns `Match.paragraphText`; it never selects a replacement paragraph.
 3. The caller identity comes only from the access token.
 4. Starting a match creates its participant rows and updates the room in one transaction.
+5. Quick Race searches are kept in memory for one backend instance and expire after 120 seconds.
+6. Quick Race pairing expands the allowed Elo difference with wait time; match creation and both participant rows commit before `match:found` is published.
 
 ## Decisions / Contract concerns
 
-After the start transaction commits, the socket gateway emits the Socket.IO event
-`match:starting` with `{ roomId, matchId }` to each connected participant. Each
-authenticated socket joins its private `user:<id>` room on connection, so unrelated
-users do not receive the event. Offline clients can fetch the stored match details
-through the lookup route when they reconnect.
+Private room starts emit `match:starting` through Socket.IO. Quick Race emits a
+separate `match:found` event. Queue state is process-local, so it is lost on
+backend restart; persisted active matches remain available through match
+snapshots. Quick Race currently uses a 60-second limit and selects from all
+stored paragraphs because the API proposal does not specify those settings.
 
 ## Try it
 
