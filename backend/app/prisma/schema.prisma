@@ -145,7 +145,7 @@ model RoomParticipant {
 
 model Match {
   id            Int         @id @default(autoincrement())
-  roomId        Int
+  roomId        Int?
   paragraphId   Int?
   paragraphText String
   maxTime       Int
@@ -154,7 +154,7 @@ model Match {
   endedAt       DateTime?
   winnerId      Int?
 
-  room           Room               @relation("RoomMatches", fields: [roomId], references: [id])
+  room           Room?              @relation("RoomMatches", fields: [roomId], references: [id])
   paragraph      Paragraph?         @relation(fields: [paragraphId], references: [id])
   currentForRoom Room?              @relation("CurrentMatch")
   participants   MatchParticipant[]
