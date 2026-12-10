@@ -374,10 +374,8 @@ Room payload (`RoomDTO`), returned by create, get, join and edit:
 `GET /matches/:id` returns the stored text and **never** picks a new one.
 - **README:** `src/matches/README.md`.
 
-#### Step 5.1b — Race engine: match WebSocket design  · Notion: part 2 of 3 · ~2h
-The contract says a separate match socket contract is still needed. **Do not invent it silently.**
-- Write `docs/MATCH_WS_PROPOSAL.md` proposing: URL and auth; the `starting → racing → finished` timeline and a countdown message; client progress messages (typed length and checksum, throttled); server-authoritative WPM and accuracy; finish and `maxTime` timeout handling; reconnection; a disconnect grace period (suggest 10 s); forfeit rules (a forfeiting player gets the last position and no Elo effect).
-- **Then stop and report** so the frontend team can approve it. Do not start 5.1c until the owner says so.
+#### Step 5.1b — Race engine: match socket contract  · Notion: part 2 of 3 · ~2h
+The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO contract. It replaces the earlier `docs/MATCH_WS_PROPOSAL.md`. Keep live progress implementation in step 5.1c.
 
 #### Step 5.1c — Race engine: live progress over sockets  · Notion: part 3 of 3 · ~5h
 - Implement the approved proposal. The server owns the clock and validates progress. When the race ends it calls `MatchesService.finalizeMatch` (step 5.2). Update step 4.1's interim "leaving mid-match" rule to match the approved forfeit behaviour.
@@ -450,12 +448,12 @@ The contract says a separate match socket contract is still needed. **Do not inv
 - [x] 3.3 Match history and leaderboard endpoints
 
 **Phase 4 — Rooms**
-- [ ] 4.1 Room REST: create, join, leave (RoomParticipant)
-- [ ] 4.2 WebSocket lobby gateway: presence and invites
+- [x] 4.1 Room REST: create, join, leave (RoomParticipant)
+- [x] 4.2 WebSocket lobby gateway: presence and invites
 
 **Phase 5 — Matches**
-- [ ] 5.1a Start match and paragraph selection
-- [ ] 5.1b Match WebSocket design proposal *(stops for frontend approval)*
+- [x] 5.1a Start match and paragraph selection
+- [x] 5.1b Match socket contract (`docs/MATCH-FLOW.md`)
 - [ ] 5.1c Live progress over sockets
 - [ ] 5.2 Persist MatchParticipant results and update Elo
 
