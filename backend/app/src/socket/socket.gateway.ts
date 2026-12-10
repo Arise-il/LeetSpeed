@@ -318,6 +318,28 @@ export class SocketGateway implements
     }
   }
 
+  async getOnlineUsersCount(): Promise<number> {
+    const sockets = await this.server.fetchSockets();
+
+    const userIds = new Set<number>();
+
+    for (const socket of sockets) {
+      const user = socket.data.user as AuthenticatedUser | undefined;
+
+      if (user && user.exp * 1000 > Date.now()) {
+        userIds.add(user.id);
+      }
+    }
+
+    return userIds.size;
+  }
+
+  disconnectUser(userId: number): void {
+    this.server
+      .in(`user:${userId}`)
+      .disconnectSockets(true);
+  }
+
   @SubscribeMessage('room:subscribe')
   async subscribeToRoom(
     @ConnectedSocket() client: Socket,

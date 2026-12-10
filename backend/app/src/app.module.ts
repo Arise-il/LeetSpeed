@@ -15,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { MatchesModule } from './matches/matches.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     MatchesModule,
     MailModule,
     ScheduleModule.forRoot(),
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],
