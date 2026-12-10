@@ -9,6 +9,10 @@ import { AuthService } from './auth.service.js';
 import { AuthGuard } from './auth.guard.js';
 import { TokenService } from './token.service.js';
 import { RoomStateModule } from '../rooms/room-state.module.js';
+import { AuthTokenService } from './auth-token.service.js';
+import { MailModule } from '../mail/mail.module.js';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { EmailRateLimitService } from './email-rate-limit.service.js';
 
 @Module({
   imports: [
@@ -17,6 +21,13 @@ import { RoomStateModule } from '../rooms/room-state.module.js';
     PrismaModule,
     PassportModule,
     RoomStateModule,
+    MailModule,
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 10,
+      },
+    ]),
   ],
   controllers: [AuthController],
   providers: [
@@ -24,7 +35,9 @@ import { RoomStateModule } from '../rooms/room-state.module.js';
     AuthGuard,
     GoogleStrategy,
     TokenService,
+    AuthTokenService,
+    EmailRateLimitService,
   ],
   exports: [AuthGuard, JwtModule, TokenService],
 })
-export class AuthModule {}
+export class AuthModule { }

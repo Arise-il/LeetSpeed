@@ -13,6 +13,8 @@ import { SocketModule } from './socket/socket.module.js';
 import { PracticeModule } from './practice/practice.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { MatchesModule } from './matches/matches.module.js';
+import { MailModule } from './mail/mail.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { MatchesModule } from './matches/matches.module.js';
     PracticeModule,
     NotificationsModule,
     MatchesModule,
+    MailModule,
+    ScheduleModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [AppService],
