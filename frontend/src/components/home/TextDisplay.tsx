@@ -181,10 +181,10 @@ const TextDisplay = memo(function TextDisplay({
         typed={typed}
         finished={status === "finished"}
       />
-      {/* Cover the typing area with results after completion or timeout. */}
+      {/* Cover the practice panel with results after completion or timeout. */}
       {status === "finished" && (
         <div
-          className="absolute inset-x-3 top-[55px] bottom-3 flex cursor-default flex-col items-center justify-center gap-4 rounded-3xl bg-[#14282cf5] text-[22px] [&_button]:rounded-[10px] [&_button]:bg-[#a9c7a6] [&_button]:px-5 [&_button]:py-[10px] [&_button]:text-[#14282c]"
+          className="absolute inset-0 flex cursor-default flex-col items-center justify-center gap-4 rounded-[inherit] bg-[#14282c] text-[22px] [&_button]:rounded-[10px] [&_button]:bg-[#a9c7a6] [&_button]:px-5 [&_button]:py-[10px] [&_button]:text-[#14282c]"
           role="status"
         >
           <strong>Practice complete</strong>
