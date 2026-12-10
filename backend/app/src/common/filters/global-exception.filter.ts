@@ -144,6 +144,7 @@ export class CatchEverythingFilter implements ExceptionFilter {
     if (status === HttpStatus.NOT_FOUND) return 'NOT_FOUND';
     if (status === HttpStatus.CONFLICT) return 'CONFLICT';
     if (status === HttpStatus.FORBIDDEN) return 'FORBIDDEN';
+    if (status === HttpStatus.TOO_MANY_REQUESTS)return 'TOO_MANY_ATTEMPTS';
     return 'HTTP_ERROR';
   }
 }
