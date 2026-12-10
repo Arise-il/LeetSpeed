@@ -5,7 +5,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MatchesService } from './matches.service.js';
 
 const prisma = {
-  match: { findFirst: vi.fn() },
+  match: { findFirst: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+  matchParticipant: { updateMany: vi.fn() },
+  room: { updateMany: vi.fn() },
+  roomParticipant: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
 };
 
 describe('MatchesService.getMatchForParticipant', () => {
@@ -74,5 +78,67 @@ describe('MatchesService.getMatchForParticipant', () => {
         error: { code: 'MATCH_NOT_FOUND', message: 'Match not found.' },
       });
     }
+  });
+});
+
+describe('MatchesService.finalizeMatch', () => {
+  let service: MatchesService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service = new MatchesService(prisma as unknown as PrismaService);
+  });
+
+  it('stores participant results and returns a room match to its lobby', async () => {
+    const tx = {
+      match: {
+        findUnique: vi.fn().mockResolvedValue({ roomId: 42 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      matchParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      room: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      roomParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+    const endedAt = new Date('2026-12-10T12:00:10.000Z');
+    const results = [
+      { userId: 7, wpm: 20, accuracy: 100, position: 1, finishedAt: endedAt },
+      { userId: 9, wpm: 12, accuracy: 75, position: 2, finishedAt: null },
+    ];
+
+    const finalized = await service.finalizeMatch(500, results, 7, endedAt);
+
+    expect(finalized).toBe(true);
+    expect(tx.match.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 500, status: { in: [MatchStatus.STARTING, MatchStatus.RACING] } },
+      data: { status: MatchStatus.FINISHED, winnerId: 7, endedAt },
+    }));
+    expect(tx.matchParticipant.updateMany).toHaveBeenCalledTimes(2);
+    expect(tx.room.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 42, currentMatchId: 500, status: { in: ['STARTING', 'RACING'] } },
+      data: { status: 'WAITING', currentMatchId: null },
+    }));
+    expect(tx.roomParticipant.updateMany).toHaveBeenCalledWith({
+      where: { roomId: 42, leftAt: null },
+      data: { isReady: false },
+    });
+  });
+
+  it('does not finalize a match that another request already finished', async () => {
+    const tx = {
+      match: {
+        findUnique: vi.fn().mockResolvedValue({ roomId: null }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      matchParticipant: { updateMany: vi.fn() },
+      room: { updateMany: vi.fn() },
+      roomParticipant: { updateMany: vi.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+
+    const finalized = await service.finalizeMatch(500, [], null, new Date());
+
+    expect(finalized).toBe(false);
+    expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
   });
 });

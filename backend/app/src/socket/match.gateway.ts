@@ -1,17 +1,20 @@
 import {
+  Ack,
   ConnectedSocket,
   MessageBody,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
+  OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { AuthenticatedUser } from '../auth/types.js';
 import { MatchesSessionService } from '../matches/matches-session.service.js';
+import type { RaceProgressAck } from '../matches/matches-session.service.js';
 
 @WebSocketGateway()
-export class MatchGateway {
+export class MatchGateway implements OnGatewayDisconnect {
   constructor(private readonly service: MatchesSessionService) { }
 
   @WebSocketServer()
@@ -59,6 +62,24 @@ export class MatchGateway {
     }
   }
 
+  publishRaceState(sessionId: number, players: { id: number; progress: number }[]): void {
+    this.server?.to(`match:${sessionId}`).emit('race:state', { sessionId, players });
+  }
+
+  publishRaceResults(sessionId: number, ranking: unknown[]): void {
+    this.server?.to(`match:${sessionId}`).emit('race:results', { sessionId, ranking });
+  }
+
+  handleDisconnect(client: Socket): void {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    const sessionId = client.data?.matchSessionId;
+    if (user && isPositiveInteger(sessionId)) {
+      void this.service.unregisterSocket(sessionId, user.id, client.id).catch((error: unknown) => {
+        this.logger.error('Could not start the match disconnect grace timer', error instanceof Error ? error.stack : undefined);
+      });
+    }
+  }
+
   @SubscribeMessage('race:started')
   async handleRaceStarted(
     @ConnectedSocket() client: Socket,
@@ -66,7 +87,7 @@ export class MatchGateway {
   ): Promise<void> {
     const user = client.data?.user as AuthenticatedUser | undefined;
     if (!user || !Number.isInteger(user.id) || user.id <= 0) {
-      client.emit('room:error', {
+      client.emit('race:error', {
         code: 'UNAUTHENTICATED',
         message: 'Authentication is required.',
       });
@@ -88,6 +109,75 @@ export class MatchGateway {
         message: 'You are not a participant in this match.',
       });
       return;
+    }
+  }
+
+  @SubscribeMessage('race:progress')
+  async handleRaceProgress(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: unknown,
+    @Ack() acknowledge: (response: RaceProgressAck) => void,
+  ): Promise<void> {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    const sessionId = isRecord(data) && isPositiveInteger(data.sessionId) ? data.sessionId : 0;
+    const acknowledgeError = (code: string, message: string) => acknowledge?.({
+      ok: false,
+      sessionId,
+      lastProcessedSequence: 0,
+      typed: '',
+      correctAttempts: 0,
+      mistakes: 0,
+      code,
+      message,
+    });
+
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) {
+      acknowledgeError('UNAUTHENTICATED', 'Authentication is required.');
+      return;
+    }
+    if (!isPositiveInteger(sessionId)) {
+      acknowledgeError('INVALID_SESSION', 'A valid sessionId is required.');
+      return;
+    }
+
+    const result = await this.service.processRaceProgress(
+      sessionId,
+      user.id,
+      isRecord(data) ? data.sequence : undefined,
+      isRecord(data) ? data.actions : undefined,
+    );
+    acknowledge?.(result);
+    if (result.ok) this.publishRaceState(sessionId, this.service.getRaceProgress(sessionId));
+  }
+
+  @SubscribeMessage('race:finish')
+  async handleRaceFinish(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: unknown,
+  ): Promise<void> {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) {
+      client.emit('race:error', {
+        code: 'UNAUTHENTICATED',
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+    if (!isRecord(data) || !isPositiveInteger(data.sessionId)) {
+      client.emit('race:error', {
+        code: 'INVALID_SESSION',
+        message: 'A valid sessionId is required.',
+      });
+      return;
+    }
+
+    const result = await this.service.finishRace(data.sessionId, user.id);
+    if (!result.ok) {
+      client.emit('race:error', {
+        sessionId: data.sessionId,
+        code: result.code,
+        message: result.message,
+      });
     }
   }
 
@@ -126,9 +216,11 @@ export class MatchGateway {
     const previousSessionId = client.data.matchSessionId;
     if (typeof previousSessionId === 'number' && previousSessionId !== sessionId) {
       await client.leave(`match:${previousSessionId}`);
+      await this.service.unregisterSocket(previousSessionId, user.id, client.id);
     }
     await client.join(`match:${sessionId}`);
     client.data.matchSessionId = sessionId;
+    await this.service.registerSocket(sessionId, user.id, client.id);
     client.emit('match:snapshot', snapshot);
   }
 

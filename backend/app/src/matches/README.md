@@ -80,6 +80,32 @@ and the participating users' public profile and Elo fields.
 5. Quick Race searches are kept in memory for one backend instance and expire after 120 seconds.
 6. Quick Race pairing expands the allowed Elo difference with wait time; match creation and both participant rows commit before `match:found` is published.
 7. Cancellation is serialized with pairing; a match that commits first takes precedence over cancellation.
+8. During a race, `MatchesSessionService` accepts ordered input batches and calculates progress and results from server-owned input state.
+
+## Live race messages
+
+The authenticated Socket.IO contract is in [`docs/MATCH-SOCKET-CONTRACT.md`](../../docs/MATCH-SOCKET-CONTRACT.md).
+After `match:sync`, the socket joins `match:<sessionId>` and receives a
+`match:snapshot`. The client sends `race:progress` batches with an increasing
+sequence number. The server validates each batch, acknowledges the accepted
+input, and broadcasts the resulting progress as `race:state`.
+
+The server owns the three-second start countdown and match deadline. A player
+can send `race:finish` only after the server has accepted the whole passage.
+When everyone finishes or forfeits, or the deadline expires, the service saves
+the ranking through `MatchesService.finalizeMatch` and broadcasts
+`race:results`. A disconnected player has ten seconds to reconnect before
+being marked as forfeited.
+
+Race input and reconnect grace timers live in memory on this backend process.
+They do not restore accepted typing after a process restart. Elo changes and
+the participant results HTTP endpoint are handled in step 5.2.
+
+For input handling, a wrong character blocks typing until the player deletes;
+deletion clears the blocked character before removing accepted text. Backspace
+removes one accepted character, and Ctrl+Backspace removes the previous word.
+Progress is the accepted passage prefix. WPM and accuracy are calculated from
+the server's accepted character and mistake counts.
 
 ## Decisions / Contract concerns
 
@@ -88,6 +114,10 @@ separate `match:found` event. Queue state is process-local, so it is lost on
 backend restart; persisted active matches remain available through match
 snapshots. Quick Race currently uses a 60-second limit and selects from all
 stored paragraphs because the API proposal does not specify those settings.
+Race results use deterministic implementation defaults: completed players are
+ordered by finish time, unfinished players by progress, and forfeits last;
+equal progress is ordered by user ID. Confirm these ranking and forfeit rules
+against the frontend/product decision before treating them as final.
 
 ## Try it
 

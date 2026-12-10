@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MatchStatus } from '../generated/prisma/enums.js';
+import { MatchesService } from './matches.service.js';
+import { MatchesSessionService } from './matches-session.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { MatchGateway } from '../socket/match.gateway.js';
+
+const prisma = {
+  match: { findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
+  room: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
+};
+
+const matchesService = { finalizeMatch: vi.fn() };
+const matchGateway = { publishRaceResults: vi.fn() };
+
+describe('MatchesSessionService race progress', () => {
+  let service: MatchesSessionService;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-10T12:00:00.000Z'));
+    vi.clearAllMocks();
+    prisma.match.findUnique.mockResolvedValue({
+      id: 500,
+      roomId: null,
+      paragraphText: 'cat',
+      maxTime: 60,
+      status: MatchStatus.RACING,
+      startedAt: new Date('2026-12-10T11:59:59.000Z'),
+      participants: [
+        { userId: 7, user: { username: 'Othman' } },
+        { userId: 9, user: { username: 'Sara' } },
+      ],
+    });
+    service = new MatchesSessionService(
+      prisma as unknown as PrismaService,
+      matchesService as unknown as MatchesService,
+      matchGateway as unknown as MatchGateway,
+    );
+  });
+
+  afterEach(() => {
+    service.onModuleDestroy();
+    vi.useRealTimers();
+  });
+
+  it('accepts only the next sequence and advances server-owned progress', async () => {
+    const outOfOrder = await service.processRaceProgress(500, 7, 2, [
+      { kind: 'type', character: 'c' },
+    ]);
+    expect(outOfOrder).toMatchObject({ ok: false, code: 'OUT_OF_ORDER_SEQUENCE', lastProcessedSequence: 0 });
+
+    const accepted = await service.processRaceProgress(500, 7, 1, [
+      { kind: 'type', character: 'c' },
+      { kind: 'type', character: 'a' },
+      { kind: 'type', character: 't' },
+    ]);
+
+    expect(accepted).toMatchObject({
+      ok: true,
+      sessionId: 500,
+      lastProcessedSequence: 1,
+      typed: 'cat',
+      correctAttempts: 3,
+      mistakes: 0,
+    });
+    expect(service.getRaceProgress(500)).toEqual([
+      { id: 7, progress: 100 },
+      { id: 9, progress: 0 },
+    ]);
+  });
+
+  it('does not change player state when the batch is malformed or rate-limited', async () => {
+    const malformed = await service.processRaceProgress(500, 7, 1, [
+      { kind: 'type', character: 'cat' },
+    ]);
+    expect(malformed).toMatchObject({ ok: false, code: 'INVALID_ACTIONS', lastProcessedSequence: 0 });
+
+    const accepted = await service.processRaceProgress(500, 7, 1, [
+      { kind: 'type', character: 'c' },
+    ]);
+    const rateLimited = await service.processRaceProgress(500, 7, 2, [
+      { kind: 'type', character: 'a' },
+    ]);
+
+    expect(accepted.ok).toBe(true);
+    expect(rateLimited).toMatchObject({ ok: false, code: 'RATE_LIMITED', typed: 'c', lastProcessedSequence: 1 });
+  });
+
+  it('refuses a finish until the server has accepted the full passage', async () => {
+    const result = await service.finishRace(500, 7);
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'INCOMPLETE_PASSAGE',
+      message: 'The server has not accepted the full passage.',
+    });
+    expect(matchesService.finalizeMatch).not.toHaveBeenCalled();
+  });
+
+  it('finalizes and publishes results when every participant has finished', async () => {
+    matchesService.finalizeMatch.mockResolvedValue(true);
+    await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+    await service.processRaceProgress(500, 9, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+
+    await service.finishRace(500, 7);
+    await service.finishRace(500, 9);
+
+    expect(matchesService.finalizeMatch).toHaveBeenCalledTimes(1);
+    expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 7, placement: 1, progress: 100 }),
+        expect.objectContaining({ id: 9, placement: 2, progress: 100 }),
+      ]),
+    );
+  });
+});

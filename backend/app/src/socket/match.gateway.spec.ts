@@ -9,6 +9,11 @@ describe('MatchGateway', () => {
   const service = {
     getMatchSnapshot: vi.fn(),
     scheduleRaceStart: vi.fn().mockResolvedValue(undefined),
+    processRaceProgress: vi.fn(),
+    getRaceProgress: vi.fn(),
+    finishRace: vi.fn(),
+    registerSocket: vi.fn(),
+    unregisterSocket: vi.fn(),
   };
 
   beforeEach(() => {
@@ -77,6 +82,56 @@ describe('MatchGateway', () => {
 
     expect(client.leave).toHaveBeenCalledWith('match:500');
     expect(client.join).toHaveBeenCalledWith('match:501');
+  });
+
+  it('acknowledges accepted progress and broadcasts the server-computed state', async () => {
+    const response = {
+      ok: true,
+      sessionId: 500,
+      lastProcessedSequence: 1,
+      typed: 'c',
+      correctAttempts: 1,
+      mistakes: 0,
+    };
+    service.processRaceProgress.mockResolvedValue(response);
+    service.getRaceProgress.mockReturnValue([{ id: 7, progress: 33.33 }, { id: 9, progress: 0 }]);
+    const client = makeClient(7);
+    const acknowledge = vi.fn();
+
+    await gateway.handleRaceProgress(
+      client,
+      { sessionId: 500, sequence: 1, actions: [{ kind: 'type', character: 'c' }] },
+      acknowledge,
+    );
+
+    expect(service.processRaceProgress).toHaveBeenCalledWith(500, 7, 1, [{ kind: 'type', character: 'c' }]);
+    expect(acknowledge).toHaveBeenCalledWith(response);
+    expect(to).toHaveBeenCalledWith('match:500');
+    expect(emit).toHaveBeenCalledWith('race:state', {
+      sessionId: 500,
+      players: [{ id: 7, progress: 33.33 }, { id: 9, progress: 0 }],
+    });
+  });
+
+  it('does not broadcast progress when the service rejects the batch', async () => {
+    service.processRaceProgress.mockResolvedValue({
+      ok: false,
+      sessionId: 500,
+      lastProcessedSequence: 0,
+      typed: '',
+      correctAttempts: 0,
+      mistakes: 0,
+      code: 'INVALID_ACTIONS',
+      message: 'Invalid actions.',
+    });
+    const client = makeClient(7);
+    const acknowledge = vi.fn();
+
+    await gateway.handleRaceProgress(client, { sessionId: 500, sequence: 1, actions: [] }, acknowledge);
+
+    expect(acknowledge).toHaveBeenCalledWith(expect.objectContaining({ ok: false, code: 'INVALID_ACTIONS' }));
+    expect(service.getRaceProgress).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith('race:state', expect.anything());
   });
 
   function makeClient(userId: number): Socket {
