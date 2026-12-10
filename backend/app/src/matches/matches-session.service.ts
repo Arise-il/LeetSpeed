@@ -2,11 +2,11 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { MatchStatus, RoomStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-interface RoomSnapshot {
-  roomId: number;
-  sessionId: number | null;
+interface MatchSnapshot {
+  sessionId: number;
+  roomId: number | null;
   selfId: number;
-  phase: 'waiting' | 'countdown' | 'running' | 'finished';
+  phase: 'countdown' | 'running' | 'finished' | 'aborted';
   passage: string | null;
   duration: number;
   serverNow: number;
@@ -118,31 +118,18 @@ export class MatchesSessionService implements OnModuleDestroy {
     });
   }
 
-  async getRoomSnapshot(roomId: number, userId: number): Promise<RoomSnapshot | null> {
-    const room = await this.prisma.room.findUnique({
-      where: { id: roomId },
+  async getMatchSnapshot(sessionId: number, userId: number): Promise<MatchSnapshot | null> {
+    const match = await this.prisma.match.findUnique({
+      where: { id: sessionId },
       select: {
         id: true,
+        roomId: true,
+        paragraphText: true,
         maxTime: true,
-        currentMatch: {
-          select: {
-            id: true,
-            paragraphText: true,
-            maxTime: true,
-            status: true,
-            startedAt: true,
-            participants: {
-              orderBy: { id: 'asc' },
-              select: {
-                userId: true,
-                user: { select: { username: true } },
-              },
-            },
-          },
-        },
+        status: true,
+        startedAt: true,
         participants: {
-          where: { leftAt: null },
-          orderBy: { joinedAt: 'asc' },
+          orderBy: { id: 'asc' },
           select: {
             userId: true,
             user: { select: { username: true } },
@@ -151,49 +138,40 @@ export class MatchesSessionService implements OnModuleDestroy {
       },
     });
 
-    if (!room) return null;
-
-    const activeRoomMember = room.participants.some(({ userId: id }) => id === userId);
-    const match = room.currentMatch;
-
-    if (match) {
-      // A room member who was not included in this match must not join its
-      // socket room or receive its passage and player state.
-      if (!match.participants.some(({ userId: id }) => id === userId)) return null;
-    } else if (!activeRoomMember) {
-      // With no current match, only current room members may sync the lobby.
-      return null;
-    }
+    if (!match || !match.participants.some(({ userId: id }) => id === userId)) return null;
 
     const serverNow = Date.now();
-    const startAt = match?.startedAt?.getTime() ?? null;
-    const endAt = startAt === null ? null : startAt + (match?.maxTime ?? 0) * 1000;
-    let phase: RoomSnapshot['phase'] = 'waiting';
+    const startAt = match.startedAt?.getTime() ?? null;
+    const endAt = startAt === null ? null : startAt + match.maxTime * 1000;
+    let phase: MatchSnapshot['phase'];
 
-    if (match?.status === MatchStatus.FINISHED) {
+    if (match.status === MatchStatus.FINISHED) {
       phase = 'finished';
-    } else if (match?.status === MatchStatus.RACING) {
+    } else if (match.status === MatchStatus.ABORTED) {
+      phase = 'aborted';
+    } else if (match.status === MatchStatus.RACING) {
       phase = 'running';
-    } else if (match?.status === MatchStatus.STARTING && startAt !== null) {
+    } else if (match.status === MatchStatus.STARTING && startAt !== null) {
       phase = serverNow < startAt ? 'countdown' : 'running';
+    } else {
+      phase = 'countdown';
     }
 
-    const participants = match?.participants ?? room.participants;
-    const snapshot: RoomSnapshot = {
-      roomId: room.id,
-      sessionId: match?.id ?? null,
+    const snapshot: MatchSnapshot = {
+      roomId: match.roomId,
+      sessionId: match.id,
       selfId: userId,
       phase,
-      passage: match?.paragraphText ?? null,
-      duration: match?.maxTime ?? room.maxTime,
+      passage: match.paragraphText,
+      duration: match.maxTime,
       serverNow,
       startAt,
       endAt,
-      players: participants.map(({ userId: id, user }) => ({
+      players: match.participants.map(({ userId: id, user }) => ({
         id,
         name: user.username,
         progress: 0,
-        hasStarted: match ? this.hasPlayerStarted(match.id, id) : false,
+        hasStarted: this.hasPlayerStarted(match.id, id),
       })),
       selfInput: {
         typed: '',

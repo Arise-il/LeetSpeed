@@ -7,7 +7,7 @@ describe('MatchGateway', () => {
   const emit = vi.fn();
   const to = vi.fn(() => ({ emit }));
   const service = {
-    getRoomSnapshot: vi.fn(),
+    getMatchSnapshot: vi.fn(),
     scheduleRaceStart: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -24,59 +24,59 @@ describe('MatchGateway', () => {
     expect(to).toHaveBeenNthCalledWith(1, 'user:7');
     expect(to).toHaveBeenNthCalledWith(2, 'user:9');
     expect(emit).toHaveBeenCalledTimes(2);
-    expect(emit).toHaveBeenNthCalledWith(1, 'match:starting', { roomId: 42, matchId: 500 });
-    expect(emit).toHaveBeenNthCalledWith(2, 'match:starting', { roomId: 42, matchId: 500 });
+    expect(emit).toHaveBeenNthCalledWith(1, 'match:starting', { sessionId: 500 });
+    expect(emit).toHaveBeenNthCalledWith(2, 'match:starting', { sessionId: 500 });
   });
 
-  it('authorizes the room before joining and sends the snapshot to the caller', async () => {
-    const snapshot = { roomId: 42, sessionId: null, selfId: 7, phase: 'waiting' };
-    service.getRoomSnapshot.mockResolvedValue(snapshot);
+  it('authorizes the match before joining and sends the snapshot to the caller', async () => {
+    const snapshot = { roomId: 42, sessionId: 500, selfId: 7, phase: 'countdown' };
+    service.getMatchSnapshot.mockResolvedValue(snapshot);
     const client = makeClient(7);
 
-    await gateway.handleSyncRoom(client, { roomId: 42 });
+    await gateway.handleSyncMatch(client, { sessionId: 500 });
 
-    expect(service.getRoomSnapshot).toHaveBeenCalledWith(42, 7);
-    expect(client.join).toHaveBeenCalledWith('room:42');
-    expect(client.emit).toHaveBeenCalledWith('room:snapshot', snapshot);
-    expect(client.data.matchRoomId).toBe(42);
+    expect(service.getMatchSnapshot).toHaveBeenCalledWith(500, 7);
+    expect(client.join).toHaveBeenCalledWith('match:500');
+    expect(client.emit).toHaveBeenCalledWith('match:snapshot', snapshot);
+    expect(client.data.matchSessionId).toBe(500);
   });
 
-  it('does not join a room when the service denies access', async () => {
-    service.getRoomSnapshot.mockResolvedValue(null);
+  it('does not join a match room when the service denies access', async () => {
+    service.getMatchSnapshot.mockResolvedValue(null);
     const client = makeClient(7);
 
-    await gateway.handleSyncRoom(client, { roomId: 42 });
+    await gateway.handleSyncMatch(client, { sessionId: 500 });
 
     expect(client.join).not.toHaveBeenCalled();
-    expect(client.emit).toHaveBeenCalledWith('room:error', {
-      code: 'NOT_ROOM_PARTICIPANT',
-      message: 'You are not a participant in this room or match.',
+    expect(client.emit).toHaveBeenCalledWith('match:error', {
+      code: 'NOT_MATCH_PARTICIPANT',
+      message: 'You are not a participant in this match.',
     });
-    expect(client.emit).not.toHaveBeenCalledWith('room:snapshot', expect.anything());
+    expect(client.emit).not.toHaveBeenCalledWith('match:snapshot', expect.anything());
   });
 
-  it('rejects malformed room IDs before calling the service', async () => {
+  it('rejects malformed session IDs before calling the service', async () => {
     const client = makeClient(7);
 
-    await gateway.handleSyncRoom(client, { roomId: '42' });
+    await gateway.handleSyncMatch(client, { sessionId: '500' });
 
-    expect(service.getRoomSnapshot).not.toHaveBeenCalled();
+    expect(service.getMatchSnapshot).not.toHaveBeenCalled();
     expect(client.join).not.toHaveBeenCalled();
-    expect(client.emit).toHaveBeenCalledWith('room:error', {
-      code: 'INVALID_ROOM_ID',
-      message: 'A valid roomId is required.',
+    expect(client.emit).toHaveBeenCalledWith('match:error', {
+      code: 'INVALID_SESSION',
+      message: 'A valid sessionId is required.',
     });
   });
 
-  it('leaves the previously synced room after authorizing a different room', async () => {
-    service.getRoomSnapshot.mockResolvedValue({ roomId: 43, sessionId: null, selfId: 7, phase: 'waiting' });
+  it('leaves the previously synced match after authorizing a different match', async () => {
+    service.getMatchSnapshot.mockResolvedValue({ roomId: null, sessionId: 501, selfId: 7, phase: 'countdown' });
     const client = makeClient(7);
-    client.data.matchRoomId = 42;
+    client.data.matchSessionId = 500;
 
-    await gateway.handleSyncRoom(client, { roomId: 43 });
+    await gateway.handleSyncMatch(client, { sessionId: 501 });
 
-    expect(client.leave).toHaveBeenCalledWith('room:42');
-    expect(client.join).toHaveBeenCalledWith('room:43');
+    expect(client.leave).toHaveBeenCalledWith('match:500');
+    expect(client.join).toHaveBeenCalledWith('match:501');
   });
 
   function makeClient(userId: number): Socket {

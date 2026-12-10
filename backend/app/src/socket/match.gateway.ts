@@ -27,7 +27,7 @@ export class MatchGateway {
       return;
     }
 
-    const payload = { roomId, matchId };
+    const payload = { sessionId: matchId };
     for (const participantId of participantIds) {
       this.server.to(`user:${participantId}`).emit('match:starting', payload);
     }
@@ -65,57 +65,45 @@ export class MatchGateway {
     }
   }
 
-  @SubscribeMessage('room:sync')
-  async handleSyncRoom(
+  @SubscribeMessage('match:sync')
+  async handleSyncMatch(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: unknown,
   ) {
     const user = client.data?.user as AuthenticatedUser | undefined;
     if (!user || !Number.isInteger(user.id) || user.id <= 0) {
-      client.emit('room:error', {
+      client.emit('match:error', {
         code: 'UNAUTHENTICATED',
         message: 'Authentication is required.',
       });
       return;
     }
 
-    if (!isRecord(data) || !isPositiveInteger(data.roomId)) {
-      client.emit('room:error', {
-        code: 'INVALID_ROOM_ID',
-        message: 'A valid roomId is required.',
+    if (!isRecord(data) || !isPositiveInteger(data.sessionId)) {
+      client.emit('match:error', {
+        code: 'INVALID_SESSION',
+        message: 'A valid sessionId is required.',
       });
       return;
     }
 
-    const roomId = data.roomId;
-    const snapshot = await this.service.getRoomSnapshot(roomId, user.id);
+    const sessionId = data.sessionId;
+    const snapshot = await this.service.getMatchSnapshot(sessionId, user.id);
     if (!snapshot) {
-      client.emit('room:error', {
-        code: 'NOT_ROOM_PARTICIPANT',
-        message: 'You are not a participant in this room or match.',
+      client.emit('match:error', {
+        code: 'NOT_MATCH_PARTICIPANT',
+        message: 'You are not a participant in this match.',
       });
       return;
     }
 
-    const previousRoomId = client.data.matchRoomId;
-    if (typeof previousRoomId === 'number' && previousRoomId !== roomId) {
-      await client.leave(`room:${previousRoomId}`);
+    const previousSessionId = client.data.matchSessionId;
+    if (typeof previousSessionId === 'number' && previousSessionId !== sessionId) {
+      await client.leave(`match:${previousSessionId}`);
     }
-    await client.join(`room:${roomId}`);
-    client.data.matchRoomId = roomId;
-    client.emit('room:snapshot', snapshot);
-  }
-
-
-  @SubscribeMessage('match:test')
-  handleJoinMatch(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { matchId: string },
-  ): void {
-    const user: AuthenticatedUser = client.data.user;
-
-    client.join(`match:${data.matchId}`);
-    this.logger.log(`User ${user.id} test match ${data.matchId}`);
+    await client.join(`match:${sessionId}`);
+    client.data.matchSessionId = sessionId;
+    client.emit('match:snapshot', snapshot);
   }
 
 }
