@@ -88,7 +88,7 @@ const TypingArea = memo(function TypingArea({
   }, [index, typed, start, words]);
   return (
     <div
-      className="relative h-[clamp(112px,22dvh,192px)] overflow-auto text-[clamp(24px,2.1vw,36px)] leading-[1.8] text-[#898989] [overflow-wrap:anywhere] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] max-[900px]:h-[clamp(112px,22dvh,180px)] max-[900px]:text-[28px] max-[900px]:leading-[70px] max-[520px]:h-[180px] max-[520px]:text-2xl max-[520px]:leading-[58px]"
+      className="relative h-[clamp(112px,22dvh,192px)] overflow-auto text-[clamp(24px,2.1vw,36px)] leading-[1.8] text-[#898989] [overflow-wrap:anywhere] [font-family:'Intel_One_Mono',ui-monospace,'Courier_New',monospace] max-[900px]:h-[clamp(112px,22dvh,180px)] max-[900px]:text-[28px] max-[900px]:leading-[70px] max-[520px]:h-[180px] max-[520px]:text-2xl max-[520px]:leading-[58px]"
       ref={viewportRef}
     >
       {visible.map((word, offset) => {

@@ -20,11 +20,6 @@ import calendarIcon from "../assets/profile/calendar.svg";
 import globalRankIcon from "../assets/profile/global-rank.svg";
 import recentActivityIcon from "../assets/profile/recent-activity.svg";
 
-const scrollbarStyle = {
-  scrollbarWidth: "thin" as const,
-  scrollbarColor: "#A9C7A6 #1D3438",
-};
-
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString("en-US", {
     month: "short",
@@ -148,7 +143,6 @@ function ProfileView({ userId }: { userId?: number }) {
   return (
     <div
       className="h-full min-h-0 min-w-0 w-full overflow-y-auto"
-      style={scrollbarStyle}
     >
       <div className="mx-auto flex min-h-full w-full max-w-[1366px] flex-col gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
         {backToFriends}
@@ -311,7 +305,6 @@ function ProfileView({ userId }: { userId?: number }) {
                 role="region"
                 aria-label="Recent game results"
                 className="absolute inset-0 overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-[#A9C7A6]"
-                style={scrollbarStyle}
               >
                 <table className="w-full min-w-[640px] text-left text-sm text-white xl:text-base">
                   <thead className="sticky top-0 z-10 bg-[#1D3438] text-[#898989]">

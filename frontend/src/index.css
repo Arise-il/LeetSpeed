@@ -15,3 +15,13 @@
   --color-nav-foreground: #d8e5cf;
   --color-surface: #1d3438;
 }
+
+@layer base {
+  :root {
+    scrollbar-color: var(--color-primary) var(--color-surface);
+  }
+
+  * {
+    scrollbar-width: thin;
+  }
+}

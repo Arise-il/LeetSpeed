@@ -87,10 +87,6 @@ export default function LeaderboardPage() {
           aria-busy={loading}
           tabIndex={0}
           className="isolate mt-2 min-h-0 w-full flex-1 overflow-auto"
-          style={{
-            scrollbarWidth: "thin",
-            scrollbarColor: "#A9C7A6 #1D3438",
-          }}
         >
           <table className="w-full min-w-[540px] table-fixed border-separate border-spacing-0">
             {/* Describe the table for screen readers */}
