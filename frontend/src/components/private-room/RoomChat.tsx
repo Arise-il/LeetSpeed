@@ -1,14 +1,23 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronDown, MessageCircle, Send } from "lucide-react";
+import { socket } from "../../services/socket";
 
 type ChatMessage = {
-  sender: string;
+  id: string;
+  roomId: number;
+  senderId: number;
+  senderName: string;
   text: string;
-  incoming?: boolean;
+  sentAt: string;
 };
 
-export default function RoomChat() {
+type ChatSendAck = { ok: true } | { ok: false; code: string; message: string };
+
+export default function RoomChat({ roomId, currentUserId }: {
+  roomId: number;
+  currentUserId: number;
+}) {
   const panelId = useId();
   const [chat, setChat] = useState({
     open: false,
@@ -16,44 +25,58 @@ export default function RoomChat() {
     messages: [] as ChatMessage[],
   });
   const [draft, setDraft] = useState("");
-  const replyTimer = useRef<number | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const historyRef = useRef<HTMLDivElement>(null);
   const { open, unread, messages } = chat;
 
   useEffect(() => {
+    function receiveMessage(message: ChatMessage) {
+      if (message.roomId !== roomId) return;
+
+      setChat((current) => ({
+        ...current,
+        unread: current.unread + Number(!current.open && message.senderId !== currentUserId),
+        messages: [...current.messages, message],
+      }));
+    }
+
+    socket.on("room:chat:message", receiveMessage);
     return () => {
-      if (replyTimer.current !== null) window.clearTimeout(replyTimer.current);
+      socket.off("room:chat:message", receiveMessage);
     };
-  }, []);
+  }, [roomId, currentUserId]);
 
   useEffect(() => {
     const history = historyRef.current;
     if (open && history) history.scrollTop = history.scrollHeight;
   }, [open, messages]);
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sendingRef.current) return;
+    if (!socket.connected) {
+      setSendError("Chat is disconnected. Try again when the room reconnects.");
+      return;
+    }
 
-    setChat((current) => ({
-      ...current,
-      messages: [...current.messages, { sender: "You", text }],
-    }));
-    setDraft("");
-
-    // Send one simulated reply so the unread badge can be tried without a chat service.
-    if (replyTimer.current === null) {
-      replyTimer.current = window.setTimeout(() => {
-        setChat((current) => ({
-          ...current,
-          unread: current.open ? 0 : current.unread + 1,
-          messages: [
-            ...current.messages,
-            { sender: "Demo player", text: "Hey! Ready to race?", incoming: true },
-          ],
-        }));
-      }, 3500);
+    sendingRef.current = true;
+    setSending(true);
+    setSendError(null);
+    try {
+      const result: ChatSendAck = await socket.timeout(5000).emitWithAck("room:chat:send", { roomId, text });
+      if (result.ok) {
+        setDraft((current) => current.trim() === text ? "" : current);
+      } else {
+        setSendError(result.message);
+      }
+    } catch {
+      setSendError("Message delivery couldn't be confirmed.");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
     }
   }
 
@@ -91,9 +114,6 @@ export default function RoomChat() {
         className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
         <div className="min-h-0 overflow-hidden">
-          <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-            Chat preview · Try sending a message for a demo reply.
-          </p>
           <div
             ref={historyRef}
             role="log"
@@ -104,19 +124,23 @@ export default function RoomChat() {
               <p className="text-sm text-muted-foreground">No messages yet.</p>
             ) : (
               <ul className="space-y-3">
-                {messages.map((message, index) => (
-                  <li key={index} className={`flex flex-col ${message.incoming ? "items-start" : "items-end"}`}>
-                    <span className="mb-1 text-xs text-muted-foreground">{message.sender}</span>
-                    <p className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${message.incoming ? "bg-surface text-foreground" : "bg-brand text-primary-foreground"}`}>
-                      {message.text}
-                    </p>
-                  </li>
-                ))}
+                {messages.map((message) => {
+                  const own = message.senderId === currentUserId;
+                  return (
+                    <li key={message.id} className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
+                      <span className="mb-1 text-xs text-muted-foreground">{own ? "You" : message.senderName}</span>
+                      <p className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${own ? "bg-brand text-primary-foreground" : "bg-surface text-foreground"}`}>
+                        {message.text}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
 
-          <form onSubmit={sendMessage} className="flex gap-2 p-3">
+          {sendError && <p role="alert" className="px-3 pt-2 text-xs text-red-300">{sendError}</p>}
+          <form onSubmit={sendMessage} aria-busy={sending} className="flex gap-2 p-3">
             <input
               aria-label="Message"
               placeholder="Type a message…"
@@ -128,7 +152,7 @@ export default function RoomChat() {
             <button
               type="submit"
               aria-label="Send message"
-              disabled={!draft.trim()}
+              disabled={sending || !draft.trim()}
               className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand text-primary-foreground hover:enabled:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
             >
               <Send size={17} aria-hidden="true" />

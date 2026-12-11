@@ -742,7 +742,9 @@ export default function RoomPage() {
         )}
       </div>
 
-      <RoomChat key={room.roomId} />
+      {currentUserId !== null && (
+        <RoomChat key={`${room.roomId}:${currentUserId}`} roomId={room.roomId} currentUserId={currentUserId} />
+      )}
 
       {/* Invite Friends modal — based on the Figma Private Race design. */}
       {showInvite && (
