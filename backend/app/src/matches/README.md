@@ -110,11 +110,12 @@ the ranking through `MatchesService.finalizeMatch` and broadcasts
 being marked as forfeited.
 
 An authenticated participant can send `race:leave` with a `sessionId` to
-forfeit immediately. The match ends, the best non-forfeiting participant wins,
-and final results are broadcast. The socket's authenticated user determines
-who leaves; a payload `playerId` is ignored. Leaving a room match does not leave
-the room lobby, so the player must use the room leave endpoint before joining a
-different room.
+forfeit. The socket's authenticated user determines who leaves; a payload
+`playerId` is ignored. In a Quick Race, the match ends immediately and the best
+non-forfeiting participant wins. In a room match, remaining players continue
+until they all finish or the deadline expires. The room then returns to
+`waiting`; leaving the match does not leave the room lobby, so the player must
+use the room leave endpoint before joining a different room.
 
 Race input and reconnect grace timers live in memory on this backend process.
 When the service starts, active matches left by a previous process are marked

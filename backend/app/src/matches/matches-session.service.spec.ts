@@ -125,6 +125,39 @@ describe('MatchesSessionService race progress', () => {
     expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(500, expect.any(Array));
   });
 
+  it('keeps a room match active after a player leaves until the others finish or time expires', async () => {
+    prisma.match.findUnique.mockResolvedValue({
+      id: 500,
+      roomId: 42,
+      paragraphText: 'cat',
+      maxTime: 60,
+      status: MatchStatus.RACING,
+      startedAt: new Date('2026-12-10T11:59:59.000Z'),
+      participants: [
+        { userId: 7, user: { username: 'Othman' } },
+        { userId: 9, user: { username: 'Sara' } },
+      ],
+    });
+    matchesService.finalizeMatch.mockResolvedValue(true);
+
+    const result = await service.leaveRace(500, 7);
+
+    expect(result).toEqual({ ok: true });
+    expect(matchesService.finalizeMatch).not.toHaveBeenCalled();
+    expect(await service.getMatchSnapshot(500, 9)).toMatchObject({
+      phase: 'running',
+      roomId: 42,
+      players: [
+        { id: 7, progress: 0 },
+        { id: 9, progress: 0 },
+      ],
+    });
+
+    await vi.advanceTimersByTimeAsync(59_000);
+
+    expect(matchesService.finalizeMatch).toHaveBeenCalledTimes(1);
+  });
+
   it('awards a Quick Race to the finisher when the opponent is unfinished at the deadline', async () => {
     matchesService.finalizeMatch.mockResolvedValue(true);
     await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
