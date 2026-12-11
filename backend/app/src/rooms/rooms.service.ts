@@ -6,6 +6,7 @@ import {
   MatchStatus,
   ParagraphMode,
   RoomStatus,
+  Difficulty,
 } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -24,7 +25,42 @@ export class RoomsService {
     private readonly roomLockService: RoomLockService,
   ) { }
 
-  // Create a new room
+  private async getRandomParagraph(
+    difficulty: Difficulty,
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
+
+    const where = { difficulty };
+
+    const count = await tx.paragraph.count({ where });
+
+    if (count === 0) {
+      throw new AppException(
+        404,
+        'PARAGRAPH_NOT_FOUND',
+        'No paragraphs available for this difficulty.',
+      );
+    }
+
+    const paragraph = await tx.paragraph.findFirst({
+      where,
+      orderBy: { id: 'asc' },
+      skip: Math.floor(Math.random() * count),
+      select: {
+        text: true,
+      },
+    });
+
+    if (!paragraph) {
+      throw new AppException(
+        404,
+        'PARAGRAPH_NOT_FOUND',
+        'No paragraph found.',
+      );
+    }
+
+    return paragraph.text;
+  }
 
   async create(createRoomDto: CreateRoomDto, id: number) {
     const result = await this.prisma.$transaction(async (tx) => {
@@ -52,6 +88,22 @@ export class RoomsService {
         throw new AppException(400, 'ALREADY_IN_ROOM', `User is already in a room.`);
       }
 
+      const paragraph =
+        createRoomDto.paragraphMode === ParagraphMode.CUSTOM
+          ? createRoomDto.paragraph
+          : await this.getRandomParagraph(
+            createRoomDto.difficulty,
+            tx,
+          );
+
+      if (!paragraph?.trim()) {
+        throw new AppException(
+          400,
+          'INVALID_PARAGRAPH',
+          'A paragraph is required.',
+        );
+      }
+
       const room = await tx.room.create({
         data: {
           roomCode,
@@ -60,7 +112,7 @@ export class RoomsService {
           paragraphMode: createRoomDto.paragraphMode,
           maxTime: createRoomDto.maxTime,
           maxPlayers: createRoomDto.maxPlayers,
-          customParagraph: createRoomDto.paragraph || generateRandomParagraph(createRoomDto.difficulty),
+          customParagraph: paragraph,
           status: RoomStatus.WAITING,
         },
       });
@@ -333,60 +385,129 @@ export class RoomsService {
 
   // Edit room details if the user is the owner of the room
 
-  async edit(id: number, updateRoomDto: UpdateRoomDto, userId: number) {
+  async edit(
+    id: number,
+    updateRoomDto: UpdateRoomDto,
+    userId: number,
+  ) {
     return await this.roomLockService.runExclusive(id, async () => {
 
-      const room = await this.prisma.room.findUnique({
-        where: { id: id },
-      });
+      const result = await this.prisma.$transaction(async (tx) => {
 
-      if (!room) {
-        throw new AppException(404, 'ROOM_NOT_FOUND', `Room not found.`);
-      }
+        const room = await tx.room.findUnique({
+          where: { id },
+        });
 
-      if (room.ownerId !== userId) {
-        throw new AppException(403, 'FORBIDDEN', `User is not the owner of the room.`);
-      }
+        if (!room) {
+          throw new AppException(
+            404,
+            'ROOM_NOT_FOUND',
+            'Room not found.',
+          );
+        }
 
-      if (room.status !== RoomStatus.WAITING) {
-        throw new AppException(
-          409,
-          'ROOM_NOT_EDITABLE',
-          `Room configuration can only be changed while waiting.`,
-        );
-      }
+        if (room.ownerId !== userId) {
+          throw new AppException(
+            403,
+            'FORBIDDEN',
+            'User is not the owner of the room.',
+          );
+        }
 
-      if (updateRoomDto.maxPlayers !== undefined) {
-        const participantCount = await this.prisma.roomParticipant.count({
+        if (room.status !== RoomStatus.WAITING) {
+          throw new AppException(
+            409,
+            'ROOM_NOT_EDITABLE',
+            'Room configuration can only be changed while waiting.',
+          );
+        }
+
+        if (updateRoomDto.maxPlayers !== undefined) {
+          const participantCount = await tx.roomParticipant.count({
+            where: {
+              roomId: room.id,
+            },
+          });
+
+          if (updateRoomDto.maxPlayers < participantCount) {
+            throw new AppException(
+              409,
+              'INVALID_ROOM_CAPACITY',
+              'Maximum players cannot be lower than the current participant count.',
+            );
+          }
+        }
+
+        const difficulty =
+          updateRoomDto.difficulty ?? room.difficulty;
+
+        const paragraphMode =
+          updateRoomDto.paragraphMode ?? room.paragraphMode;
+
+        let paragraph = room.customParagraph;
+
+        if (paragraphMode === ParagraphMode.RANDOM) {
+
+          if (difficulty === null || difficulty === undefined) {
+            throw new AppException(
+              400,
+              'DIFFICULTY_REQUIRED',
+              'Difficulty is required for random paragraph mode.',
+            );
+          }
+
+          if (
+            difficulty !== room.difficulty ||
+            paragraphMode !== room.paragraphMode ||
+            !paragraph?.trim()
+          ) {
+            paragraph = await this.getRandomParagraph(
+              difficulty,
+              tx,
+            );
+          }
+
+        }
+        else if (paragraphMode === ParagraphMode.CUSTOM) {
+
+          if (updateRoomDto.paragraph !== undefined) {
+            paragraph = updateRoomDto.paragraph;
+          } else if (room.paragraphMode !== ParagraphMode.CUSTOM) {
+            paragraph = null;
+          }
+
+          if (!paragraph?.trim()) {
+            throw new AppException(
+              400,
+              'INVALID_PARAGRAPH',
+              'A custom paragraph is required.',
+            );
+          }
+        }
+
+        const updatedRoom = await tx.room.update({
           where: {
-            roomId: room.id,
+            id: room.id,
+          },
+          data: {
+            difficulty,
+            paragraphMode,
+            maxTime: updateRoomDto.maxTime,
+            maxPlayers: updateRoomDto.maxPlayers,
+            customParagraph: paragraph,
           },
         });
 
-        if (updateRoomDto.maxPlayers < participantCount) {
-          throw new AppException(
-            409,
-            'INVALID_ROOM_CAPACITY',
-            `Maximum players cannot be lower than the current participant count.`,
-          );
-        }
-      }
+        return await this.findOne(updatedRoom.id, tx);
 
-      const updatedRoom = await this.prisma.room.update({
-        where: { id: room.id },
-        data: {
-          difficulty: updateRoomDto?.difficulty,
-          paragraphMode: updateRoomDto.paragraphMode,
-          maxTime: updateRoomDto.maxTime,
-          maxPlayers: updateRoomDto.maxPlayers,
-          customParagraph: updateRoomDto.paragraph,
-        },
+      }, {
+        isolationLevel:
+          Prisma.TransactionIsolationLevel.Serializable,
       });
 
-      await this.socketGateway.emitRoomState(updatedRoom.id);
+      await this.socketGateway.emitRoomState(result.roomId);
 
-      return await this.findOne(updatedRoom.id);
-
+      return result;
     });
   }
 
@@ -631,21 +752,21 @@ export class RoomsService {
         }
 
         const match = await tx.match.create({
-        data: {
-          roomId: id,
-          paragraphId,
-          paragraphText,
-          maxTime: room.maxTime,
-          startedAt: new Date(Date.now() + 3000),
-          status: MatchStatus.STARTING,
-          participants: {
-            create: participants.map(({ userId: participantId }) => ({
-              userId: participantId,
-            })),
+          data: {
+            roomId: id,
+            paragraphId,
+            paragraphText,
+            maxTime: room.maxTime,
+            startedAt: new Date(Date.now() + 3000),
+            status: MatchStatus.STARTING,
+            participants: {
+              create: participants.map(({ userId: participantId }) => ({
+                userId: participantId,
+              })),
+            },
           },
-        },
-        select: { id: true },
-       });
+          select: { id: true },
+        });
 
         // The conditional transition makes concurrent start requests single-winner.
         const transition = await tx.room.updateMany({
@@ -667,9 +788,9 @@ export class RoomsService {
             name: participant.user.username,
           })),
         };
-        }, {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        });
+      }, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
 
       await this.socketGateway.emitRoomState(result.roomId);
 
@@ -678,11 +799,11 @@ export class RoomsService {
         result.matchId,
       );
 
-    await this.matchGateway.publishMatchStarting(
-      result.roomId,
-      result.matchId,
-      result.players.map((player) => player.id),
-    );
+      await this.matchGateway.publishMatchStarting(
+        result.roomId,
+        result.matchId,
+        result.players.map((player) => player.id),
+      );
 
       return result;
 
@@ -694,17 +815,4 @@ export class RoomsService {
 function generateRoomCode() {
   let roomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
   return roomCode;
-}
-
-function generateRandomParagraph(difficulty: string): any {
-  switch (difficulty) {
-    case 'EASY':
-      return 'The quick brown fox jumps over the lazy dog.';
-    case 'MEDIUM':
-      return 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
-    case 'HARD':
-      return 'In a village of La Mancha, the name of which I have no desire to call to mind, there lived not long since one of those gentlemen that keep a lance in the lance-rack, an old buckler, a lean hack, and a greyhound for coursing.';
-    default:
-      return 'The quick brown fox jumps over the lazy dog.';
-  }
 }
