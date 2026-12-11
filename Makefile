@@ -84,6 +84,7 @@ fclean:
 
 # ================== HELP ==================== #
 
+
 help:
 	@printf "\n$(CYAN)========== FT_TRANSCENDENCE ==========$(RESET)\n\n"
 	@printf "$(GREEN)make          $(RESET) Build and start services\n"
