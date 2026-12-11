@@ -8,14 +8,17 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
+import { forwardRef, Inject, Logger } from '@nestjs/common';
 import { AuthenticatedUser } from '../auth/types.js';
 import { MatchesSessionService } from '../matches/matches-session.service.js';
 import type { RaceProgressAck } from '../matches/matches-session.service.js';
 
 @WebSocketGateway()
 export class MatchGateway implements OnGatewayDisconnect {
-  constructor(private readonly service: MatchesSessionService) { }
+  constructor(
+    @Inject(forwardRef(() => MatchesSessionService))
+    private readonly service: MatchesSessionService,
+  ) { }
 
   @WebSocketServer()
   server: Server;
