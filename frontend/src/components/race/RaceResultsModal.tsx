@@ -76,6 +76,7 @@ export default function RaceResultsModal({
         </table>
       </div>
       <button
+        type="button"
         autoFocus
         onClick={onExit}
         onKeyDown={(e) => {
@@ -84,9 +85,9 @@ export default function RaceResultsModal({
             e.stopPropagation();
           }
         }}
-        className="mt-6 w-full cursor-pointer rounded-[14px] bg-[#bae4b6] px-6 py-3 font-bold text-[#14282c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#bae4b6]"
+        className="mt-6 min-w-[130px] cursor-pointer rounded-[14px] bg-[#354f52] px-6 py-3 font-bold transition-colors hover:bg-[#466569] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#bae4b6]"
       >
-        Exit race
+        Exit Race
       </button>
     </dialog>
   );

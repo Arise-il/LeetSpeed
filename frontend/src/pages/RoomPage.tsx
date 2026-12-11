@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useLocation, useParams, useNavigate } from "react-router-dom";
 import {
   Check,
   CircleAlert,
@@ -51,6 +51,8 @@ function getRoomErrorMessage(error: unknown, fallback: string): string {
 
 export default function RoomPage() {
   const { roomId } = useParams();
+  const location = useLocation();
+  const exitedMatchId = (location.state as { exitedMatchId?: number } | null)?.exitedMatchId;
   const { showToast } = useToast();
 
   const { user, authLoading, userLoading } = useAuth();
@@ -99,13 +101,14 @@ export default function RoomPage() {
 
   // Both HTTP and Socket.IO can deliver the same matchId to the host.
   const navigateToMatch = useCallback((matchId: number) => {
-    if (!Number.isSafeInteger(matchId) || matchId <= 0 || matchNavigationRef.current) {
+    // Stay in the room if the active match is the one the player just left.
+    if (!Number.isSafeInteger(matchId) || matchId <= 0 || matchId === exitedMatchId || matchNavigationRef.current) {
       return;
     }
 
     matchNavigationRef.current = true;
-    navigate(`/match/${matchId}`, { replace: true });
-  }, [navigate]);
+    navigate(`/match/${matchId}`, { replace: true, state: { roomId: Number(roomId) } });
+  }, [exitedMatchId, navigate, roomId]);
 
   // Start room updates only after the initial room has loaded.
   // The server sends a fresh snapshot after each successful subscription.

@@ -46,11 +46,15 @@ function matchResultPlayers(ranking: MatchRank[], selfId: number, names: Map<num
   }));
 }
 
-export function useSocketRace(sessionId: number): RaceViewState & { aborted: boolean } {
+export function useSocketRace(sessionId: number): RaceViewState & {
+  aborted: boolean;
+  roomId: number | null | undefined;
+  leaveRace: () => void;
+} {
   const [view, setView] = useState<{
     snapshot: MatchSnapshot | null; input: MatchInput; now: number; error: string; ready: boolean;
   }>({ snapshot: null, input: emptyInput, now: 0, error: "", ready: false });
-  const controls = useRef({ retry() {}, changeText(_value: string, _deleteWord?: boolean) {} });
+  const controls = useRef({ retry() {}, changeText(_value: string, _deleteWord?: boolean) {}, leaveRace() {} });
 
   useEffect(() => {
     let snapshot: MatchSnapshot | null = null;
@@ -224,7 +228,12 @@ export function useSocketRace(sessionId: number): RaceViewState & { aborted: boo
       publish();
     }
 
-    controls.current = { retry: sync, changeText };
+    function leaveRace() {
+      if (!snapshot || (snapshot.phase !== "countdown" && snapshot.phase !== "running") || now() >= snapshot.endAt) return;
+      socket.emit("race:leave", { sessionId, playerId: snapshot.selfId });
+    }
+
+    controls.current = { retry: sync, changeText, leaveRace };
     socket.on("connect", sync);
     socket.on("disconnect", onDisconnect);
     socket.on("match:snapshot", onSnapshot);
@@ -276,9 +285,11 @@ export function useSocketRace(sessionId: number): RaceViewState & { aborted: boo
   const textComplete = !!text && text === input.typed;
 
   return {
+    roomId: snapshot?.roomId,
     room: snapshot && text ? { selfId, settings: { text } } : null,
     error, retry: () => controls.current.retry(),
     changeText: (value, deleteWord) => controls.current.changeText(value, deleteWord),
+    leaveRace: () => controls.current.leaveRace(),
     waiting: false, started, ended, aborted, remaining,
     countdown: !started && Number.isFinite(start) ? Math.ceil((start - now) / 1000) : null,
     inputLocked: !ready || textComplete, typed: input.typed, blocked, textComplete,
