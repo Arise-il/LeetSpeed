@@ -9,6 +9,7 @@ function ActiveMatch({ sessionId }: { sessionId: number }) {
   const entryRoomId = (location.state as { roomId?: number } | null)?.roomId;
   const roomId = race.roomId === undefined ? entryRoomId : race.roomId;
   const onExit = () => {
+    race.leaveRace();
     if (roomId != null) {
       navigate(`/room/${roomId}`, { replace: true, state: { exitedMatchId: sessionId } });
     } else {
