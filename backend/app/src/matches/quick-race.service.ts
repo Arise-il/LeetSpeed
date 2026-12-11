@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MatchGateway } from '../socket/match.gateway.js';
 
 const SEARCH_DURATION_MS = 120_000;
-const COUNTDOWN_MS = 3_000;
+const COUNTDOWN_MS = 6_000;
 const QUICK_RACE_MAX_TIME_SECONDS = 60;
 
 type PlayerSummary = {
