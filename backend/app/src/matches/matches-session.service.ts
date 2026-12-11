@@ -84,6 +84,10 @@ interface MatchSnapshot {
   ranking: RaceRankingRow[] | null;
 }
 
+interface MatchGatewayPublisher {
+  publishRaceResults(sessionId: number, ranking: unknown[]): void;
+}
+
 @Injectable()
 export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MatchesSessionService.name);
@@ -95,7 +99,7 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly matchesService: MatchesService,
     @Inject(forwardRef(() => MatchGateway))
-    private readonly matchGateway: MatchGateway,
+    private readonly matchGateway: MatchGatewayPublisher,
   ) {}
 
   async onModuleInit(): Promise<void> {
