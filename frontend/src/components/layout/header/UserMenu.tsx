@@ -4,11 +4,12 @@ import {
   ChevronDown,
   CircleUserRound,
   LogOut,
-  Settings,
+  LayoutDashboard,
   Users,
 } from "lucide-react";
 
 import UserAvatar from "../../ui/UserAvatar";
+import { useAuth } from "../../../context/AuthContext";
 
 export type HeaderUser = {
   name: string;
@@ -22,6 +23,7 @@ type UserMenuProps = {
 };
 
 export default function UserMenu({ user, onSignOut }: UserMenuProps) {
+  const { isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -102,14 +104,16 @@ export default function UserMenu({ user, onSignOut }: UserMenuProps) {
             Friends
           </Link>
 
-          <Link
-            to="/settings"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-3 rounded-xl p-3 text-foreground hover:bg-accent"
-          >
-            <Settings size={19} />
-            Settings
-          </Link>
+          {isAdmin && (
+            <Link
+              to="/admin"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 rounded-xl p-3 text-primary hover:bg-accent"
+            >
+              <LayoutDashboard size={19} />
+              Admin Dashboard
+            </Link>
+          )}
 
           <div className="my-2 border-t border-border" />
 
