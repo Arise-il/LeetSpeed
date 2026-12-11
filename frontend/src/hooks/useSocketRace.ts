@@ -46,7 +46,10 @@ function matchResultPlayers(ranking: MatchRank[], selfId: number, names: Map<num
   }));
 }
 
-export function useSocketRace(sessionId: number): RaceViewState & { aborted: boolean } {
+export function useSocketRace(sessionId: number): RaceViewState & {
+  aborted: boolean;
+  roomId: number | null | undefined;
+} {
   const [view, setView] = useState<{
     snapshot: MatchSnapshot | null; input: MatchInput; now: number; error: string; ready: boolean;
   }>({ snapshot: null, input: emptyInput, now: 0, error: "", ready: false });
@@ -276,6 +279,7 @@ export function useSocketRace(sessionId: number): RaceViewState & { aborted: boo
   const textComplete = !!text && text === input.typed;
 
   return {
+    roomId: snapshot?.roomId,
     room: snapshot && text ? { selfId, settings: { text } } : null,
     error, retry: () => controls.current.retry(),
     changeText: (value, deleteWord) => controls.current.changeText(value, deleteWord),
