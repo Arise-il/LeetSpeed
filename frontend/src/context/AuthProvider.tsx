@@ -7,6 +7,7 @@ import { ApiError } from "../services/apiError";
 import { socket, connectSocket, disconnectSocket } from "../services/socket";
 import type { User } from "../types/auth";
 import { useToast } from "../hooks/useToast";
+import { isAdminToken } from "../utils/jwt";
 
 type AuthProviderProps = { children: ReactNode };
 type NoticeKind = "connection" | "session";
@@ -14,6 +15,7 @@ type ActiveNotice = { id: number; message: string };
 
 export default function AuthProvider({ children }: AuthProviderProps) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const isAdmin = isAdminToken(accessToken);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [userLoading, setUserLoading] = useState(false);
@@ -299,7 +301,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider value={{
-      accessToken, user, authLoading, userLoading, login, logout,
+      accessToken, user, authLoading, userLoading, isAdmin, login, logout,
     }}>
       {children}
     </AuthContext.Provider>
