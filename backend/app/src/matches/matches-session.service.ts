@@ -419,13 +419,17 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
         finishedAt: player.finishedAt === null ? null : new Date(player.finishedAt),
       };
     });
-    const winner = ranking.find((row) => state.players.get(row.id)?.finishedAt !== null);
+    // An unfinished player loses to a finisher. If nobody finishes, the race
+    // has no winner and does not change Elo, even when one player forfeited.
+    const winner = ranking
+      .map((row) => state.players.get(row.id)!)
+      .find((player) => player.finishedAt !== null);
 
     try {
       const saved = await this.matchesService.finalizeMatch(
         state.sessionId,
         results,
-        winner?.id ?? null,
+        winner?.userId ?? null,
         new Date(endedAt),
       );
       if (!saved) {

@@ -252,8 +252,22 @@ progress, then user ID. This fallback order is confirmed by the team.
 
 ## Rating proposal
 
-Quick Races are proposed to be rated. Private room matches remain unrated by
-default, consistent with `ELO_PRIVATE_MATCHES=false`. The server determines
-whether a match is rated when it creates the match; clients do not submit or
-choose that value. Confirm this policy with the frontend/product team before
-the result contract is treated as final.
+Quick Races change Elo. Room matches never change Elo. The server determines
+the match type from persisted match data (`roomId: null` means Quick Race); the
+client does not submit or choose whether a match is rated.
+
+Use standard two-player Elo with `K = 32`. For ratings `R_A` and `R_B`, the
+expected scores are:
+
+```text
+E_A = 1 / (1 + 10^((R_B - R_A) / 400))
+E_B = 1 - E_A
+```
+
+The actual score is `S = 1` for a win, `0` for a loss, or `0.5` for a draw.
+Calculate each rating change as `K * (S - E)` and add it to that player's
+rating. Ratings are stored as integers, so round one player's change to the
+nearest whole point and apply the opposite change to the opponent to preserve
+the zero-sum total. An unfinished player or a player who forfeits loses to a
+player who finishes. If neither player finishes, the match has no winner and
+no Elo change is applied. Room matches never affect ratings.

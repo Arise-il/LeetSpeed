@@ -21,6 +21,7 @@ the stored match into the API response.
 | GET | `/api/match/status` | Bearer token | Player | Recovers the caller's current Quick Race state |
 | POST | `/api/rooms/:roomId/start` | Bearer token | Room owner | Selects the room paragraph and creates a match |
 | GET | `/api/matches/:matchId` | Bearer token | Match participant | Returns match details and players |
+| GET | `/api/matches/:matchId/results` | Bearer token | Match participant | Returns final results after the match ends |
 
 ### `POST /api/match/join`
 
@@ -66,10 +67,19 @@ The paragraph contains `paragraphId` (null for custom text) and the exact stored
 text. Status values are lowercase. A caller who is not a participant receives
 the same `404 MATCH_NOT_FOUND` response as an unknown match ID.
 
+### `GET /api/matches/:matchId/results`
+
+Returns `{ matchId, roomId, status: "finished", winnerId, endedAt, results }`.
+Each result includes `userId`, `username`, `wpm`, `accuracy`, `position`, and
+`finishedAt`. A nonparticipant or unknown match receives `404 MATCH_NOT_FOUND`;
+an unfinished or aborted match receives `409 MATCH_NOT_FINISHED`.
+
 ## Data model
 
 Reads and writes `Match`, `MatchParticipant`, `RoomParticipant`, `Paragraph`,
-and the participating users' public profile and Elo fields.
+and the participating users' public profile and Elo fields. Finalizing a
+Quick Race also updates both players' Elo ratings in the same transaction as
+the match results. Room matches never change Elo.
 
 ## Rules
 
@@ -81,6 +91,8 @@ and the participating users' public profile and Elo fields.
 6. Quick Race pairing expands the allowed Elo difference with wait time; match creation and both participant rows commit before `match:found` is published.
 7. Cancellation is serialized with pairing; a match that commits first takes precedence over cancellation.
 8. During a race, `MatchesSessionService` accepts ordered input batches and calculates progress and results from server-owned input state.
+9. Elo changes use standard two-player Elo with K = 32, and only for matches with `roomId = null`.
+10. Match finalization is claimed through a conditional status update; participant results and any Quick Race rating changes commit together, preventing duplicate Elo updates.
 
 ## Live race messages
 
@@ -100,8 +112,10 @@ being marked as forfeited.
 Race input and reconnect grace timers live in memory on this backend process.
 When the service starts, active matches left by a previous process are marked
 aborted. Room matches return to the waiting state and players can start again;
-accepted typing is not restored. Elo changes and the participant results HTTP
-endpoint are handled in step 5.2.
+accepted typing is not restored. The final results endpoint is participant-
+only. Quick Races use standard two-player Elo with K = 32; room matches are
+never rated. If nobody finishes and nobody forfeits, there is no winner and
+ratings do not change.
 
 For input handling, a wrong character blocks typing until the player deletes;
 deletion clears the blocked character before removing accepted text. Backspace

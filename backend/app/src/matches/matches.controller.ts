@@ -134,6 +134,36 @@ export class MatchesController {
     return this.quickRaceService.getStatus(request.user.id);
   }
 
+  @Get('matches/:matchId/results')
+  @ApiOperation({ summary: 'Get final results for a match participant' })
+  @ApiParam({ name: 'matchId', type: Number, example: 500 })
+  @ApiOkResponse({
+    description: 'The final match results. Only match participants may read them.',
+    schema: {
+      example: {
+        matchId: 500,
+        roomId: null,
+        status: 'finished',
+        winnerId: 7,
+        endedAt: '2026-12-10T12:01:00.000Z',
+        results: [
+          { userId: 7, username: 'Othman', wpm: 42, accuracy: 98.5, position: 1, finishedAt: '2026-12-10T12:00:48.000Z' },
+          { userId: 9, username: 'Sara', wpm: 35, accuracy: 95, position: 2, finishedAt: null },
+        ],
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'The matchId path parameter must be an integer.' })
+  @ApiUnauthorizedResponse({ description: 'A valid access token is required.' })
+  @ApiNotFoundResponse({ description: 'The match does not exist or the caller is not a participant.' })
+  @ApiConflictResponse({ description: 'The match has not finished yet.' })
+  getMatchResults(
+    @Param('matchId', ParseIntPipe) matchId: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.matchesService.getMatchResultsForParticipant(matchId, request.user.id);
+  }
+
   @Get('matches/:matchId')
   @ApiOperation({ summary: 'Get a match for one of its participants' })
   @ApiParam({ name: 'matchId', type: Number, example: 500 })

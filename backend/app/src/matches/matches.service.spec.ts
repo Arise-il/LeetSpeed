@@ -7,6 +7,7 @@ import { MatchesService } from './matches.service.js';
 const prisma = {
   match: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   matchParticipant: { updateMany: vi.fn() },
+  user: { update: vi.fn() },
   room: { updateMany: vi.fn() },
   roomParticipant: { updateMany: vi.fn() },
   $transaction: vi.fn(),
@@ -79,6 +80,75 @@ describe('MatchesService.getMatchForParticipant', () => {
       });
     }
   });
+
+  it('returns final results to a match participant', async () => {
+    const endedAt = new Date('2026-12-10T12:01:00.000Z');
+    prisma.match.findFirst.mockResolvedValue({
+      id: 500,
+      roomId: null,
+      status: MatchStatus.FINISHED,
+      winnerId: 7,
+      endedAt,
+      participants: [{
+        userId: 7,
+        wpm: 42,
+        accuracy: 98.5,
+        position: 1,
+        finishedAt: endedAt,
+        user: { username: 'Othman' },
+      }],
+    });
+
+    const result = await service.getMatchResultsForParticipant(500, 7);
+
+    expect(prisma.match.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 500, participants: { some: { userId: 7 } } },
+    }));
+    expect(result).toEqual({
+      matchId: 500,
+      roomId: null,
+      status: 'finished',
+      winnerId: 7,
+      endedAt,
+      results: [{
+        userId: 7,
+        username: 'Othman',
+        wpm: 42,
+        accuracy: 98.5,
+        position: 1,
+        finishedAt: endedAt,
+      }],
+    });
+    expect(result.results[0]).not.toHaveProperty('email');
+  });
+
+  it('returns MATCH_NOT_FINISHED until the match is finished', async () => {
+    prisma.match.findFirst.mockResolvedValue({ id: 500, status: MatchStatus.RACING });
+
+    const error = await service.getMatchResultsForParticipant(500, 7).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(AppException);
+    if (error instanceof AppException) {
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toEqual({
+        error: { code: 'MATCH_NOT_FINISHED', message: 'Match results are not available yet.' },
+      });
+    }
+  });
+
+  it('returns MATCH_NOT_FOUND when the caller is not a participant', async () => {
+    prisma.match.findFirst.mockResolvedValue(null);
+
+    const error = await service.getMatchResultsForParticipant(500, 99).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(AppException);
+    if (error instanceof AppException) {
+      expect(error.getStatus()).toBe(404);
+      expect(error.getResponse()).toEqual({
+        error: { code: 'MATCH_NOT_FOUND', message: 'Match not found.' },
+      });
+    }
+  });
 });
 
 describe('MatchesService.finalizeMatch', () => {
@@ -92,10 +162,11 @@ describe('MatchesService.finalizeMatch', () => {
   it('stores participant results and returns a room match to its lobby', async () => {
     const tx = {
       match: {
-        findUnique: vi.fn().mockResolvedValue({ roomId: 42 }),
+        findUnique: vi.fn().mockResolvedValue({ roomId: 42, participants: [] }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       matchParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      user: { update: vi.fn() },
       room: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       roomParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
     };
@@ -122,6 +193,59 @@ describe('MatchesService.finalizeMatch', () => {
       where: { roomId: 42, leftAt: null },
       data: { isReady: false },
     });
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it('updates both player ratings for a roomless Quick Race', async () => {
+    const tx = {
+      match: {
+        findUnique: vi.fn().mockResolvedValue({
+          roomId: null,
+          participants: [
+            { userId: 7, user: { eloRating: 1200 } },
+            { userId: 9, user: { eloRating: 1300 } },
+          ],
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      matchParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      user: { update: vi.fn().mockResolvedValue({}) },
+      room: { updateMany: vi.fn() },
+      roomParticipant: { updateMany: vi.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+
+    const finalized = await service.finalizeMatch(500, [
+      { userId: 7, wpm: 20, accuracy: 100, position: 1, finishedAt: new Date() },
+      { userId: 9, wpm: 12, accuracy: 90, position: 2, finishedAt: null },
+    ], 7, new Date());
+
+    expect(finalized).toBe(true);
+    expect(tx.user.update).toHaveBeenNthCalledWith(1, {
+      where: { id: 7 }, data: { eloRating: 1220 },
+    });
+    expect(tx.user.update).toHaveBeenNthCalledWith(2, {
+      where: { id: 9 }, data: { eloRating: 1280 },
+    });
+    expect(tx.user.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not change Elo when no winner is recorded', async () => {
+    const tx = {
+      match: {
+        findUnique: vi.fn().mockResolvedValue({ roomId: null, participants: [] }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      matchParticipant: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      user: { update: vi.fn() },
+      room: { updateMany: vi.fn() },
+      roomParticipant: { updateMany: vi.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback: (transaction: typeof tx) => unknown) => callback(tx));
+
+    await service.finalizeMatch(500, [], null, new Date());
+
+    expect(tx.user.update).not.toHaveBeenCalled();
   });
 
   it('does not finalize a match that another request already finished', async () => {
@@ -131,6 +255,7 @@ describe('MatchesService.finalizeMatch', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       matchParticipant: { updateMany: vi.fn() },
+      user: { update: vi.fn() },
       room: { updateMany: vi.fn() },
       roomParticipant: { updateMany: vi.fn() },
     };
@@ -140,6 +265,7 @@ describe('MatchesService.finalizeMatch', () => {
 
     expect(finalized).toBe(false);
     expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
   });
 });
 

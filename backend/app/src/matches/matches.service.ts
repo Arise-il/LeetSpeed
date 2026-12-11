@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { MatchStatus, RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { calculateTwoPlayerElo } from './elo.js';
 
 export interface MatchFinalParticipantResult {
   userId: number;
@@ -10,6 +11,11 @@ export interface MatchFinalParticipantResult {
   position: number;
   finishedAt: Date | null;
 }
+
+type EloParticipant = {
+  userId: number;
+  user: { eloRating: number };
+};
 
 type ApiMatchStatus = 'starting' | 'racing' | 'finished' | 'aborted';
 
@@ -72,7 +78,13 @@ export class MatchesService {
     return this.prisma.$transaction(async (tx) => {
       const match = await tx.match.findUnique({
         where: { id: matchId },
-        select: { roomId: true },
+        select: {
+          roomId: true,
+          participants: {
+            orderBy: { userId: 'asc' },
+            select: { userId: true, user: { select: { eloRating: true } } },
+          },
+        },
       });
       if (!match) return false;
 
@@ -103,6 +115,34 @@ export class MatchesService {
         if (participantUpdate.count !== 1) {
           throw new Error(`Participant ${result.userId} is missing from match ${matchId}`);
         }
+      }
+
+      // A null roomId identifies a Quick Race. Room matches are never rated.
+      // A null winner means neither player won, so this match does not change Elo.
+      if (match.roomId === null && winnerId !== null) {
+        if (match.participants.length !== 2) {
+          throw new Error(`Quick Race ${matchId} must have exactly two participants`);
+        }
+
+        const [playerA, playerB] = match.participants as EloParticipant[];
+        if (winnerId !== playerA.userId && winnerId !== playerB.userId) {
+          throw new Error(`Winner ${winnerId} is not a participant in Quick Race ${matchId}`);
+        }
+
+        const scoreA = winnerId === playerA.userId ? 1 : 0;
+        const newRatings = calculateTwoPlayerElo(
+          playerA.user.eloRating,
+          playerB.user.eloRating,
+          scoreA,
+        );
+        await tx.user.update({
+          where: { id: playerA.userId },
+          data: { eloRating: newRatings.ratingA },
+        });
+        await tx.user.update({
+          where: { id: playerB.userId },
+          data: { eloRating: newRatings.ratingB },
+        });
       }
 
       if (match.roomId !== null) {
@@ -172,6 +212,56 @@ export class MatchesService {
         id: participant.userId,
         name: participant.user.username,
         avatarUrl: participant.user.avatarUrl,
+      })),
+    };
+  }
+
+  async getMatchResultsForParticipant(matchId: number, userId: number) {
+    const match = await this.prisma.match.findFirst({
+      where: {
+        id: matchId,
+        participants: { some: { userId } },
+      },
+      select: {
+        id: true,
+        roomId: true,
+        status: true,
+        winnerId: true,
+        endedAt: true,
+        participants: {
+          orderBy: { position: 'asc' },
+          select: {
+            userId: true,
+            wpm: true,
+            accuracy: true,
+            position: true,
+            finishedAt: true,
+            user: { select: { username: true } },
+          },
+        },
+      },
+    });
+
+    if (!match) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'MATCH_NOT_FOUND', 'Match not found.');
+    }
+    if (match.status !== MatchStatus.FINISHED) {
+      throw new AppException(HttpStatus.CONFLICT, 'MATCH_NOT_FINISHED', 'Match results are not available yet.');
+    }
+
+    return {
+      matchId: match.id,
+      roomId: match.roomId,
+      status: 'finished' as const,
+      winnerId: match.winnerId,
+      endedAt: match.endedAt,
+      results: match.participants.map((participant) => ({
+        userId: participant.userId,
+        username: participant.user.username,
+        wpm: participant.wpm,
+        accuracy: participant.accuracy,
+        position: participant.position,
+        finishedAt: participant.finishedAt,
       })),
     };
   }

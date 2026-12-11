@@ -107,6 +107,25 @@ describe('MatchesSessionService race progress', () => {
     expect(matchesService.finalizeMatch).not.toHaveBeenCalled();
   });
 
+  it('awards a Quick Race to the finisher when the opponent is unfinished at the deadline', async () => {
+    matchesService.finalizeMatch.mockResolvedValue(true);
+    await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
+    await service.finishRace(500, 7);
+
+    expect(matchesService.finalizeMatch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(59_000);
+
+    expect(matchesService.finalizeMatch).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ userId: 7, position: 1, finishedAt: expect.any(Date) }),
+        expect.objectContaining({ userId: 9, position: 2, finishedAt: null }),
+      ]),
+      7,
+      expect.any(Date),
+    );
+  });
+
   it('finalizes and publishes results when every participant has finished', async () => {
     matchesService.finalizeMatch.mockResolvedValue(true);
     await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));
