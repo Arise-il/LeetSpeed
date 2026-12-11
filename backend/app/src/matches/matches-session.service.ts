@@ -226,7 +226,7 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
       ok: true,
       sessionId,
       lastProcessedSequence: player.lastProcessedSequence,
-      typed: player.typed,
+      typed: this.getVisibleTyped(player),
       correctAttempts: player.correctAttempts,
       mistakes: player.mistakes,
     };
@@ -300,7 +300,7 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
         hasStarted: player.hasStarted,
       })),
       selfInput: {
-        typed: self.typed,
+        typed: this.getVisibleTyped(self),
         correctAttempts: self.correctAttempts,
         mistakes: self.mistakes,
         lastProcessedSequence: self.lastProcessedSequence,
@@ -536,11 +536,15 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
       ok: false,
       sessionId,
       lastProcessedSequence: player?.lastProcessedSequence ?? 0,
-      typed: player?.typed ?? '',
+      typed: player ? this.getVisibleTyped(player) : '',
       correctAttempts: player?.correctAttempts ?? 0,
       mistakes: player?.mistakes ?? 0,
       code,
       message,
     };
+  }
+
+  private getVisibleTyped(player: RacePlayer): string {
+    return player.typed + (player.isBlocked ? player.pendingWrongCharacter ?? '' : '');
   }
 }

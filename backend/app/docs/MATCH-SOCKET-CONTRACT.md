@@ -98,7 +98,8 @@ Fields:
   sets `startAt`; `endAt = startAt + duration * 1000`.
 - `players`: every match participant, with server-calculated progress and
   whether that participant reported `race:started`.
-- `selfInput`: only the caller's accepted text and input counters.
+- `selfInput`: only the caller's input string and counters. While blocked, the
+  input string includes the pending wrong character after the accepted prefix.
 - `ranking`: `null` before results exist; otherwise the final ranking.
 
 ## Clock and `race:started`
@@ -149,12 +150,15 @@ Input rules:
 
 1. The server checks the match, participant, phase, sequence, action shapes,
    batch size, and rate limit before changing state.
-2. A wrong character blocks further progress. Typing while blocked records
-   another mistake. A deletion clears the blocked character; otherwise it
+2. A wrong character blocks further progress and appears at the end of the
+   caller's `typed` value in the acknowledgement and snapshot. Typing while
+   blocked records another mistake without changing `typed`. A deletion clears
+   the blocked character without deleting the accepted prefix; otherwise it
    applies the frontend's character/word deletion behavior. Deletion never
    removes previously counted mistakes.
 3. Correct input advances the accepted passage prefix. Progress is calculated
-   by the server from that prefix; client-reported progress is ignored.
+   by the server from that prefix only; the pending wrong character in `typed`
+   does not count as progress. Client-reported progress is ignored.
 4. Repeated or older sequences are not applied twice. Out-of-order sequences
    are rejected without mutating input state.
 5. The server acknowledges each batch with:
@@ -164,15 +168,15 @@ Input rules:
      "ok": true,
      "sessionId": 500,
      "lastProcessedSequence": 1,
-     "typed": "c",
+     "typed": "cx",
      "correctAttempts": 1,
      "mistakes": 2
    }
    ```
 
-   Invalid batches receive the same fields with `ok: false`, plus stable
-   `code` and `message` values. The frontend must use the acknowledgement as
-   the source of truth for its local input state.
+   Invalid batches receive the same fields with `ok: false`, plus stable `code`
+   and `message` values. The frontend must use the acknowledgement as the source
+   of truth for its local input state.
 6. After an accepted batch, the server broadcasts `race:state` to
    `match:<sessionId>`:
 
