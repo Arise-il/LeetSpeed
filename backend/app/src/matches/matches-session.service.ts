@@ -266,6 +266,29 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
+  async leaveRace(sessionId: number, userId: number): Promise<{ ok: boolean; code?: string; message?: string }> {
+    const state = await this.getOrCreateRaceState(sessionId);
+    const player = state?.players.get(userId);
+    if (!state || !player) {
+      return { ok: false, code: 'NOT_MATCH_PARTICIPANT', message: 'You are not a participant in this match.' };
+    }
+    if (state.status === MatchStatus.FINISHED || state.status === MatchStatus.ABORTED) {
+      return { ok: false, code: 'MATCH_NOT_ACTIVE', message: 'This match is no longer active.' };
+    }
+    if (player.finishedAt !== null) {
+      return { ok: false, code: 'PLAYER_ALREADY_FINISHED', message: 'A finished player cannot forfeit the match.' };
+    }
+
+    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = undefined;
+    player.forfeited = true;
+
+    // Leaving ends the race immediately. The best non-forfeiting player wins,
+    // including when the opponent has not yet finished the passage.
+    await this.finalizeRace(state, Date.now(), true);
+    return { ok: true };
+  }
+
   async getMatchSnapshot(sessionId: number, userId: number): Promise<MatchSnapshot | null> {
     const state = await this.getOrCreateRaceState(sessionId);
     if (!state || !state.players.has(userId)) return null;
@@ -408,7 +431,11 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     await this.finalizeRace(state, state.endAt ?? Date.now());
   }
 
-  private async finalizeRace(state: RaceState, endedAt: number): Promise<void> {
+  private async finalizeRace(
+    state: RaceState,
+    endedAt: number,
+    awardWinToNonForfeitingPlayer = false,
+  ): Promise<void> {
     if (state.finalizing || state.status === MatchStatus.FINISHED || state.status === MatchStatus.ABORTED) return;
     state.finalizing = true;
 
@@ -423,11 +450,14 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
         finishedAt: player.finishedAt === null ? null : new Date(player.finishedAt),
       };
     });
-    // An unfinished player loses to a finisher. If nobody finishes, the race
-    // has no winner and does not change Elo, even when one player forfeited.
+    // A finisher normally wins. An explicit leave also lets the best
+    // non-forfeiting player win when nobody has finished yet.
     const winner = ranking
       .map((row) => state.players.get(row.id)!)
-      .find((player) => player.finishedAt !== null);
+      .find((player) => player.finishedAt !== null)
+      ?? (awardWinToNonForfeitingPlayer
+        ? ranking.map((row) => state.players.get(row.id)!).find((player) => !player.forfeited)
+        : undefined);
 
     try {
       const saved = await this.matchesService.finalizeMatch(

@@ -25,6 +25,7 @@
 | Client → server | `race:progress` | `{ sessionId, sequence, actions }`; Socket.IO acknowledgement |
 | Server → match | `race:state` | `{ sessionId, players: [{ id, progress }] }` |
 | Client → server | `race:finish` | `{ sessionId, progress, wpm, accuracy, mistakes }`; metrics are telemetry only |
+| Client → server | `race:leave` | `{ sessionId, playerId }`; backend ignores `playerId` for identity |
 | Server → match | `race:results` | `{ sessionId, ranking }` |
 | Server → client | `match:error` / `race:error` | `{ sessionId?, code, message }` |
 
@@ -123,6 +124,20 @@ flag. It must not use the client timestamp to set the race clock.
 lifecycle. They are distinct events with distinct payloads and timing.
 
 ## Progress input
+
+The client can leave an active race by sending:
+
+```json
+{ "sessionId": 500, "playerId": 7 }
+```
+
+The backend identifies the leaver from the authenticated socket, not the
+payload's `playerId`. A valid participant's leave marks them as forfeiting and
+ends the match immediately. The best non-forfeiting participant wins, even if
+they had not finished typing; the server persists and broadcasts the final
+`race:results`. A later Quick Race status or join request clears the old matched
+queue state once the match is finished. Leaving a race does not leave its room
+lobby; use the room leave endpoint to leave that lobby.
 
 The frontend sends ordered action batches, at most once per 100 ms when it has
 input to send:

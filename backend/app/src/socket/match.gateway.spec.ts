@@ -12,6 +12,7 @@ describe('MatchGateway', () => {
     processRaceProgress: vi.fn(),
     getRaceProgress: vi.fn(),
     finishRace: vi.fn(),
+    leaveRace: vi.fn(),
     registerSocket: vi.fn(),
     unregisterSocket: vi.fn(),
   };
@@ -132,6 +133,16 @@ describe('MatchGateway', () => {
     expect(acknowledge).toHaveBeenCalledWith(expect.objectContaining({ ok: false, code: 'INVALID_ACTIONS' }));
     expect(service.getRaceProgress).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalledWith('race:state', expect.anything());
+  });
+
+  it('uses the authenticated socket user when handling race:leave', async () => {
+    service.leaveRace.mockResolvedValue({ ok: true });
+    const client = makeClient(7);
+
+    await gateway.handleRaceLeave(client, { sessionId: 500, playerId: 9 });
+
+    expect(service.leaveRace).toHaveBeenCalledWith(500, 7);
+    expect(client.emit).not.toHaveBeenCalledWith('race:error', expect.anything());
   });
 
   function makeClient(userId: number): Socket {
