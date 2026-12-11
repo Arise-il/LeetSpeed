@@ -107,6 +107,24 @@ describe('MatchesSessionService race progress', () => {
     expect(matchesService.finalizeMatch).not.toHaveBeenCalled();
   });
 
+  it('forfeits and ends the match immediately when a participant leaves', async () => {
+    matchesService.finalizeMatch.mockResolvedValue(true);
+
+    const result = await service.leaveRace(500, 7);
+
+    expect(result).toEqual({ ok: true });
+    expect(matchesService.finalizeMatch).toHaveBeenCalledWith(
+      500,
+      expect.arrayContaining([
+        expect.objectContaining({ userId: 7, position: 2, finishedAt: null }),
+        expect.objectContaining({ userId: 9, position: 1, finishedAt: null }),
+      ]),
+      9,
+      expect.any(Date),
+    );
+    expect(matchGateway.publishRaceResults).toHaveBeenCalledWith(500, expect.any(Array));
+  });
+
   it('awards a Quick Race to the finisher when the opponent is unfinished at the deadline', async () => {
     matchesService.finalizeMatch.mockResolvedValue(true);
     await service.processRaceProgress(500, 7, 1, Array.from('cat').map((character) => ({ kind: 'type', character })));

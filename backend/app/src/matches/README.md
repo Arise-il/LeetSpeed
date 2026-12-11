@@ -109,6 +109,13 @@ the ranking through `MatchesService.finalizeMatch` and broadcasts
 `race:results`. A disconnected player has ten seconds to reconnect before
 being marked as forfeited.
 
+An authenticated participant can send `race:leave` with a `sessionId` to
+forfeit immediately. The match ends, the best non-forfeiting participant wins,
+and final results are broadcast. The socket's authenticated user determines
+who leaves; a payload `playerId` is ignored. Leaving a room match does not leave
+the room lobby, so the player must use the room leave endpoint before joining a
+different room.
+
 Race input and reconnect grace timers live in memory on this backend process.
 When the service starts, active matches left by a previous process are marked
 aborted. Room matches return to the waiting state and players can start again;
