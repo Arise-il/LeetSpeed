@@ -184,6 +184,39 @@ export class MatchGateway implements OnGatewayDisconnect {
     }
   }
 
+  @SubscribeMessage('race:leave')
+  async handleRaceLeave(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: unknown,
+  ): Promise<void> {
+    const user = client.data?.user as AuthenticatedUser | undefined;
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) {
+      client.emit('race:error', {
+        code: 'UNAUTHENTICATED',
+        message: 'Authentication is required.',
+      });
+      return;
+    }
+    if (!isRecord(data) || !isPositiveInteger(data.sessionId)) {
+      client.emit('race:error', {
+        code: 'INVALID_SESSION',
+        message: 'A valid match session is required.',
+      });
+      return;
+    }
+
+    // `playerId` may be present for frontend compatibility, but identity always
+    // comes from the authenticated socket user.
+    const result = await this.service.leaveRace(data.sessionId, user.id);
+    if (!result.ok) {
+      client.emit('race:error', {
+        sessionId: data.sessionId,
+        code: result.code,
+        message: result.message,
+      });
+    }
+  }
+
   @SubscribeMessage('match:sync')
   async handleSyncMatch(
     @ConnectedSocket() client: Socket,

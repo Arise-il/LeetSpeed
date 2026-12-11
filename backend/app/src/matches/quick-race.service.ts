@@ -90,7 +90,14 @@ export class QuickRaceService {
 
   getStatus(userId: number) {
     return this.withQueueLock(async () => {
-      const entry = this.entriesByUser.get(userId);
+      let entry = this.entriesByUser.get(userId);
+      if (entry?.status === 'matched') {
+        const activeMatch = await this.findActiveMatch(userId);
+        if (activeMatch?.id !== entry.sessionId) {
+          this.entriesByUser.delete(userId);
+          entry = undefined;
+        }
+      }
       if (entry?.status === 'searching' && entry.expiresAt.getTime() <= Date.now()) {
         clearTimeout(entry.timeout);
         const timedOut: TerminalQueueEntry = { status: 'timeout', queueId: entry.queueId };
@@ -115,7 +122,11 @@ export class QuickRaceService {
     if (current?.status === 'searching' && current.expiresAt.getTime() > Date.now()) {
       return this.searchingResponse(current);
     }
-    if (current?.status === 'matched') return this.matchedResponse(current);
+    if (current?.status === 'matched') {
+      const activeMatch = await this.findActiveMatch(userId);
+      if (activeMatch?.id === current.sessionId) return this.matchedResponse(current);
+      this.entriesByUser.delete(userId);
+    }
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
