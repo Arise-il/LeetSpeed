@@ -9,6 +9,7 @@ import { AppException } from '../src/common/app.exception.js';
 import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
 import { MatchesController } from '../src/matches/matches.controller.js';
 import { MatchesService } from '../src/matches/matches.service.js';
+import { QuickRaceService } from '../src/matches/quick-race.service.js';
 import { RoomsController } from '../src/rooms/rooms.controller.js';
 import { RoomsService } from '../src/rooms/rooms.service.js';
 
@@ -17,7 +18,8 @@ describe('Match routes (e2e)', () => {
 
   const tokenService = { verifyAccessToken: vi.fn() };
   const roomsService = { start: vi.fn() };
-  const matchesService = { getMatchForParticipant: vi.fn() };
+  const matchesService = { getMatchForParticipant: vi.fn(), getMatchResultsForParticipant: vi.fn() };
+  const quickRaceService = { join: vi.fn(), leave: vi.fn(), getStatus: vi.fn() };
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -27,6 +29,7 @@ describe('Match routes (e2e)', () => {
         { provide: TokenService, useValue: tokenService },
         { provide: RoomsService, useValue: roomsService },
         { provide: MatchesService, useValue: matchesService },
+        { provide: QuickRaceService, useValue: quickRaceService },
       ],
     }).compile();
 
@@ -90,6 +93,45 @@ describe('Match routes (e2e)', () => {
       .expect(response);
 
     expect(matchesService.getMatchForParticipant).toHaveBeenCalledWith(500, 7);
+  });
+
+  it('returns final results for an authenticated match participant', async () => {
+    const response = {
+      matchId: 500,
+      roomId: null,
+      status: 'finished',
+      winnerId: 7,
+      endedAt: '2026-12-10T12:01:00.000Z',
+      results: [{
+        userId: 7,
+        username: 'Othman',
+        wpm: 42,
+        accuracy: 98.5,
+        position: 1,
+        finishedAt: '2026-12-10T12:00:48.000Z',
+      }],
+    };
+    matchesService.getMatchResultsForParticipant.mockResolvedValue(response);
+
+    await request(app.getHttpServer())
+      .get('/api/matches/500/results')
+      .set('Authorization', 'Bearer valid-test-token')
+      .expect(200)
+      .expect(response);
+
+    expect(matchesService.getMatchResultsForParticipant).toHaveBeenCalledWith(500, 7);
+  });
+
+  it('returns MATCH_NOT_FINISHED when results are requested during a race', async () => {
+    matchesService.getMatchResultsForParticipant.mockRejectedValue(
+      new AppException(409, 'MATCH_NOT_FINISHED', 'Match results are not available yet.'),
+    );
+
+    await request(app.getHttpServer())
+      .get('/api/matches/500/results')
+      .set('Authorization', 'Bearer valid-test-token')
+      .expect(409)
+      .expect({ error: { code: 'MATCH_NOT_FINISHED', message: 'Match results are not available yet.' } });
   });
 
   it('returns the standard authentication error envelope when no token is supplied', async () => {

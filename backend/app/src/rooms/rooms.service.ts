@@ -631,18 +631,21 @@ export class RoomsService {
         }
 
         const match = await tx.match.create({
-          data: {
-            roomId: id,
-            paragraphId,
-            paragraphText,
-            maxTime: room.maxTime,
-            status: MatchStatus.STARTING,
-            participants: {
-              create: participants.map(({ userId: participantId }) => ({ userId: participantId })),
-            },
+        data: {
+          roomId: id,
+          paragraphId,
+          paragraphText,
+          maxTime: room.maxTime,
+          startedAt: new Date(Date.now() + 3000),
+          status: MatchStatus.STARTING,
+          participants: {
+            create: participants.map(({ userId: participantId }) => ({
+              userId: participantId,
+            })),
           },
-          select: { id: true },
-        });
+        },
+        select: { id: true },
+       });
 
         // The conditional transition makes concurrent start requests single-winner.
         const transition = await tx.room.updateMany({
@@ -664,10 +667,9 @@ export class RoomsService {
             name: participant.user.username,
           })),
         };
-
-      }, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
+        }, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
 
       await this.socketGateway.emitRoomState(result.roomId);
 
@@ -676,11 +678,11 @@ export class RoomsService {
         result.matchId,
       );
 
-      this.matchGateway.publishMatchStarting(
-        result.roomId,
-        result.matchId,
-        result.players.map((player) => player.id),
-      );
+    await this.matchGateway.publishMatchStarting(
+      result.roomId,
+      result.matchId,
+      result.players.map((player) => player.id),
+    );
 
       return result;
 

@@ -53,7 +53,8 @@ const prisma = {
   ),
 };
 
-const matchGateway = { publishMatchStarting: vi.fn() };
+const socketGateway = {};
+const matchGateway = { publishMatchStarting: vi.fn().mockResolvedValue(undefined) };
 
 describe('RoomsService.start', () => {
   let service: RoomsService;
@@ -66,6 +67,7 @@ describe('RoomsService.start', () => {
     });
     service = new RoomsService(
       prisma as unknown as PrismaService,
+      socketGateway as never,
       matchGateway as unknown as MatchGateway,
     );
     transaction.room.findUnique.mockResolvedValue(room);
@@ -102,6 +104,7 @@ describe('RoomsService.start', () => {
         paragraphId: null,
         paragraphText: '  custom text, exactly as stored  ',
         maxTime: 60,
+        startedAt: expect.any(Date),
         status: MatchStatus.STARTING,
         participants: {
           create: [{ userId: 7 }, { userId: 9 }],
