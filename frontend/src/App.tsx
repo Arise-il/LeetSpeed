@@ -9,6 +9,12 @@ import {
 import MainLayout from "./layouts/MainLayout";
 import ProtectedRoutes from "./components/auth/ProtectedRoutes";
 
+import AdminRoute from "./admin/routes/AdminRoute";
+import AdminLayout from "./admin/layouts/AdminLayout";
+import OverviewPage from "./admin/pages/OverviewPage";
+import UsersPage from "./admin/pages/UsersPage";
+import ParagraphsPage from "./admin/pages/ParagraphsPage";
+
 import HomePage from "./pages/HomePage";
 import SignInPage from "./pages/SignInPage";
 import SignUpPage from "./pages/SignUpPage";
@@ -37,6 +43,7 @@ function TestRacePage() {
 
 const router = createBrowserRouter(
   createRoutesFromElements(
+    <>
       <Route element={<MainLayout />}>
         {/* Public routes */}
         <Route path="/" element={<HomePage />} />
@@ -68,6 +75,16 @@ const router = createBrowserRouter(
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+
+      {/* Admin routes — separate from MainLayout */}
+      <Route element={<AdminRoute />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<OverviewPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="paragraphs" element={<ParagraphsPage />} />
+        </Route>
+      </Route>
+    </>,
   ),
 );
 

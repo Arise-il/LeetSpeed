@@ -27,6 +27,7 @@ export default function Header() {
   const {
     accessToken,
     user: currentUser,
+    isAdmin,
     logout,
   } = useAuth();
 
@@ -274,13 +275,15 @@ export default function Header() {
                     Friends
                   </Link>
 
-                  <Link
-                    to="/settings"
-                    onClick={closeMenus}
-                    className="block rounded-xl px-3 py-3 text-foreground hover:bg-accent"
-                  >
-                    Settings
-                  </Link>
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      onClick={closeMenus}
+                      className="block rounded-xl px-3 py-3 text-primary hover:bg-accent"
+                    >
+                      Admin Dashboard
+                    </Link>
+                  )}
 
                   <button
                     type="button"
