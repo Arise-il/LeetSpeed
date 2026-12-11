@@ -374,11 +374,11 @@
     }
   ],
   "preload": false,
-  "refresh": "",
+  "refresh": "10s",
   "schemaVersion": 42,
   "time": {
-    "from": "2026-12-02T14:30:49.048Z",
-    "to": "2026-12-02T15:21:38.610Z"
+    "from": "now-15m",
+    "to": "now"
   },
   "timepicker": {
     "refresh_intervals": [
