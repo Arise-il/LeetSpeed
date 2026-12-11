@@ -5,6 +5,7 @@ export type RaceAction =
 
 export interface PlayerInputState {
   typed: string;
+  pendingWrongCharacter: string | null;
   correctAttempts: number;
   mistakes: number;
   lastProcessedSequence: number;
@@ -15,6 +16,7 @@ export interface PlayerInputState {
 export function createPlayerInputState(): PlayerInputState {
   return {
     typed: '',
+    pendingWrongCharacter: null,
     correctAttempts: 0,
     mistakes: 0,
     lastProcessedSequence: 0,
@@ -59,6 +61,7 @@ export function applyRaceActions(
     if (state.isBlocked) {
       // Backspace first clears the wrong character; it does not erase valid text.
       state.isBlocked = false;
+      state.pendingWrongCharacter = null;
       continue;
     }
 
@@ -92,6 +95,7 @@ function applyCharacter(
     state.correctAttempts += 1;
   } else {
     state.isBlocked = true;
+    state.pendingWrongCharacter = character;
     state.mistakes += 1;
   }
 }
