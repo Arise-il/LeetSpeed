@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronDown, MessageCircle, Send } from "lucide-react";
 import { socket } from "../../services/socket";
@@ -22,6 +22,7 @@ export default function RoomChat({ roomId, currentUserId }: {
   const [chat, setChat] = useState({
     open: false,
     unread: 0,
+    firstUnreadId: null as string | null,
     messages: [] as ChatMessage[],
   });
   const [draft, setDraft] = useState("");
@@ -29,17 +30,23 @@ export default function RoomChat({ roomId, currentUserId }: {
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const historyRef = useRef<HTMLDivElement>(null);
-  const { open, unread, messages } = chat;
+  const dividerRef = useRef<HTMLLIElement>(null);
+  const followLatestRef = useRef(true);
+  const { open, unread, firstUnreadId, messages } = chat;
 
   useEffect(() => {
     function receiveMessage(message: ChatMessage) {
       if (message.roomId !== roomId) return;
 
-      setChat((current) => ({
-        ...current,
-        unread: current.unread + Number(!current.open && message.senderId !== currentUserId),
-        messages: [...current.messages, message],
-      }));
+      setChat((current) => {
+        const isUnread = !current.open && message.senderId !== currentUserId;
+        return {
+          ...current,
+          unread: current.unread + Number(isUnread),
+          firstUnreadId: current.firstUnreadId ?? (isUnread ? message.id : null),
+          messages: [...current.messages, message],
+        };
+      });
     }
 
     socket.on("room:chat:message", receiveMessage);
@@ -48,9 +55,22 @@ export default function RoomChat({ roomId, currentUserId }: {
     };
   }, [roomId, currentUserId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const history = historyRef.current;
-    if (open && history) history.scrollTop = history.scrollHeight;
+    if (!open || !history) return;
+
+    const divider = dividerRef.current;
+    history.scrollTop = divider
+      ? history.scrollTop + divider.getBoundingClientRect().top - history.getBoundingClientRect().top
+      : history.scrollHeight;
+    followLatestRef.current = history.scrollHeight - history.clientHeight - history.scrollTop <= 1;
+  }, [open, firstUnreadId]);
+
+  useLayoutEffect(() => {
+    const history = historyRef.current;
+    if (open && history && followLatestRef.current) {
+      history.scrollTop = history.scrollHeight;
+    }
   }, [open, messages]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
@@ -89,7 +109,12 @@ export default function RoomChat({ roomId, currentUserId }: {
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setChat((current) => ({ ...current, open: !current.open, unread: 0 }))}
+        onClick={() => setChat((current) => ({
+          ...current,
+          open: !current.open,
+          unread: 0,
+          firstUnreadId: current.open ? null : current.firstUnreadId,
+        }))}
         className="flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-sm font-semibold text-foreground hover:bg-brand/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
       >
         <MessageCircle size={19} className="text-brand" aria-hidden="true" />
@@ -116,6 +141,10 @@ export default function RoomChat({ roomId, currentUserId }: {
         <div className="min-h-0 overflow-hidden">
           <div
             ref={historyRef}
+            onScroll={(event) => {
+              const history = event.currentTarget;
+              followLatestRef.current = history.scrollHeight - history.clientHeight - history.scrollTop <= 1;
+            }}
             role="log"
             aria-label="Chat messages"
             className="h-[min(13rem,30dvh)] overflow-y-auto border-y border-border bg-background/30 px-4 py-3"
@@ -127,12 +156,22 @@ export default function RoomChat({ roomId, currentUserId }: {
                 {messages.map((message) => {
                   const own = message.senderId === currentUserId;
                   return (
-                    <li key={message.id} className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
-                      <span className="mb-1 text-xs text-muted-foreground">{own ? "You" : message.senderName}</span>
-                      <p className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${own ? "bg-brand text-primary-foreground" : "bg-surface text-foreground"}`}>
-                        {message.text}
-                      </p>
-                    </li>
+                    <Fragment key={message.id}>
+                      {message.id === firstUnreadId && (
+                        <li
+                          ref={dividerRef}
+                          className="flex items-center gap-2 text-xs font-semibold text-brand before:h-px before:flex-1 before:bg-current after:h-px after:flex-1 after:bg-current"
+                        >
+                          New messages
+                        </li>
+                      )}
+                      <li className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
+                        <span className="mb-1 text-xs text-muted-foreground">{own ? "You" : message.senderName}</span>
+                        <p className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${own ? "bg-brand text-primary-foreground" : "bg-surface text-foreground"}`}>
+                          {message.text}
+                        </p>
+                      </li>
+                    </Fragment>
                   );
                 })}
               </ul>
