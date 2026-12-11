@@ -283,9 +283,14 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     player.disconnectTimer = undefined;
     player.forfeited = true;
 
-    // Leaving ends the race immediately. The best non-forfeiting player wins,
-    // including when the opponent has not yet finished the passage.
-    await this.finalizeRace(state, Date.now(), true);
+    if (state.roomId === null) {
+      // A Quick Race ends immediately so both players can return to matchmaking.
+      await this.finalizeRace(state, Date.now(), true);
+    } else {
+      // In a room match, the remaining players keep racing until they finish
+      // or the match deadline is reached.
+      await this.finalizeIfEveryoneDone(state, Date.now());
+    }
     return { ok: true };
   }
 

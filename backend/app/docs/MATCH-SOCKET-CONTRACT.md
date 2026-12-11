@@ -132,12 +132,14 @@ The client can leave an active race by sending:
 ```
 
 The backend identifies the leaver from the authenticated socket, not the
-payload's `playerId`. A valid participant's leave marks them as forfeiting and
-ends the match immediately. The best non-forfeiting participant wins, even if
-they had not finished typing; the server persists and broadcasts the final
-`race:results`. A later Quick Race status or join request clears the old matched
-queue state once the match is finished. Leaving a race does not leave its room
-lobby; use the room leave endpoint to leave that lobby.
+payload's `playerId`. A valid participant's leave marks them as forfeiting.
+For a Quick Race (`roomId: null`), the match ends immediately and the best
+non-forfeiting player wins, even if they have not finished. A later Quick Race
+status or join request clears the old matched queue state once the match is
+finished. For a room match, the other players continue until they all finish or
+the match deadline expires; the room is returned to `waiting` after finalizing.
+Leaving a race does not leave its room lobby; use the room leave endpoint after
+the match ends to leave that lobby.
 
 The frontend sends ordered action batches, at most once per 100 ms when it has
 input to send:
