@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import UserAvatar from "../components/ui/UserAvatar";
+import RoomChat from "../components/private-room/RoomChat";
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
 import {
   getRoom,
@@ -474,7 +475,7 @@ export default function RoomPage() {
     players.every((player) => player.isReady);
 
   return (
-    <section className="h-full w-full min-w-0 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 lg:py-10">
+    <section className="h-full w-full min-w-0 overflow-y-auto overflow-x-hidden px-4 pb-20 pt-6 sm:px-6 lg:pt-10">
       <div className="mx-auto w-full max-w-[1120px] rounded-[18px] border border-border bg-surface/95 p-5 shadow-xl shadow-black/10 sm:p-8 lg:p-10">
         {/* Room header */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -740,6 +741,8 @@ export default function RoomPage() {
           </p>
         )}
       </div>
+
+      <RoomChat key={room.roomId} />
 
       {/* Invite Friends modal — based on the Figma Private Race design. */}
       {showInvite && (
