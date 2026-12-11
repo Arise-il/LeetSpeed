@@ -136,7 +136,7 @@ Each step names its Notion task. Estimates are from Notion.
 #### Step 0.2 — docker-compose with PostgreSQL and env files  · Notion: **Done** · 2h
 **In plain words:** a database you can start with one command.
 - `docker-compose.yml` with a `postgres` service, a named volume, and a healthcheck.
-- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`, `ELO_PRIVATE_MATCHES`. Copy to `.env` (git-ignored).
+- `.env.example` listing every variable used by this plan: `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FRONTEND_URL`, `CORS_ORIGIN`, `UPLOAD_DIR`, `ROOM_CUSTOM_PARAGRAPH_MIN`, `ROOM_CUSTOM_PARAGRAPH_MAX`, `ROOM_MAX_TIME_MIN`, `ROOM_MAX_TIME_MAX`. Copy to `.env` (git-ignored).
 - **Verify:** `docker compose up -d` and you can connect with `psql`.
 - **README:** add a "Database" section to the root README.
 
@@ -375,7 +375,7 @@ Room payload (`RoomDTO`), returned by create, get, join and edit:
 - **README:** `src/matches/README.md`.
 
 #### Step 5.1b — Race engine: match socket contract  · Notion: part 2 of 3 · ~2h
-The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO contract. It replaces the earlier `docs/MATCH_WS_PROPOSAL.md`. Keep live progress implementation in step 5.1c.
+The agreed shared contracts are `docs/QUICK-RACE-API-CONTRACT.md` for queueing/pairing and `docs/MATCH-SOCKET-CONTRACT.md` for the race lifecycle. They use `sessionId` in JSON payloads and Socket.IO for match events.
 
 #### Step 5.1c — Race engine: live progress over sockets  · Notion: part 3 of 3 · ~5h
 - Implement the approved proposal. The server owns the clock and validates progress. When the race ends it calls `MatchesService.finalizeMatch` (step 5.2). Update step 4.1's interim "leaving mid-match" rule to match the approved forfeit behaviour.
@@ -384,8 +384,9 @@ The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO cont
 #### Step 5.2 — Persist MatchParticipant results and update Elo  · Notion: Backlog · 5h
 **In plain words:** save who won and adjust ratings.
 - **`GET /api/matches/:matchId/results`** → `{ matchId, roomId, status: "finished", winnerId, endedAt, results: [{ userId, username, wpm, accuracy, position, finishedAt }] }`; participants only. If the match is unfinished, return `409 MATCH_NOT_FINISHED` (not in the contract; note it as a Contract concern).
-- **Internal `MatchesService.finalizeMatch(matchId, results)`** (not an HTTP endpoint): save wpm, accuracy, position and finishedAt; compute positions; set `winnerId` (position 1, or `null` if nobody finished); set `endedAt` before setting the match status to `finished`; set the room back to `waiting`, clear `currentMatchId`, set every active player's `isReady = false` (so the same room can **replay**); publish `match:finished` then `room:updated`.
-- **Elo:** a pure function with unit tests (K-factor 32, applied pairwise by finishing position). Private matches only change Elo when `ELO_PRIVATE_MATCHES=true` (default `false`) until the team decides.
+- **Internal `MatchesService.finalizeMatch(matchId, results)`** (not an HTTP endpoint): save wpm, accuracy, position and finishedAt; set `winnerId`; set `endedAt` and the match status to `finished` exactly once; set the room back to `waiting`, clear `currentMatchId`, and set every active player's `isReady = false` (so the same room can **replay**); after commit, publish `race:results` to the match room.
+- **Elo:** implement standard two-player Elo as a pure function with unit tests. For ratings `R_A` and `R_B`, calculate `E_A = 1 / (1 + 10^((R_B - R_A) / 400))` and `E_B = 1 - E_A`. Use actual scores `S = 1` for a win, `0` for a loss, and `0.5` for a draw, then calculate `R_new = R_old + 32 * (S - E)`. Since ratings are integers, round one player's rating change and apply the opposite change to the other player to keep it zero-sum. Update Elo only for Quick Races (`Match.roomId === null`); room matches never change Elo. A player who does not finish or forfeits loses to a player who finishes. If neither player finishes, there is no winner and Elo is unchanged.
+- **`GET /api/matches/:matchId/results`** returns final results to participants only; an unfinished match returns `409 MATCH_NOT_FINISHED`.
 - **README:** extend `src/matches/README.md` (include the replay flow).
 
 ---
@@ -453,9 +454,9 @@ The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO cont
 
 **Phase 5 — Matches**
 - [x] 5.1a Start match and paragraph selection
-- [x] 5.1b Match socket contract (`docs/MATCH-FLOW.md`)
-- [ ] 5.1c Live progress over sockets
-- [ ] 5.2 Persist MatchParticipant results and update Elo
+- [x] 5.1b Match/Quick Race contracts
+- [x] 5.1c Live progress over sockets
+- [x] 5.2 Persist MatchParticipant results and update Elo
 
 **Phase 6 — Admin**
 - [ ] 6.1 Admin: ban/suspend player and manage paragraphs
@@ -472,7 +473,7 @@ The frontend and backend use `docs/MATCH-FLOW.md` as their shared Socket.IO cont
 | # | Question | Default |
 |---|---|---|
 | 1 | Room identified by `roomCode` as well as numeric `roomId` | Both: code only for joining |
-| 2 | Do private matches change Elo? | No (`ELO_PRIVATE_MATCHES=false`) |
+| 2 | Which matches change Elo? | Quick Races only; room matches never change Elo |
 | 3 | Custom paragraph length / `maxTime` range | 20–1000 chars, 15–300 s, env-configurable |
 | 4 | Token transport | REST: Bearer header. WebSocket: `?token=` |
 | 5 | Readiness after a room edit | Reset everyone to not ready |
