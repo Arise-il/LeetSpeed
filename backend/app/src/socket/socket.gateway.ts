@@ -17,6 +17,9 @@ import type { AuthenticationTimers } from '../auth/types.js';
 import { RoomStateService } from '../rooms/room-state.service.js';
 import { AppException } from '../common/app.exception.js';
 import { RoomLockService } from '../rooms/room-lock.service.js';
+import { randomUUID } from 'node:crypto';
+
+
 type RoomSubscriptionAck =
   | { ok: true }
   | { ok: false; code: string; message: string };
