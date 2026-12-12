@@ -234,11 +234,22 @@ After finalization succeeds, the server broadcasts `race:results` to
 {
   "sessionId": 500,
   "ranking": [
-    { "id": 9, "placement": 1, "progress": 100, "wpm": 18, "accuracy": 100, "mistakes": 0 },
-    { "id": 7, "placement": 2, "progress": 100, "wpm": 12, "accuracy": 60, "mistakes": 2 }
+    { "id": 9, "placement": 1, "outcome": null, "progress": 100, "wpm": 18, "accuracy": 100, "mistakes": 0 },
+    { "id": 7, "placement": 2, "outcome": null, "progress": 100, "wpm": 12, "accuracy": 60, "mistakes": 2 }
   ]
 }
 ```
+
+Each ranking row contains `id` (the participant's user ID), `placement`,
+`outcome`, `progress`, `wpm`, `accuracy`, and `mistakes`. `outcome` is `null`
+for ordinary results and `"draw"` for a pure no-input Quick Race draw.
+
+If a Quick Race reaches finalization with no accepted characters and no mistakes
+from either player, neither player has finished, and neither has forfeited, the
+server skips ranking sort and returns both players with `placement: 1` and
+`outcome: "draw"`. `winnerId` remains `null` in the results API and Elo is not
+updated for this draw. A match with equal progress after either player made an
+input mistake is not this pure draw case; the normal ranking rules apply.
 
 The frontend confirms this ranking order for completed players:
 
