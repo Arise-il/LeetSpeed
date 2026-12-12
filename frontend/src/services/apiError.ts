@@ -1,4 +1,3 @@
-
 type ApiErrorResponse = {
   error?: {
     code?: string;
@@ -36,19 +35,13 @@ const errorMessages: Record<string, string> = {
   ALREADY_JOINED: "You're already in a room. Leave it before joining another.",
   INVITE_ALREADY_EXISTS: "You've already invited this friend to this room.",
   INVITE_ALREADY_RESOLVED: "This invitation has already been handled.",
-  INVALID_INVITE: "This room invitation is invalid.",
+  INVALID_INVITE: "This invitation is invalid.",
   INVALID_PLAYER_LIMIT:
     "The player limit cannot be lower than the number of players already in the room.",
   PLAYERS_NOT_READY: "All players must be ready before starting.",
   NOT_ENOUGH_PLAYERS: "At least two players are required to start.",
   INVALID_ROOM_CODE: "Please enter a valid room code.",
-
-  // Matchmaking
-  ALREADY_IN_ROOM: "Leave your current room before starting a Quick Race.",
-  QUEUE_MISMATCH: "Your matchmaking session has changed. Please try again.",
-  NO_PARAGRAPH_AVAILABLE: "No race paragraph is available. Please try again later.",
 };
-
 
 export class ApiError extends Error {
   constructor(
@@ -74,6 +67,18 @@ export async function throwApiError(
 
   const code = data?.error?.code ?? "UNKNOWN_ERROR";
 
+  // FORBIDDEN is shared by multiple permission errors, not only account bans.
+  // Use the backend's public message for this specific error response.
+  if (response.status === 403 && code === "FORBIDDEN") {
+    const serverMessage = data?.error?.message;
+    const message =
+      typeof serverMessage === "string" && serverMessage.trim()
+        ? serverMessage.trim()
+        : "You do not have permission to perform this action.";
+
+    throw new ApiError(response.status, code, message);
+  }
+
   const message =
     errorMessages[code] ??
     (response.status >= 500
@@ -98,4 +103,3 @@ export function getErrorMessage(error: unknown): string {
 
   return "Something went wrong. Please try again.";
 }
-
