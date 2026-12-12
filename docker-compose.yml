@@ -19,7 +19,9 @@ services:
       - proxy-network
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: production
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -27,20 +29,46 @@ services:
     mem_limit: 512m
     cpus: 1.0
     environment:
+      PORT: 3000
       DB_HOST: database
       DB_PORT: 5432
       DB_NAME: transcendence
       DB_USER: app_user
-      DB_PASSWORD: ${APP_DB_PASSWORD}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Application database password required}
+      DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Required}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:?Required}
+      FRONTEND_URL: https://localhost
+      CORS_ORIGIN: https://localhost
+      UPLOAD_DIR: /app/uploads
+      ROOM_CUSTOM_PARAGRAPH_MIN: ${ROOM_CUSTOM_PARAGRAPH_MIN}
+      ROOM_CUSTOM_PARAGRAPH_MAX: ${ROOM_CUSTOM_PARAGRAPH_MAX}
+      ROOM_MAX_TIME_MIN: ${ROOM_MAX_TIME_MIN}
+      ROOM_MAX_TIME_MAX: ${ROOM_MAX_TIME_MAX}
+      ELO_PRIVATE_MATCHES: ${ELO_PRIVATE_MATCHES}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS}
+      SMTP_FROM: ${SMTP_FROM:?Required}
+      SMTP_USER: ${SMTP_USER:?Required}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Required}
     depends_on:
       database:
         condition: service_healthy
+      migration:
+        condition: service_completed_successfully
     networks:
     - proxy-network
     - database-network
+    volumes:
+      - uploads_data:/app/uploads
 
   database:
-    image: postgres:16
+    image: postgres:18
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -48,11 +76,14 @@ services:
     environment:
       POSTGRES_DB: transcendence
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Required}
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?Required}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres18_data:/var/lib/postgresql
+      - ./database/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d transcendence"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d transcendence"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -62,8 +93,6 @@ services:
   prometheus:
       image: prom/prometheus:v3.10.0
       restart: unless-stopped
-      ports:
-        - "127.0.0.1:9090:9090"
       volumes:
         - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
         - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -94,6 +123,7 @@ services:
       - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
     networks:
       - monitoring-network
+      - management-network
     depends_on:
       - prometheus
     security_opt:
@@ -136,7 +166,17 @@ services:
       - ALL
     mem_limit: 128m
     cpus: 0.25
-
+  migration:
+    build:
+      context: ./backend
+      target: migration
+    environment:
+      DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - database-network
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     restart: unless-stopped
@@ -159,9 +199,11 @@ services:
     cpus: 0.25
 
 volumes:
-  postgres_data:
+  postgres18_data:
   prometheus_data:
   grafana_data:
+  uploads_data:
+
 
 networks:
   proxy-network:
@@ -172,3 +214,5 @@ networks:
   monitoring-network:
     driver: bridge
     internal: true
+  management-network:
+    driver: bridge
