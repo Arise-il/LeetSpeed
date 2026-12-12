@@ -18,6 +18,7 @@ import { RoomStateService } from '../rooms/room-state.service.js';
 import { AppException } from '../common/app.exception.js';
 import { RoomLockService } from '../rooms/room-lock.service.js';
 import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 
 type RoomSubscriptionAck =
@@ -152,6 +153,7 @@ export class SocketGateway implements
     private readonly tokenService: TokenService,
     private readonly roomStateService: RoomStateService,
     private readonly roomLockService: RoomLockService,
+    private readonly prisma: PrismaService,
   ) { }
 
   afterInit(server: Server): void {
@@ -187,6 +189,8 @@ export class SocketGateway implements
 
     await client.join(`user:${user.id}`);
 
+    if (client.connected) void this.publishFriendPresence(user.id);
+
     this.logger.log(
       `User ${user.id} connected | Socket: ${client.id}`,
     );
@@ -195,7 +199,10 @@ export class SocketGateway implements
   handleDisconnect(client: Socket): void {
     this.clearExpiration(client.id);
 
-    const user: AuthenticatedUser = client.data.user;
+    const user = client.data.user as AuthenticatedUser | undefined;
+    if (!user) return;
+
+    void this.publishFriendPresence(user.id);
 
     this.logger.log(
       `User ${user.id} disconnected | Socket: ${client.id}`,
@@ -321,20 +328,54 @@ export class SocketGateway implements
     }
   }
 
-  async getOnlineUsersCount(): Promise<number> {
-    const sockets = await this.server.fetchSockets();
-
+  // A user is online while at least one authenticated, unexpired socket exists.
+  async getOnlineUserIds(userId?: number): Promise<Set<number>> {
+    const sockets = userId === undefined
+      ? await this.server.fetchSockets()
+      : await this.server.in(`user:${userId}`).fetchSockets();
+    const now = Date.now();
     const userIds = new Set<number>();
 
     for (const socket of sockets) {
       const user = socket.data.user as AuthenticatedUser | undefined;
-
-      if (user && user.exp * 1000 > Date.now()) {
+      if (user && user.exp * 1000 > now) {
         userIds.add(user.id);
       }
     }
 
-    return userIds.size;
+    return userIds;
+  }
+
+  async getOnlineUsersCount(): Promise<number> {
+    return (await this.getOnlineUserIds()).size;
+  }
+
+  async isUserOnline(userId: number): Promise<boolean> {
+    return (await this.getOnlineUserIds(userId)).has(userId);
+  }
+
+  // Send only to accepted friends, never to every connected user.
+  private async publishFriendPresence(userId: number): Promise<void> {
+    try {
+      const friendships = await this.prisma.friendship.findMany({
+        where: {
+          status: 'ACCEPTED',
+          OR: [{ requesterId: userId }, { addresseeId: userId }],
+        },
+        select: { requesterId: true, addresseeId: true },
+      });
+      const friendRooms = friendships.map((friendship) =>
+        `user:${friendship.requesterId === userId
+          ? friendship.addresseeId : friendship.requesterId}`,
+      );
+      if (friendRooms.length === 0) return;
+
+      const isOnline = await this.isUserOnline(userId);
+      this.server.to(friendRooms).emit('presence:updated', { userId, isOnline });
+    } catch (error) {
+      // Presence is best-effort; a failed update must not break socket auth.
+      this.logger.error(`Failed to publish presence for user:${userId}`, error);
+    }
   }
 
   disconnectUser(userId: number): void {

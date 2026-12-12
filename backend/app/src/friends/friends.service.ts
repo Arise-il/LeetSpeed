@@ -247,7 +247,14 @@ export class FriendsService {
       this.prisma.user.count({ where }),
     ]);
 
-    return paginated(friends.map(toUserSummary), total, options);
+    const onlineUserIds = friends.length
+      ? await this.socketGateway.getOnlineUserIds()
+      : new Set<number>();
+
+    return paginated(friends.map((friend) => ({
+      ...toUserSummary(friend),
+      isOnline: onlineUserIds.has(friend.id),
+    })), total, options);
   }
 
   async searchPlayers(userId: number, query: SearchPlayersDto) {
