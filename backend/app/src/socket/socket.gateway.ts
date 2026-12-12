@@ -17,6 +17,9 @@ import type { AuthenticationTimers } from '../auth/types.js';
 import { RoomStateService } from '../rooms/room-state.service.js';
 import { AppException } from '../common/app.exception.js';
 import { RoomLockService } from '../rooms/room-lock.service.js';
+import { randomUUID } from 'node:crypto';
+
+
 type RoomSubscriptionAck =
   | { ok: true }
   | { ok: false; code: string; message: string };
@@ -603,4 +606,90 @@ export class SocketGateway implements
       });
     }
   }
+
+  @SubscribeMessage('room:chat:send')
+  async sendRoomChatMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { roomId?: unknown; text?: unknown } | undefined,
+    @Ack() ack?: (response: RoomSubscriptionAck) => void,
+  ): Promise<void> {
+    const user = client.data.user as AuthenticatedUser | undefined;
+
+    if (!user || user.exp * 1000 <= Date.now()) {
+      ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'Your session has expired.' });
+      return;
+    }
+
+    const roomId = data?.roomId;
+    if (typeof roomId !== 'number' || !Number.isSafeInteger(roomId) || roomId <= 0) {
+      ack?.({ ok: false, code: 'INVALID_ROOM_ID', message: 'Invalid room ID.' });
+      return;
+    }
+
+    const text = typeof data?.text === 'string' ? data.text.trim() : '';
+    if (text.length === 0 || text.length > 500) {
+      ack?.({
+        ok: false,
+        code: 'INVALID_MESSAGE',
+        message: 'Enter a message between 1 and 500 characters.',
+      });
+      return;
+    }
+
+    const roomName = `room:${roomId}`;
+
+    try {
+      await this.roomLockService.runExclusive(roomId, async () => {
+        const room = await this.roomStateService.getSubscriptionState(roomId, user.id);
+        const sender = room.players.find((player) => player.id === user.id);
+
+        const currentUser = client.data.user as AuthenticatedUser | undefined;
+        if (
+          !client.connected ||
+          !currentUser ||
+          currentUser.id !== user.id ||
+          currentUser.exp * 1000 <= Date.now()
+        ) {
+          ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'Your session has expired.' });
+          return;
+        }
+
+        if (!sender || !client.rooms.has(roomName)) {
+          ack?.({
+            ok: false,
+            code: 'NOT_SUBSCRIBED',
+            message: 'Connect to the room before sending a message.',
+          });
+          return;
+        }
+
+        this.server.to(roomName).emit('room:chat:message', {
+          id: randomUUID(),
+          roomId,
+          senderId: sender.id,
+          senderName: sender.name,
+          text,
+          sentAt: new Date().toISOString(),
+        });
+
+        ack?.({ ok: true });
+      });
+    } catch (error) {
+      if (error instanceof AppException) {
+        const response = error.getResponse() as {
+          error: { code: string; message: string };
+        };
+
+        ack?.({ ok: false, ...response.error });
+        return;
+      }
+
+      this.logger.error(error);
+      ack?.({
+        ok: false,
+        code: 'INTERNAL_ERROR',
+        message: 'Could not send your message.',
+      });
+    }
+  };
 }
