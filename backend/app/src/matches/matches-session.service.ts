@@ -28,6 +28,7 @@ type RacePlayer = PlayerInputState & {
 type RaceRankingRow = {
   id: number;
   placement: number;
+  outcome: "draw" | null;
   progress: number;
   wpm: number;
   accuracy: number;
@@ -100,7 +101,7 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     private readonly matchesService: MatchesService,
     @Inject(forwardRef(() => MatchGateway))
     private readonly matchGateway: MatchGatewayPublisher,
-  ) {}
+  ) { }
 
   async onModuleInit(): Promise<void> {
     const abortedCount = await this.matchesService.abortInterruptedMatches(new Date());
@@ -488,24 +489,36 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
 
   private buildRanking(state: RaceState, endedAt: number): RaceRankingRow[] {
     const players = [...state.players.values()];
-    // Pick one random value per player so the sort comparator stays consistent.
-    const randomTieBreak = new Map(players.map((player) => [player.userId, Math.random()]));
-    players.sort((a, b) => {
-      if (a.forfeited !== b.forfeited) return a.forfeited ? 1 : -1;
-      if (a.finishedAt !== null && b.finishedAt !== null) {
-        const finishTimeDifference = a.finishedAt - b.finishedAt;
-        if (finishTimeDifference !== 0) return finishTimeDifference;
-        if (a.mistakes !== b.mistakes) return a.mistakes - b.mistakes;
-        const accuracyDifference = calculateAccuracy(b) - calculateAccuracy(a);
-        if (accuracyDifference !== 0) return accuracyDifference;
-        return randomTieBreak.get(a.userId)! - randomTieBreak.get(b.userId)!;
-      }
-      if (a.finishedAt !== null) return -1;
-      if (b.finishedAt !== null) return 1;
-      const progressDifference = calculateProgress(state.passage, b.typed) - calculateProgress(state.passage, a.typed);
-      if (progressDifference !== 0) return progressDifference;
-      return a.userId - b.userId;
-    });
+    const draw_QR: boolean =
+      state.roomId === null &&
+      players.length === 2 &&
+      players.every(
+        (player) =>
+          player.typed.length === 0 &&
+          player.correctAttempts === 0 &&
+          player.mistakes === 0 &&
+          player.finishedAt === null &&
+          !player.forfeited,
+      );
+    if (!draw_QR) {
+      const randomTieBreak = new Map(players.map((player) => [player.userId, Math.random()]));
+      players.sort((a, b) => {
+        if (a.forfeited !== b.forfeited) return a.forfeited ? 1 : -1;
+        if (a.finishedAt !== null && b.finishedAt !== null) {
+          const finishTimeDifference = a.finishedAt - b.finishedAt;
+          if (finishTimeDifference !== 0) return finishTimeDifference;
+          if (a.mistakes !== b.mistakes) return a.mistakes - b.mistakes;
+          const accuracyDifference = calculateAccuracy(b) - calculateAccuracy(a);
+          if (accuracyDifference !== 0) return accuracyDifference;
+          return randomTieBreak.get(a.userId)! - randomTieBreak.get(b.userId)!;
+        }
+        if (a.finishedAt !== null) return -1;
+        if (b.finishedAt !== null) return 1;
+        const progressDifference = calculateProgress(state.passage, b.typed) - calculateProgress(state.passage, a.typed);
+        if (progressDifference !== 0) return progressDifference;
+        return a.userId - b.userId;
+      });
+    }
 
     return players.map((player, index) => {
       const elapsedMs = Math.max(1, Math.min(endedAt, player.finishedAt ?? endedAt) - (state.startAt ?? endedAt));
@@ -513,7 +526,8 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
       const accuracy = calculateAccuracy(player);
       return {
         id: player.userId,
-        placement: index + 1,
+        placement: draw_QR ? 1 : index + 1,
+        outcome: draw_QR ? "draw" : null,
         progress: calculateProgress(state.passage, player.typed),
         wpm: Math.round((player.correctAttempts / 5) / elapsedMinutes),
         accuracy: Math.round(accuracy * 100) / 100,
