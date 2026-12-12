@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 
 import UserAvatar from "../components/ui/UserAvatar";
+import { FriendAvatar, FriendPresence } from "../components/ui/FriendPresence";
+import { useFriendPresence } from "../hooks/useFriendPresence";
+import RoomChat from "../components/private-room/RoomChat";
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
 import {
   getRoom,
@@ -24,15 +27,12 @@ import {
   startMatch,
 } from "../services/roomApi";
 import { ApiError, getErrorMessage } from "../services/apiError";
-import { getFriends } from "../services/friendsApi";
 import { sendRoomInvite } from "../services/notificationApi";
 import { useAuth } from "../context/AuthContext";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useToast } from "../hooks/useToast";
 
 import type { Room, RoomConfig } from "../types/room";
-
-type InviteFriend = Awaited<ReturnType<typeof getFriends>>["items"][number];
 
 const avatarColors = [
   "bg-[#84A98C]",
@@ -67,11 +67,10 @@ export default function RoomPage() {
   const [starting, setStarting] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
-  const [inviteFriends, setInviteFriends] = useState<InviteFriend[]>([]);
-  const [inviteLoading, setInviteLoading] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteBusyId, setInviteBusyId] = useState<number | null>(null);
   const [friendsRetry, setFriendsRetry] = useState(0);
+  const { friends: inviteFriends, loading: inviteLoading, error: inviteError } =
+    useFriendPresence(1, 100, friendsRetry, showInvite);
   const inviteBusyRef = useRef(false);
 
   const [readyLoading, setReadyLoading] = useState(false);
@@ -284,33 +283,11 @@ export default function RoomPage() {
     setSaveError(null);
   }
 
-  useEffect(() => {
-    if (!showInvite) return;
-    let cancelled = false;
-
-    async function loadFriends() {
-      setInviteLoading(true);
-      setInviteError(null);
-      setInviteFriends([]);
-      try {
-        const response = await getFriends(1, 100);
-        if (!cancelled) setInviteFriends(response.items);
-      } catch (err) {
-        if (!cancelled) setInviteError(getRoomErrorMessage(err, "We couldn't load your friends. Please try again."));
-      } finally {
-        if (!cancelled) setInviteLoading(false);
-      }
-    }
-
-    void loadFriends();
-    return () => {
-      cancelled = true;
-    };
-  }, [showInvite, friendsRetry]);
-
   async function handleInviteFriend(receiverUserId: number) {
     if (
       !room || inviteBusyRef.current ||
+      !showInvite || inviteLoading ||
+      inviteFriends?.items.find((friend) => friend.userId === receiverUserId)?.isOnline !== true ||
       room.ownerId !== currentUserId || room.status !== "waiting" ||
       room.players.length >= room.config.maxPlayers ||
       room.players.some((player) => player.id === receiverUserId)
@@ -327,7 +304,15 @@ export default function RoomPage() {
         kind: "success",
       });
     } catch (err) {
-      if (err instanceof ApiError && err.code === "INVITE_ALREADY_EXISTS") {
+      if (err instanceof ApiError && err.code === "FRIEND_OFFLINE") {
+        // Presence can change between rendering the button and sending the request.
+        setFriendsRetry((value) => value + 1);
+        showToast({
+          title: "Friend is offline",
+          message: "This friend is offline. Try again when they are online.",
+          kind: "warning",
+        });
+      } else if (err instanceof ApiError && err.code === "INVITE_ALREADY_EXISTS") {
         showToast({
           title: "Already invited",
           message: "An invitation already exists for this friend.",
@@ -467,6 +452,9 @@ export default function RoomPage() {
   const { players, ownerId, config } = room;
 
   const isHost = ownerId === currentUserId;
+  const availableFriends = (inviteFriends?.items ?? [])
+    .filter((friend) => !players.some((player) => player.id === friend.userId))
+    .sort((a, b) => Number(b.isOnline === true) - Number(a.isOnline === true));
 
   const canStart =
     room.status === "waiting" &&
@@ -474,7 +462,7 @@ export default function RoomPage() {
     players.every((player) => player.isReady);
 
   return (
-    <section className="h-full w-full min-w-0 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 lg:py-10">
+    <section className="h-full w-full min-w-0 overflow-y-auto overflow-x-hidden px-4 pb-20 pt-6 sm:px-6 lg:pt-10">
       <div className="mx-auto w-full max-w-[1120px] rounded-[18px] border border-border bg-surface/95 p-5 shadow-xl shadow-black/10 sm:p-8 lg:p-10">
         {/* Room header */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -593,7 +581,7 @@ export default function RoomPage() {
                   type="button"
                   disabled={!canInvite}
                   onClick={() => {
-                    setInviteError(null);
+                    setFriendsRetry((value) => value + 1);
                     setShowInvite(true);
                   }}
                   aria-label={
@@ -741,6 +729,10 @@ export default function RoomPage() {
         )}
       </div>
 
+      {currentUserId !== null && (
+        <RoomChat key={`${room.roomId}:${currentUserId}`} roomId={room.roomId} currentUserId={currentUserId} />
+      )}
+
       {/* Invite Friends modal — based on the Figma Private Race design. */}
       {showInvite && (
         <div
@@ -782,39 +774,33 @@ export default function RoomPage() {
               </div>
             )}
 
+            <p className="shrink-0 px-6 pb-3 text-sm text-muted-foreground sm:px-9">
+              Only online friends can receive new room invitations.
+            </p>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-9 sm:pb-8">
               {inviteLoading ? (
                 <p className="py-12 text-center text-muted-foreground">
                   Loading friends...
                 </p>
-              ) : inviteError ? null : inviteFriends.filter(
-                  (friend) =>
-                    !players.some((player) => player.id === friend.userId),
-                ).length === 0 ? (
+              ) : inviteError ? null : availableFriends.length === 0 ? (
                 <p className="py-12 text-center text-muted-foreground">
                   No friends available to invite.
                 </p>
               ) : (
                 <div className="divide-y divide-[#354F52]/70">
-                  {inviteFriends
-                    .filter(
-                      (friend) =>
-                        !players.some((player) => player.id === friend.userId),
-                    )
-                    .map((friend, index) => {
+                  {availableFriends.map((friend) => {
                       const avatarColor =
-                        avatarColors[index % avatarColors.length];
+                        avatarColors[(friend.userId - 1) % avatarColors.length];
 
                       return (
                         <div
                           key={friend.userId}
                           className="flex min-h-[100px] items-center gap-3 py-3 sm:gap-4"
                         >
-                          <span
-                            className={`flex size-12 shrink-0 items-center justify-center rounded-full text-2xl font-normal text-[#14282C] sm:size-16 sm:text-[34px] ${avatarColor}`}
-                          >
-                            {friend.username.charAt(0).toUpperCase()}
-                          </span>
+                          <FriendAvatar
+                            friend={friend}
+                            className={`size-12 shrink-0 text-2xl font-normal text-[#14282C] sm:size-16 sm:text-[34px] ${avatarColor}`}
+                          />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-lg font-normal text-[#D8E5CF] sm:text-[24px]">
                               {friend.username}
@@ -822,16 +808,21 @@ export default function RoomPage() {
                             <p className="text-sm text-[#898989] sm:text-lg">
                               Rating: {friend.eloRating ?? "—"}
                             </p>
+                            <p className="mt-1 text-xs sm:text-sm">
+                              <FriendPresence isOnline={friend.isOnline} />
+                            </p>
                           </div>
                           <button
                             type="button"
                             onClick={() =>
                               void handleInviteFriend(friend.userId)
                             }
-                            disabled={inviteBusyId !== null || !isHost || room.status !== "waiting" || players.length >= config.maxPlayers}
+                            disabled={friend.isOnline !== true || inviteBusyId !== null || !isHost || room.status !== "waiting" || players.length >= config.maxPlayers}
                             className="inline-flex h-11 min-w-[90px] shrink-0 items-center justify-center rounded-[10px] border border-[#84A98C] bg-[#14282C] px-3 text-sm font-medium text-[#D8E5CF] transition-colors hover:bg-[#284447] disabled:cursor-not-allowed disabled:opacity-50 sm:h-[54px] sm:min-w-[120px] sm:text-base"
                           >
-                            {inviteBusyId === friend.userId ? "Sending..." : "Invite"}
+                            {inviteBusyId === friend.userId ? "Sending..." :
+                              friend.isOnline === true ? "Invite" :
+                              friend.isOnline === false ? "Offline" : "Unavailable"}
                           </button>
                         </div>
                       );

@@ -1,5 +1,5 @@
 import { apiClient } from "../../services/apiClient";
-import { throwApiError } from "../../services/apiError";
+import { ApiError, throwApiError } from "../../services/apiError";
 import type {
   AdminStats,
   AdminUsersQuery,
@@ -62,8 +62,26 @@ export function getAdminParagraphs(
   return requestJson<AdminParagraphsResponse>(`/paragraphs?${params}`, { signal });
 }
 
+// Paragraph validation errors can contain a string or an array, in either
+// the custom error envelope or the framework's top-level response.
+async function requestParagraph(path: string, options: RequestInit): Promise<AdminParagraph> {
+  const response = await apiClient(`${BASE}${path}`, options);
+  if (response.status === 400) {
+    let data: { error?: { code?: unknown; message?: unknown }; message?: unknown; code?: unknown } | null = null;
+    try { data = await response.json(); } catch { /* Non-JSON response. */ }
+    const messages = [data?.error?.message, data?.message];
+    const message = messages.map((value) => typeof value === "string" ? value.trim()
+      : Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && !!item.trim()).join("; ") : "")
+      .find(Boolean) || "The paragraph does not meet the validation requirements.";
+    const code = data?.error?.code ?? data?.code;
+    throw new ApiError(400, typeof code === "string" ? code : "VALIDATION_ERROR", message);
+  }
+  if (!response.ok) await throwApiError(response);
+  return (await response.json()) as AdminParagraph;
+}
+
 export function createAdminParagraph(body: CreateParagraphRequest): Promise<AdminParagraph> {
-  return requestJson<AdminParagraph>("/paragraphs", {
+  return requestParagraph("/paragraphs", {
     method: "POST",
     body: JSON.stringify(body),
   });
@@ -73,7 +91,7 @@ export function updateAdminParagraph(
   paragraphId: number,
   body: UpdateParagraphRequest,
 ): Promise<AdminParagraph> {
-  return requestJson<AdminParagraph>(`/paragraphs/${paragraphId}`, {
+  return requestParagraph(`/paragraphs/${paragraphId}`, {
     method: "PATCH",
     body: JSON.stringify(body),
   });

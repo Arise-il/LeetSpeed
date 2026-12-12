@@ -7,7 +7,9 @@ import {
   deleteAdminParagraph,
 } from "../services/adminApi";
 import type { AdminParagraph, AdminParagraphsResponse, ParagraphDifficulty } from "../types/admin";
-import { getErrorMessage } from "../../services/apiError";
+import { ApiError, getErrorMessage } from "../../services/apiError";
+
+import { validateParagraph } from "../utils/paragraphValidation";
 
 const PAGE_SIZE = 10;
 const difficulties: ParagraphDifficulty[] = ["easy", "medium", "hard"];
@@ -66,15 +68,17 @@ function Modal({ title, children, onClose, busy }: {
   );
 }
 
-function ParagraphForm({ paragraph, onClose, onSuccess }: {
+function ParagraphForm({ paragraph, onClose, onSuccess, onRefresh }: {
   paragraph?: AdminParagraph;
   onClose: () => void;
   onSuccess: (message: string, createdDifficulty?: ParagraphDifficulty) => void;
+  onRefresh: () => void;
 }) {
   const [text, setText] = useState(paragraph?.text ?? "");
   const [difficulty, setDifficulty] = useState<ParagraphDifficulty>(paragraph?.difficulty ?? "easy");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState(false);
   const inFlight = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -83,13 +87,14 @@ function ParagraphForm({ paragraph, onClose, onSuccess }: {
   }, []);
 
   const trimmed = text.trim();
+  const validation = validateParagraph(text, difficulty);
   const unchanged = !!paragraph && trimmed === paragraph.text && difficulty === paragraph.difficulty;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || unchanged) return;
-    if (!trimmed) {
-      setError("Please enter a paragraph.");
+    if (inFlight.current || unchanged || stale) return;
+    if (validation.blocking.length) {
+      setError(validation.blocking.join(" "));
       return;
     }
     inFlight.current = true;
@@ -108,7 +113,19 @@ function ParagraphForm({ paragraph, onClose, onSuccess }: {
         if (active.current) onSuccess("Paragraph created successfully.", created.difficulty);
       }
     } catch (err) {
-      if (active.current) setError(getErrorMessage(err));
+      if (active.current) {
+        if (paragraph && err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+          setStale(true);
+          onRefresh();
+          setError(err.status === 404
+            ? "This paragraph no longer exists. The list has been refreshed. Copy your draft before closing."
+            : "This paragraph may have changed. The list is refreshing. Copy your draft, close this form and reopen the current record before retrying.");
+        } else if (err instanceof ApiError && err.status === 403) {
+          setError("You do not have permission to save paragraphs.");
+        } else {
+          setError(getErrorMessage(err));
+        }
+      }
     } finally {
       inFlight.current = false;
       if (active.current) setPending(false);
@@ -121,19 +138,43 @@ function ParagraphForm({ paragraph, onClose, onSuccess }: {
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label htmlFor="paragraph-difficulty" className="mb-2 block font-medium">Difficulty</label>
-          <select id="paragraph-difficulty" value={difficulty} disabled={pending} onChange={(event) => setDifficulty(event.target.value as ParagraphDifficulty)} className={`${fieldClass} w-full capitalize`}>
+          <select id="paragraph-difficulty" value={difficulty} disabled={pending} onChange={(event) => { setDifficulty(event.target.value as ParagraphDifficulty); if (!stale) setError(""); }} className={`${fieldClass} w-full capitalize`}>
             {difficulties.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
           </select>
         </div>
         <div>
           <label htmlFor="paragraph-text" className="mb-2 block font-medium">Paragraph text</label>
-          <textarea id="paragraph-text" required rows={7} value={text} disabled={pending} onChange={(event) => setText(event.target.value)} placeholder="Write or paste your paragraph here..." className={`${fieldClass} w-full resize-y`} />
-          <p className="mt-2 text-sm text-foreground/70">{trimmed.length} characters</p>
+          <textarea id="paragraph-text" required rows={7} value={text} disabled={pending} aria-describedby="paragraph-requirements" onChange={(event) => { setText(event.target.value); if (!stale) setError(""); }} placeholder="Write or paste your paragraph here..." className={`${fieldClass} w-full resize-y`} />
+          <p className="mt-2 text-sm text-foreground/70">{validation.characters} characters · Required · Single line</p>
+          <div id="paragraph-requirements" className="mt-4 rounded-xl border border-border bg-background p-3 sm:p-4">
+            <h3 className="font-semibold capitalize text-primary">{difficulty} requirements</h3>
+            <p className="mt-1 text-xs text-foreground/70">Live estimates; the server makes the final decision.</p>
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {validation.checks.map((check) => {
+                const status = !trimmed ? "pending" : check.passed ? "passed" : "failed";
+                const color = status === "pending" ? "text-foreground/60" : status === "passed" ? "text-primary" : "text-red-300";
+                const symbol = status === "pending" ? "○" : status === "passed" ? "✓" : "✕";
+
+                return (
+                  <li key={check.label} className={color}>
+                    <span aria-hidden="true">{symbol}</span>{" "}
+                    <span className="sr-only">{status}: </span>
+                    {check.label}
+                  </li>
+                );
+              })}
+            </ul>
+            {trimmed && validation.blocking.length > 0 && <p className="mt-3 text-sm text-red-200">{validation.blocking.join(" ")}</p>}
+          </div>
+          {paragraph && difficulty !== paragraph.difficulty && trimmed === paragraph.text && (
+            <p className="mt-3 text-sm text-amber-300">The existing text must meet the new difficulty. You can edit both fields together.</p>
+          )}
+          {unchanged && <p className="mt-3 text-sm text-foreground/70">Change the text or difficulty before saving.</p>}
         </div>
         {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3 pt-2">
           <button type="button" disabled={pending} onClick={onClose} className={outlineButton}>Cancel</button>
-          <button type="submit" disabled={pending || !trimmed || unchanged} className={primaryButton}>{pending ? "Saving..." : paragraph ? "Save changes" : "Add paragraph"}</button>
+          <button type="submit" disabled={pending || validation.blocking.length > 0 || unchanged || stale} className={primaryButton}>{pending ? "Saving..." : paragraph ? "Save changes" : "Add paragraph"}</button>
         </div>
       </form>
     </Modal>
@@ -344,8 +385,8 @@ export default function ParagraphsPage() {
         </div>
       </nav>
 
-      {dialog?.kind === "add" && <ParagraphForm onClose={() => setDialog(null)} onSuccess={handleSuccess} />}
-      {dialog?.kind === "edit" && <ParagraphForm key={dialog.paragraph.paragraphId} paragraph={dialog.paragraph} onClose={() => setDialog(null)} onSuccess={handleSuccess} />}
+      {dialog?.kind === "add" && <ParagraphForm onClose={() => setDialog(null)} onSuccess={handleSuccess} onRefresh={() => loadPage(query.page)} />}
+      {dialog?.kind === "edit" && <ParagraphForm key={dialog.paragraph.paragraphId} paragraph={dialog.paragraph} onClose={() => setDialog(null)} onSuccess={handleSuccess} onRefresh={() => loadPage(query.page)} />}
       {dialog?.kind === "delete" && <DeleteDialog key={dialog.paragraph.paragraphId} paragraph={dialog.paragraph} onClose={() => setDialog(null)} onSuccess={handleSuccess} />}
     </section>
   );

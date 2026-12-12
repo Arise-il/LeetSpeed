@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import UserAvatar from "../components/ui/UserAvatar";
+import { FriendAvatar, FriendPresence } from "../components/ui/FriendPresence";
+import { useFriendPresence } from "../hooks/useFriendPresence";
 
 import {
-  getFriends,
   getFriendRequests,
   searchPlayers,
   sendFriendRequest,
@@ -19,7 +20,6 @@ import type {
   Friend,
   FriendRequest,
   PlayerSearchResult,
-  FriendsResponse,
   FriendRequestsResponse,
   PlayerSearchResponse,
 } from "../types/friends";
@@ -107,9 +107,6 @@ export default function FriendsPage() {
   const [requestsPage, setRequestsPage] = useState(1);
   const [searchPage, setSearchPage] = useState(1);
 
-  const [friends, setFriends] =
-    useState<FriendsResponse | null>(null);
-
   const [requests, setRequests] =
     useState<FriendRequestsResponse | null>(null);
 
@@ -120,6 +117,8 @@ export default function FriendsPage() {
 
   const [search, setSearch] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const { friends, loading: friendsLoading, error: friendsError } =
+    useFriendPresence(friendsPage, limits.friends, refreshKey);
 
   const [loading, setLoading] = useState(true);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -127,6 +126,7 @@ export default function FriendsPage() {
   const [error, setError] = useState("");
 
   const isSearching = search.trim().length > 0;
+  const pageError = error || (!isSearching ? friendsError : null);
 
   // Adapt the number of visible rows to the screen size.
   useEffect(() => {
@@ -152,7 +152,14 @@ export default function FriendsPage() {
     };
   }, []);
 
-  // Load friends and incoming requests.
+  // Keep pagination valid after removing a friend or resizing the page.
+  useEffect(() => {
+    if (!friends) return;
+    const totalPages = calculateTotalPages(friends.total, limits.friends);
+    if (friendsPage > totalPages) setFriendsPage(totalPages);
+  }, [friends, friendsPage, limits.friends]);
+
+  // Load incoming requests separately from live friend presence.
   useEffect(() => {
     let cancelled = false;
 
@@ -160,36 +167,24 @@ export default function FriendsPage() {
       setLoading(true);
 
       try {
-        const [friendsData, requestsData] = await Promise.all([
-          getFriends(friendsPage, limits.friends),
-          getFriendRequests(requestsPage, limits.requests),
-        ]);
+        const requestsData = await getFriendRequests(requestsPage, limits.requests);
 
         if (cancelled) return;
 
-        setFriends(friendsData);
         setRequests(requestsData);
         setError("");
 
-        const friendsTotalPages = calculateTotalPages(
-          friendsData.total,
-          limits.friends
-        );
         const requestsTotalPages = calculateTotalPages(
           requestsData.total,
           limits.requests
         );
-
-        if (friendsPage > friendsTotalPages) {
-          setFriendsPage(friendsTotalPages);
-        }
 
         if (requestsPage > requestsTotalPages) {
           setRequestsPage(requestsTotalPages);
         }
       } catch {
         if (!cancelled) {
-          setError("Failed to load friends. Please try again.");
+          setError("Failed to load friend requests. Please try again.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -202,9 +197,7 @@ export default function FriendsPage() {
       cancelled = true;
     };
   }, [
-    friendsPage,
     requestsPage,
-    limits.friends,
     limits.requests,
     refreshKey,
   ]);
@@ -362,12 +355,12 @@ export default function FriendsPage() {
           />
         </div>
 
-        {error && (
+        {pageError && (
           <div
             role="alert"
             className="flex shrink-0 items-center justify-between gap-3 rounded-lg border border-red-500/50 bg-red-950/30 px-4 py-2 text-sm text-red-300"
           >
-            <span>{error}</span>
+            <span>{pageError}</span>
 
             <button
               type="button"
@@ -406,7 +399,7 @@ export default function FriendsPage() {
                         </p>
 
                         <p className="text-xs text-[#898989]">
-                          {player.eloRating} eloRating
+                          {player.eloRating} Rating
                         </p>
                       </div>
 
@@ -522,7 +515,7 @@ export default function FriendsPage() {
                   Your typing partners and rivals.
                 </p>
 
-                {loading && !friends ? (
+                {friendsLoading && !friends ? (
                   <p className="text-sm text-[#898989]">
                     Loading friends...
                   </p>
@@ -534,7 +527,10 @@ export default function FriendsPage() {
                           key={friend.userId}
                           className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-[#456F68] bg-[#20373B] p-3"
                         >
-                          <PlayerAvatar username={friend.username} avatarUrl={friend.avatarUrl} />
+                          <FriendAvatar
+                            friend={friend}
+                            className="size-10 bg-[#84A98C] font-semibold text-[#14282C] sm:size-12 sm:text-lg"
+                          />
 
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-medium">
@@ -542,13 +538,9 @@ export default function FriendsPage() {
                             </p>
 
                             <p className="text-xs text-[#898989]">
-                              {friend.eloRating} eloRating
+                              {friend.eloRating} Rating
                               {" · "}
-                              {friend.isOnline == null
-                                ? "Status unknown"
-                                : friend.isOnline
-                                  ? "Online"
-                                  : "Offline"}
+                              <FriendPresence isOnline={friend.isOnline} />
                             </p>
                           </div>
 

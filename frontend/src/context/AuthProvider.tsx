@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AuthContext } from "./AuthContext";
 import { getCurrentUser, signout } from "../services/authApi";
 import { configureApiClient, refreshAccessToken } from "../services/apiClient";
 import { ApiError } from "../services/apiError";
+import { clearRoomChatCache } from "../services/roomChatStorage";
 import { socket, connectSocket, disconnectSocket } from "../services/socket";
 import type { User } from "../types/auth";
 import { useToast } from "../hooks/useToast";
@@ -27,6 +28,8 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
   const tokenRef = useRef<string | null>(null);
   const sessionVersion = useRef(0);
+  const profileRequestId = useRef(0);
+  const appliedProfileRequestId = useRef(0);
 
   function dismissNotice(kind: NoticeKind) {
     const current = noticesRef.current[kind];
@@ -69,12 +72,30 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     }
   }
 
+  // Refresh shared profile data without hiding the existing user or restarting auth.
+  const refreshUser = useCallback(async () => {
+    if (!tokenRef.current) return;
+
+    const version = sessionVersion.current;
+    const requestId = ++profileRequestId.current;
+    const profile = await getCurrentUser();
+
+    // Ignore responses from an old session or an older completed request.
+    if (
+      version === sessionVersion.current &&
+      tokenRef.current &&
+      requestId > appliedProfileRequestId.current
+    ) {
+      appliedProfileRequestId.current = requestId;
+      setUser(profile);
+    }
+  }, []);
+
   async function loadProfile(version: number) {
     if (version !== sessionVersion.current) return;
     setUserLoading(true);
     try {
-      const profile = await getCurrentUser();
-      if (version === sessionVersion.current) setUser(profile);
+      await refreshUser();
     } catch {
       if (version === sessionVersion.current && tokenRef.current) {
         showNotice("connection", "We couldn't load your profile. Please try again.");
@@ -291,6 +312,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
   async function logout(token: string) {
     clearSession();
+    if (user) clearRoomChatCache(user.id);
     try {
       await signout(token);
     } catch (error) {
@@ -301,7 +323,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider value={{
-      accessToken, user, authLoading, userLoading, isAdmin, login, logout,
+      accessToken, user, authLoading, userLoading, isAdmin, refreshUser, login, logout,
     }}>
       {children}
     </AuthContext.Provider>
