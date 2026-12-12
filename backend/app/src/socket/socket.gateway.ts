@@ -17,6 +17,10 @@ import type { AuthenticationTimers } from '../auth/types.js';
 import { RoomStateService } from '../rooms/room-state.service.js';
 import { AppException } from '../common/app.exception.js';
 import { RoomLockService } from '../rooms/room-lock.service.js';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+
 type RoomSubscriptionAck =
   | { ok: true }
   | { ok: false; code: string; message: string };
@@ -149,6 +153,7 @@ export class SocketGateway implements
     private readonly tokenService: TokenService,
     private readonly roomStateService: RoomStateService,
     private readonly roomLockService: RoomLockService,
+    private readonly prisma: PrismaService,
   ) { }
 
   afterInit(server: Server): void {
@@ -184,6 +189,8 @@ export class SocketGateway implements
 
     await client.join(`user:${user.id}`);
 
+    if (client.connected) void this.publishFriendPresence(user.id);
+
     this.logger.log(
       `User ${user.id} connected | Socket: ${client.id}`,
     );
@@ -192,7 +199,10 @@ export class SocketGateway implements
   handleDisconnect(client: Socket): void {
     this.clearExpiration(client.id);
 
-    const user: AuthenticatedUser = client.data.user;
+    const user = client.data.user as AuthenticatedUser | undefined;
+    if (!user) return;
+
+    void this.publishFriendPresence(user.id);
 
     this.logger.log(
       `User ${user.id} disconnected | Socket: ${client.id}`,
@@ -318,20 +328,54 @@ export class SocketGateway implements
     }
   }
 
-  async getOnlineUsersCount(): Promise<number> {
-    const sockets = await this.server.fetchSockets();
-
+  // A user is online while at least one authenticated, unexpired socket exists.
+  async getOnlineUserIds(userId?: number): Promise<Set<number>> {
+    const sockets = userId === undefined
+      ? await this.server.fetchSockets()
+      : await this.server.in(`user:${userId}`).fetchSockets();
+    const now = Date.now();
     const userIds = new Set<number>();
 
     for (const socket of sockets) {
       const user = socket.data.user as AuthenticatedUser | undefined;
-
-      if (user && user.exp * 1000 > Date.now()) {
+      if (user && user.exp * 1000 > now) {
         userIds.add(user.id);
       }
     }
 
-    return userIds.size;
+    return userIds;
+  }
+
+  async getOnlineUsersCount(): Promise<number> {
+    return (await this.getOnlineUserIds()).size;
+  }
+
+  async isUserOnline(userId: number): Promise<boolean> {
+    return (await this.getOnlineUserIds(userId)).has(userId);
+  }
+
+  // Send only to accepted friends, never to every connected user.
+  private async publishFriendPresence(userId: number): Promise<void> {
+    try {
+      const friendships = await this.prisma.friendship.findMany({
+        where: {
+          status: 'ACCEPTED',
+          OR: [{ requesterId: userId }, { addresseeId: userId }],
+        },
+        select: { requesterId: true, addresseeId: true },
+      });
+      const friendRooms = friendships.map((friendship) =>
+        `user:${friendship.requesterId === userId
+          ? friendship.addresseeId : friendship.requesterId}`,
+      );
+      if (friendRooms.length === 0) return;
+
+      const isOnline = await this.isUserOnline(userId);
+      this.server.to(friendRooms).emit('presence:updated', { userId, isOnline });
+    } catch (error) {
+      // Presence is best-effort; a failed update must not break socket auth.
+      this.logger.error(`Failed to publish presence for user:${userId}`, error);
+    }
   }
 
   disconnectUser(userId: number): void {
@@ -603,4 +647,90 @@ export class SocketGateway implements
       });
     }
   }
+
+  @SubscribeMessage('room:chat:send')
+  async sendRoomChatMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { roomId?: unknown; text?: unknown } | undefined,
+    @Ack() ack?: (response: RoomSubscriptionAck) => void,
+  ): Promise<void> {
+    const user = client.data.user as AuthenticatedUser | undefined;
+
+    if (!user || user.exp * 1000 <= Date.now()) {
+      ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'Your session has expired.' });
+      return;
+    }
+
+    const roomId = data?.roomId;
+    if (typeof roomId !== 'number' || !Number.isSafeInteger(roomId) || roomId <= 0) {
+      ack?.({ ok: false, code: 'INVALID_ROOM_ID', message: 'Invalid room ID.' });
+      return;
+    }
+
+    const text = typeof data?.text === 'string' ? data.text.trim() : '';
+    if (text.length === 0 || text.length > 500) {
+      ack?.({
+        ok: false,
+        code: 'INVALID_MESSAGE',
+        message: 'Enter a message between 1 and 500 characters.',
+      });
+      return;
+    }
+
+    const roomName = `room:${roomId}`;
+
+    try {
+      await this.roomLockService.runExclusive(roomId, async () => {
+        const room = await this.roomStateService.getSubscriptionState(roomId, user.id);
+        const sender = room.players.find((player) => player.id === user.id);
+
+        const currentUser = client.data.user as AuthenticatedUser | undefined;
+        if (
+          !client.connected ||
+          !currentUser ||
+          currentUser.id !== user.id ||
+          currentUser.exp * 1000 <= Date.now()
+        ) {
+          ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'Your session has expired.' });
+          return;
+        }
+
+        if (!sender || !client.rooms.has(roomName)) {
+          ack?.({
+            ok: false,
+            code: 'NOT_SUBSCRIBED',
+            message: 'Connect to the room before sending a message.',
+          });
+          return;
+        }
+
+        this.server.to(roomName).emit('room:chat:message', {
+          id: randomUUID(),
+          roomId,
+          senderId: sender.id,
+          senderName: sender.name,
+          text,
+          sentAt: new Date().toISOString(),
+        });
+
+        ack?.({ ok: true });
+      });
+    } catch (error) {
+      if (error instanceof AppException) {
+        const response = error.getResponse() as {
+          error: { code: string; message: string };
+        };
+
+        ack?.({ ok: false, ...response.error });
+        return;
+      }
+
+      this.logger.error(error);
+      ack?.({
+        ok: false,
+        code: 'INTERNAL_ERROR',
+        message: 'Could not send your message.',
+      });
+    }
+  };
 }

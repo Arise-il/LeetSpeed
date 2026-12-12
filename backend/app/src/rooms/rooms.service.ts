@@ -272,6 +272,14 @@ export class RoomsService {
         );
       }
 
+      if (!room.participants.some(participant => participant.userId === senderId)) {
+        throw new AppException(
+          HttpStatus.FORBIDDEN,
+          'NOT_ROOM_PARTICIPANT',
+          'Only room participants can invite friends.',
+        );
+      }
+
       if (room.status !== 'WAITING') {
         throw new AppException(
           HttpStatus.CONFLICT,
@@ -357,6 +365,15 @@ export class RoomsService {
           HttpStatus.CONFLICT,
           'INVITE_ALREADY_EXISTS',
           'A pending invitation already exists.',
+        );
+      }
+
+      // Check live presence immediately before creating the invitation.
+      if (!(await this.socketGateway.isUserOnline(receiverUserId))) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'FRIEND_OFFLINE',
+          'This friend is offline. Try again when they are online.',
         );
       }
 
