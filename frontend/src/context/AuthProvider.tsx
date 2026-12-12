@@ -4,6 +4,7 @@ import { AuthContext } from "./AuthContext";
 import { getCurrentUser, signout } from "../services/authApi";
 import { configureApiClient, refreshAccessToken } from "../services/apiClient";
 import { ApiError } from "../services/apiError";
+import { clearRoomChatCache } from "../services/roomChatStorage";
 import { socket, connectSocket, disconnectSocket } from "../services/socket";
 import type { User } from "../types/auth";
 import { useToast } from "../hooks/useToast";
@@ -289,6 +290,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
   async function logout(token: string) {
     clearSession();
+    if (user) clearRoomChatCache(user.id);
     try {
       await signout(token);
     } catch (error) {

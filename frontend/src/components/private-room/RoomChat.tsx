@@ -2,15 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import type { FormEvent } from "react";
 import { ChevronDown, MessageCircle, Send } from "lucide-react";
 import { socket } from "../../services/socket";
-
-type ChatMessage = {
-  id: string;
-  roomId: number;
-  senderId: number;
-  senderName: string;
-  text: string;
-  sentAt: string;
-};
+import { cacheRoomChatMessage, loadRoomChat, type ChatMessage } from "../../services/roomChatStorage";
 
 type ChatSendAck = { ok: true } | { ok: false; code: string; message: string };
 
@@ -19,12 +11,12 @@ export default function RoomChat({ roomId, currentUserId }: {
   currentUserId: number;
 }) {
   const panelId = useId();
-  const [chat, setChat] = useState({
+  const [chat, setChat] = useState(() => ({
     open: false,
     unread: 0,
     firstUnreadId: null as string | null,
-    messages: [] as ChatMessage[],
-  });
+    messages: loadRoomChat(currentUserId, roomId),
+  }));
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -37,8 +29,10 @@ export default function RoomChat({ roomId, currentUserId }: {
   useEffect(() => {
     function receiveMessage(message: ChatMessage) {
       if (message.roomId !== roomId) return;
+      cacheRoomChatMessage(currentUserId, message);
 
       setChat((current) => {
+        if (current.messages.some((saved) => saved.id === message.id)) return current;
         const isUnread = !current.open && message.senderId !== currentUserId;
         return {
           ...current,
