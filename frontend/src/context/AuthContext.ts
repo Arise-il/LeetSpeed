@@ -8,6 +8,7 @@ export type AuthContextType = {
   authLoading: boolean;
   userLoading: boolean;
   isAdmin: boolean;
+  refreshUser: () => Promise<void>;
   login: (token: string) => void;
   logout: (accessToken: string) => Promise<void>;
 };

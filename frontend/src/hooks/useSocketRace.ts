@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RaceViewState } from "../pages/RacePage";
 import { raceAssets } from "../services/raceAssets";
 import { socket } from "../services/socket";
+import { useAuth } from "../context/AuthContext";
 import type {
   MatchInput, MatchProgressAck, MatchProgressBatch, MatchRank, MatchSnapshot,
   MatchSocketError, RaceAction,
@@ -51,6 +52,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
   roomId: number | null | undefined;
   leaveRace: () => void;
 } {
+  const { refreshUser } = useAuth();
   const [view, setView] = useState<{
     snapshot: MatchSnapshot | null; input: MatchInput; now: number; error: string; ready: boolean;
   }>({ snapshot: null, input: emptyInput, now: 0, error: "", ready: false });
@@ -72,8 +74,22 @@ export function useSocketRace(sessionId: number): RaceViewState & {
     let lastProgressSentAt = -Infinity;
     let error = "";
     let syncDeadline: number | undefined;
+    let profileRefreshRequested = false;
     const now = () => performance.now() + offset;
     const publish = () => setView({ snapshot, input, now: now(), error, ready });
+
+    function refreshRatingAfterResults() {
+      // Only Quick Races (roomId === null) are rated.
+      if (!snapshot || snapshot.phase !== "finished" ||
+          snapshot.roomId !== null || profileRefreshRequested) return;
+
+      profileRefreshRequested = true;
+      void refreshUser().catch((error) => {
+        // Allow a later finished snapshot to retry if the request failed.
+        profileRefreshRequested = false;
+        console.warn("Could not refresh the rating after the race:", error);
+      });
+    }
 
     function sync() {
       if (!socket.connected) {
@@ -103,6 +119,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
       started = next.players.some(player => player.id === next.selfId && player.hasStarted);
       error = "";
       publish();
+      refreshRatingAfterResults();
     }
 
     function onState(update: { sessionId: number; players: { id: number; progress: number }[] }) {
@@ -121,6 +138,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
       ready = false;
       error = "";
       publish();
+      refreshRatingAfterResults();
     }
 
     function onError(message: MatchSocketError) {
@@ -254,7 +272,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
       socket.off("race:state", onState);
       socket.off("race:results", onResults);
     };
-  }, [sessionId]);
+  }, [sessionId, refreshUser]);
 
   const { snapshot, input, now, error, ready } = view;
   const text = snapshot?.passage ?? "";
