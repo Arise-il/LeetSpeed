@@ -10,6 +10,7 @@ import { AdminParagraphsDto } from './dto/admin-paragraphs.dto.js';
 import { Difficulty } from '../generated/prisma/client.js';
 import { CreateParagraphDto } from './dto/create-paragraph.dto.js';
 import { UpdateParagraphDto } from './dto/update-paragraph.dto.js';
+import { validate } from 'class-validator';
 
 @Injectable()
 export class AdminService {
@@ -357,35 +358,74 @@ export class AdminService {
             );
         }
 
-        const paragraph = await this.prisma.paragraph.update({
-            where: {
-                id: paragraphId,
-            },
-            data: {
-                ...(dto.text !== undefined && {
-                    text: dto.text,
-                }),
+        return await this.prisma.$transaction(async (tx) => {
 
-                ...(dto.difficulty !== undefined && {
+            const existing = await tx.paragraph.findUnique({
+                where: { id: paragraphId },
+            });
+
+            if (!existing) {
+                throw new AppException(
+                    404,
+                    'PARAGRAPH_NOT_FOUND',
+                    'Paragraph not found.',
+                );
+            }
+
+            const text = dto.text ?? existing.text;
+
+            const difficulty = dto.difficulty ??
+                existing.difficulty.toLowerCase();
+
+            // Validate the complete paragraph configuration.
+            const candidate = Object.assign(
+                new CreateParagraphDto(),
+                { text, difficulty },
+            );
+
+            const errors = await validate(candidate);
+
+            if (errors.length > 0) {
+                throw new AppException(
+                    400,
+                    'INVALID_PARAGRAPH_DIFFICULTY',
+                    errors
+                        .flatMap(error =>
+                            Object.values(error.constraints ?? {})
+                        )
+                        .join(' '),
+                );
+            }
+
+            const paragraph = await tx.paragraph.update({
+                where: {
+                    id: paragraphId,
+                },
+                data: {
+                    text,
                     difficulty: Difficulty[
-                        dto.difficulty.toUpperCase() as keyof typeof Difficulty
+                        difficulty.toUpperCase() as keyof typeof Difficulty
                     ],
-                }),
-            },
-            select: {
-                id: true,
-                text: true,
-                difficulty: true,
-                createdAt: true,
-            },
-        });
+                },
+                select: {
+                    id: true,
+                    text: true,
+                    difficulty: true,
+                    createdAt: true,
+                },
+            });
 
-        return {
-            paragraphId: paragraph.id,
-            text: paragraph.text,
-            difficulty: paragraph.difficulty.toLowerCase(),
-            createdAt: paragraph.createdAt,
-        };
+            return {
+                paragraphId: paragraph.id,
+                text: paragraph.text,
+                difficulty: paragraph.difficulty.toLowerCase(),
+                createdAt: paragraph.createdAt,
+            };
+
+        }, {
+            isolationLevel:
+                Prisma.TransactionIsolationLevel.Serializable,
+        });
     }
 
     async deleteParagraph(paragraphId: number): Promise<void> {
