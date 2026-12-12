@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Trophy } from "lucide-react";
+import { Swords, Trophy } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
 import UserAvatar from "../components/ui/UserAvatar";
@@ -11,11 +11,11 @@ type MatchFoundState = MatchmakingMatched & {
   presentationEndsAt?: number;
 };
 
+const PRESENTATION_DURATION_MS = 3000;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 46;
+
 function getRemainingTime(deadline: number) {
-  return Math.max(
-    0,
-    Math.ceil((deadline - Date.now()) / 1000),
-  );
+  return Math.max(0, deadline - Date.now());
 }
 
 export default function MatchFoundPage() {
@@ -27,7 +27,7 @@ export default function MatchFoundPage() {
   const sessionId = match?.sessionId;
   const presentationEndsAt = match?.presentationEndsAt;
 
-  const [countdown, setCountdown] = useState(() =>
+  const [remainingMs, setRemainingMs] = useState(() =>
     getRemainingTime(presentationEndsAt ?? Date.now()),
   );
 
@@ -56,7 +56,7 @@ export default function MatchFoundPage() {
     const interval = window.setInterval(() => {
       const remaining = getRemainingTime(deadline);
 
-      setCountdown(remaining);
+      setRemainingMs(remaining);
 
       if (remaining === 0) {
         window.clearInterval(interval);
@@ -80,85 +80,116 @@ export default function MatchFoundPage() {
   }
 
   const players = [user, match.opponent];
+  const countdown = Math.ceil(remainingMs / 1000);
+  const progress = Math.min(1, remainingMs / PRESENTATION_DURATION_MS);
 
   return (
-    <section className="flex min-h-0 w-full items-center justify-center px-4">
-      <div className="flex w-full max-w-2xl flex-col items-center gap-8 text-center">
+    <section className="flex min-h-0 w-full flex-col items-center overflow-y-auto px-3 py-5 sm:px-6 sm:py-8">
+      <style>{`
+        @keyframes match-found-card-enter {
+          from { opacity: 0; transform: translateX(var(--match-enter-x)); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes match-found-fade-in {
+          from { opacity: 0; transform: scale(0.92); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes match-found-count-pulse {
+          0% { opacity: 0.65; transform: scale(0.9); }
+          45% { opacity: 1; transform: scale(1.08); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+      `}</style>
 
+      <div className="my-auto flex w-full max-w-2xl shrink-0 flex-col items-center gap-6 text-center sm:gap-8">
         {/* Page heading */}
-        <div>
-          <h1 className="text-4xl font-bold text-brand">
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-[0.18em] text-primary">
+            <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+            RANKED MATCH
+          </div>
+          <h1 className="text-3xl font-bold text-primary sm:text-4xl">
             Match Found!
           </h1>
-
-          <p className="mt-2 text-muted-foreground">
-            Get ready to race
+          <p className="text-sm text-muted-foreground sm:text-base">
+            Your opponent is ready. Prepare to race.
           </p>
         </div>
 
-        {/* Player cards */}
-        <div className="flex w-full items-center gap-3 sm:gap-6">
+        {/* Player cards: the current player is always on the left. */}
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
           {players.map((player, index) => (
-            <div
-              key={player.id}
-              className="contents"
-            >
+            <div key={player.id} className="contents">
               {index === 1 && (
-                <span className="shrink-0 text-2xl font-bold text-brand">
-                  VS
-                </span>
+                <div className="flex shrink-0 flex-col items-center gap-1 text-primary motion-safe:animate-[match-found-fade-in_400ms_ease-out_both]">
+                  <Swords aria-hidden="true" className="size-6 sm:size-8" />
+                  <span className="text-xl font-bold italic sm:text-2xl">VS</span>
+                </div>
               )}
 
-              <div className="flex min-w-0 flex-1 flex-col items-center gap-4 rounded-2xl border border-border bg-surface px-4 py-8">
-
+              <div
+                className={`flex h-full min-w-0 flex-col items-center gap-3 rounded-2xl border bg-surface px-2 py-5 motion-safe:animate-[match-found-card-enter_450ms_ease-out_both] sm:gap-4 sm:px-5 sm:py-8 ${
+                  index === 0
+                    ? "border-primary/80 shadow-[0_0_24px_rgba(169,199,166,0.08)] [--match-enter-x:-18px]"
+                    : "border-border [--match-enter-x:18px]"
+                }`}
+              >
                 <UserAvatar
                   username={player.username}
                   avatarUrl={player.avatarUrl}
-                  className="size-20 border-2 border-brand bg-brand/15 text-3xl font-semibold text-brand sm:size-24"
+                  className={`size-14 shrink-0 border-2 bg-brand/15 text-xl font-semibold text-brand sm:size-24 sm:text-3xl ${
+                    index === 0 ? "border-primary" : "border-secondary"
+                  }`}
                 />
 
-                <h2 className="w-full truncate text-xl font-semibold text-foreground">
-                  {player.username}
-                </h2>
-
-                <div className="flex items-center gap-2 text-brand">
-                  <Trophy size={18} />
-
-                  <span className="font-semibold">
-                    {player.eloRating}
-                  </span>
+                <div className="w-full min-w-0 space-y-1">
+                  <h2 className="truncate text-base font-semibold text-foreground sm:text-xl" title={player.username}>
+                    {player.username}
+                  </h2>
+                  <p className={`text-[10px] font-medium tracking-wider sm:text-xs ${index === 0 ? "text-primary" : "text-muted-foreground"}`}>
+                    {index === 0 ? "YOU" : "OPPONENT"}
+                  </p>
                 </div>
 
-                <p className="text-sm text-muted-foreground">
-                  Elo rating
-                </p>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-center gap-1.5 text-primary sm:gap-2">
+                    <Trophy aria-hidden="true" className="size-4 shrink-0 sm:size-5" />
+                    <span className="text-xl font-bold tabular-nums sm:text-2xl">
+                      {player.eloRating}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground sm:text-sm">Rating</p>
+                </div>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Presentation countdown */}
-        <div className="flex flex-col items-center gap-4">
-          <p className="text-muted-foreground">
-            Starting in...
-          </p>
-
-          <div className="flex gap-4">
-            {[1, 2, 3].map((number) => (
-              <div
-                key={number}
-                className={`flex size-12 items-center justify-center rounded-full border text-xl font-semibold transition-colors ${
-                  number === countdown
-                    ? "border-brand bg-brand text-primary-foreground"
-                    : "border-brand/40 text-muted-foreground"
-                }`}
-              >
-                {number}
-              </div>
-            ))}
+        {/* The ring and number share the existing presentation deadline. */}
+        <div className="flex flex-col items-center gap-2 sm:gap-3">
+          <p className="text-sm text-foreground sm:text-base">Race starts in</p>
+          <div className="relative flex size-24 items-center justify-center sm:size-28" role="timer" aria-label={`${countdown} seconds until race starts`}>
+            <svg aria-hidden="true" viewBox="0 0 104 104" className="absolute inset-0 size-full -rotate-90">
+              <circle cx="52" cy="52" r="46" fill="none" className="stroke-border" strokeWidth="4" />
+              <circle
+                cx="52"
+                cy="52"
+                r="46"
+                fill="none"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
+                className="stroke-primary motion-safe:transition-[stroke-dashoffset] motion-safe:duration-100 motion-safe:ease-linear"
+              />
+            </svg>
+            <div className="absolute inset-2 rounded-full bg-background/70" aria-hidden="true" />
+            <span key={countdown} aria-hidden="true" className="relative text-4xl font-bold tabular-nums text-primary motion-safe:animate-[match-found-count-pulse_350ms_ease-out] sm:text-5xl">
+              {countdown}
+            </span>
           </div>
+          <p className="text-xs text-muted-foreground sm:text-sm">Get your fingers ready.</p>
         </div>
-
       </div>
     </section>
   );
