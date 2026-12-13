@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { RacePlayer } from "../../types/race";
+import type { MatchRank } from "../../types/matchSocket";
 
 export default function RaceResultsModal({
   place,
@@ -9,10 +10,22 @@ export default function RaceResultsModal({
 }: {
   selfId: string;
   place: number;
-  players: RacePlayer[];
+  players: (RacePlayer & Partial<Pick<MatchRank, "placement" | "outcome">>)[];
   onExit: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const self = players.find((player) => player.id === selfId);
+  const placement = self?.placement ?? place;
+  const ordinal = ["", "1st", "2nd", "3rd", "4th"][placement];
+  const sharedPlacement = players.some(
+    (player) => player.id !== selfId && player.placement === self?.placement,
+  ) && self?.placement !== undefined;
+  let title = `You placed ${ordinal}!`;
+  if (self?.outcome === "draw" && placement === 1) {
+    title = "Draw!";
+  } else if (self?.outcome === "draw" || sharedPlacement) {
+    title = `You tied for ${ordinal}!`;
+  }
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -33,7 +46,7 @@ export default function RaceResultsModal({
         id="race-result-title"
         className="my-4 text-3xl font-bold text-[#bae4b6]"
       >
-        You placed {["", "1st", "2nd", "3rd", "4th"][place]}!
+        {title}
       </h2>
       <p className="mb-5 text-sm text-[#aeacac]">
         Final results — all {players.length} players
@@ -61,7 +74,7 @@ export default function RaceResultsModal({
                     : "border-t border-[#354f52]"
                 }
               >
-                <td className="px-2 py-4 font-bold">{index + 1}</td>
+                <td className="px-2 py-4 font-bold">{player.placement ?? index + 1}</td>
                 <th scope="row" className="px-2 py-4 font-medium">
                   {player.name}
                 </th>
