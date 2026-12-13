@@ -267,7 +267,7 @@ async function seedRoomAndMatch(paragraph: {
       },
     });
   }
-}
+
 
   // --------------------------------------------------
   // 4. Finished match and results
