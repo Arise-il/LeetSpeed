@@ -10,12 +10,21 @@ export default function Footer() {
           <p>© 2026 LeetSpeed</p>
         </div>
 
-        <Link
-          to="/about"
-          className="transition-colors hover:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          About
-        </Link>
+        <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {[
+            { to: "/privacy-policy", label: "Privacy Policy" },
+            { to: "/terms-of-service", label: "Terms of Service" },
+            { to: "/about", label: "About" },
+          ].map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className="transition-colors hover:text-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

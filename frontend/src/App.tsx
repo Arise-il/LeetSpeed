@@ -24,6 +24,8 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import PlacementTestsPage from "./pages/PlacementTestsPage";
 import LeaderboardPage from "./pages/LeaderboardPage";
 import About from "./pages/AboutPage";
+import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
+import TermsOfServicePage from "./pages/TermsOfServicePage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import PrivateRacePage from "./pages/PrivateRacePage";
@@ -54,6 +56,8 @@ const router = createBrowserRouter(
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/about" element={<About />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms-of-service" element={<TermsOfServicePage />} />
         <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
         {/* Protected routes */}
