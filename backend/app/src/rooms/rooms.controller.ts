@@ -31,6 +31,7 @@ export class RoomsController {
 
   @Post('create')
   async create(@Body() createRoomDto: CreateRoomDto, @Req() req: AuthenticatedRequest) {
+    console.log("creating room");
     return await this.roomsService.create(createRoomDto, req.user.id);
   }
 

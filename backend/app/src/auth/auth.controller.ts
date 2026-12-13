@@ -8,11 +8,17 @@ import {
   Req,
   Res,
   UseGuards,
+  Catch,
+  ExceptionFilter,
+  ArgumentsHost,
+  UnauthorizedException,
+  UseFilters,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { SigninDto, SignupDto } from './dto/signin.dto.js';
 import { AuthGuard } from './auth.guard.js';
+import { AppException } from '../common/app.exception.js';
 // import { AdminGuard } from './admin.guard.js';
 import type { AuthenticatedRequest, GoogleAuthenticatedRequest } from './types.js';
 import { AuthGuard as PassportAuthGuard } from '@nestjs/passport';
@@ -23,7 +29,55 @@ import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { Throttle, ThrottlerGuard, } from '@nestjs/throttler';
 import { use } from 'passport';
 
+@Catch()
+class GoogleOAuthFilter implements ExceptionFilter {
 
+  catch(exception: unknown, host: ArgumentsHost): void {
+
+    const context = host.switchToHttp();
+
+    const request = context.getRequest<Request>();
+    const response = context.getResponse<Response>();
+
+    let errorCode = 'GOOGLE_AUTH_FAILED';
+
+    if (exception instanceof AppException) {
+
+      const body = exception.getResponse() as {
+        error?: {
+          code?: string;
+        };
+      };
+
+      const code = body.error?.code;
+
+      if (
+        code === 'ACCOUNT_ALREADY_EXISTS' ||
+        code === 'ACCOUNT_RESTRICTED'
+      ) {
+        errorCode = code;
+      }
+
+    } else if (
+      exception instanceof UnauthorizedException &&
+      request.query.error === 'access_denied' &&
+      request.query.code === undefined
+    ) {
+      errorCode = 'GOOGLE_AUTH_CANCELLED';
+    }
+
+    const target = new URL(
+      '/login',
+      process.env.FRONTEND_URL!,
+    );
+
+    target.searchParams.set('oauthError', errorCode);
+
+    response.setHeader('Cache-Control', 'no-store');
+
+    response.redirect(303, target.toString());
+  }
+}
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
@@ -36,13 +90,16 @@ export class AuthController {
   }
 
   @Get('google/callback')
+  @UseFilters(GoogleOAuthFilter)
   @UseGuards(PassportAuthGuard('google'))
   @Header('Cache-Control', 'no-store')
   async googleCallback(
     @Req() req: GoogleAuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const tokens = await this.authService.createSession(req.user);
+    const tokens = await this.authService.createSession(
+      req.user,
+    );
 
     this.setCookies(res, tokens.refreshToken);
 

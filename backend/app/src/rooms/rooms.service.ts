@@ -26,7 +26,7 @@ export class RoomsService {
   ) { }
 
   private async getRandomParagraph(
-    difficulty: Difficulty,
+    difficulty: Difficulty | undefined,
     tx: Prisma.TransactionClient,
   ): Promise<string> {
 
