@@ -10,7 +10,7 @@ services:
     mem_limit: 256m
     cpus: 0.5
     ports:
-      - "443:8443"
+      - "8443:8443"
     volumes:
       - ./nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
@@ -188,6 +188,9 @@ services:
     environment:
       DATA_SOURCE_USER: monitoring
       DATA_SOURCE_PASS: ${POSTGRES_EXPORTER_PASSWORD:?Password required}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Required}
+      SEED_PLAYER_PASSWORD: ${SEED_PLAYER_PASSWORD:?Required}
+      SEED_ABDELLATIF_PASSWORD: ${SEED_ABDELLATIF_PASSWORD:?Required}
     depends_on:
       database:
         condition: service_healthy

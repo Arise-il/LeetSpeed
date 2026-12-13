@@ -31,6 +31,7 @@ export interface MatchSocketError {
 export interface MatchRank {
   id: number;
   placement: number;
+  outcome: "draw" | null;
   progress: number;
   wpm: number;
   accuracy: number;
