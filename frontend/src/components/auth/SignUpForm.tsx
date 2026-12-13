@@ -14,6 +14,11 @@ import { ApiError, getErrorMessage } from "../../services/apiError";
 type Field = "username" | "email" | "password";
 type FieldErrors = Partial<Record<Field, string>>;
 
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 1024;
+const SHORT_PASSWORD_MESSAGE = "Password must contain at least 8 characters.";
+const LONG_PASSWORD_MESSAGE = "Password must contain at most 1024 characters.";
+
 export default function SignUpForm({ onCreated }: { onCreated: (email: string) => void }) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -34,9 +39,18 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
 
     if (loading) return;
 
-    setLoading(true);
     setError(null);
     setFieldErrors({});
+
+    // Check the password before making the request. Never trim passwords.
+    const passwordLength = Array.from(password).length;
+    if (passwordLength < MIN_PASSWORD_LENGTH || passwordLength > MAX_PASSWORD_LENGTH) {
+      setFieldErrors({ password: passwordLength < MIN_PASSWORD_LENGTH
+        ? SHORT_PASSWORD_MESSAGE : LONG_PASSWORD_MESSAGE });
+      return;
+    }
+
+    setLoading(true);
 
     const credentials = {
       email: email.trim(),
@@ -52,7 +66,9 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
         setFieldErrors({ username: getErrorMessage(err) });
       } else if (err instanceof ApiError && err.code === "EMAIL_ALREADY_REGISTERED") {
         setFieldErrors({ email: getErrorMessage(err) });
-      } else if (err instanceof ApiError && err.code === "INVALID_PASSWORD") {
+      } else if (err instanceof ApiError && (err.code === "INVALID_PASSWORD" ||
+        (err.code === "VALIDATION_ERROR" &&
+          (err.message === SHORT_PASSWORD_MESSAGE || err.message === LONG_PASSWORD_MESSAGE)))) {
         setFieldErrors({ password: getErrorMessage(err) });
       } else if (err instanceof ApiError && err.code === "CONFLICT") {
         // The backend doesn't specify which field conflicts.
@@ -66,7 +82,7 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
   };
 
   const inputContainer =
-    "flex h-[50px] w-full items-center gap-3 rounded-[17.5px] border border-foreground bg-border px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30";
+    "flex h-[50px] w-full items-center gap-3 rounded-[17.5px] border bg-border px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30";
 
   const inputStyle =
     "min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-foreground/60";
@@ -81,7 +97,7 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
           Username
         </label>
 
-        <div className={inputContainer}>
+        <div className={`${inputContainer} ${fieldErrors.username ? "border-red-400" : "border-foreground"}`}>
           <UserRound
             size={18}
             aria-hidden="true"
@@ -120,7 +136,7 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
           Email
         </label>
 
-        <div className={inputContainer}>
+        <div className={`${inputContainer} ${fieldErrors.email ? "border-red-400" : "border-foreground"}`}>
           <Mail
             size={18}
             aria-hidden="true"
@@ -159,7 +175,7 @@ export default function SignUpForm({ onCreated }: { onCreated: (email: string) =
           Password
         </label>
 
-        <div className={inputContainer}>
+        <div className={`${inputContainer} ${fieldErrors.password ? "border-red-400" : "border-foreground"}`}>
           <Lock
             size={18}
             aria-hidden="true"

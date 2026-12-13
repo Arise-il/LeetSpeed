@@ -7,6 +7,7 @@ type ApiErrorResponse = {
 
 const errorMessages: Record<string, string> = {
   // Authentication
+  VALIDATION_ERROR: "Please check the information you entered and try again.",
   INVALID_REQUEST: "Please check your information and try again.",
   INVALID_CREDENTIALS: "Incorrect email or password.",
   UNAUTHENTICATED: "Your session has expired. Please sign in again.",
@@ -41,6 +42,7 @@ const errorMessages: Record<string, string> = {
   PLAYERS_NOT_READY: "All players must be ready before starting.",
   NOT_ENOUGH_PLAYERS: "At least two players are required to start.",
   INVALID_ROOM_CODE: "Please enter a valid room code.",
+  PARAGRAPH_NOT_FOUND: "The requested paragraph is no longer available.",
 };
 
 export class ApiError extends Error {
@@ -77,6 +79,29 @@ export async function throwApiError(
         : "You do not have permission to perform this action.";
 
     throw new ApiError(response.status, code, message);
+  }
+
+  const serverMessage = data?.error?.message;
+
+  // Only translate known public validation messages. Do not expose arbitrary
+  // server messages or treat every validation error as a password error.
+  if (response.status === 400 && code === "VALIDATION_ERROR" && typeof serverMessage === "string") {
+    const messages = serverMessage.trim().toLowerCase();
+    if (messages === "password must be longer than or equal to 8 characters") {
+      throw new ApiError(response.status, code, "Password must contain at least 8 characters.");
+    }
+    if (messages === "password must be shorter than or equal to 1024 characters") {
+      throw new ApiError(response.status, code, "Password must contain at most 1024 characters.");
+    }
+  }
+
+  // Admin paragraph editing also uses PARAGRAPH_NOT_FOUND. Only show room
+  // creation advice for the two missing-random-paragraph messages.
+  if (response.status === 404 && code === "PARAGRAPH_NOT_FOUND" && typeof serverMessage === "string") {
+    const normalized = serverMessage.trim().toLowerCase().replace(/\.$/, "");
+    if (normalized === "no paragraphs available for this difficulty" || normalized === "no paragraph found") {
+      throw new ApiError(response.status, code, "No paragraphs are available for this difficulty. Please choose another difficulty or enter a custom paragraph.");
+    }
   }
 
   const message =
