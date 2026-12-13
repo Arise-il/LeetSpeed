@@ -34,6 +34,7 @@ const errorMessages: Record<string, string> = {
   ROOM_NOT_WAITING: "This room is no longer accepting changes.",
   ROOM_NOT_JOINABLE: "This room is no longer accepting players.",
   ALREADY_JOINED: "You're already in a room. Leave it before joining another.",
+  ALREADY_IN_ROOM: "You're already in a room. Leave your current room before starting a new race or joining another room.",
   INVITE_ALREADY_EXISTS: "You've already invited this friend to this room.",
   INVITE_ALREADY_RESOLVED: "This invitation has already been handled.",
   INVALID_INVITE: "This invitation is invalid.",
