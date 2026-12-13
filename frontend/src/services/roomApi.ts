@@ -1,7 +1,36 @@
-
 import type { Room, RoomConfig, ReadyResponse, leaveResponse, startResponse } from "../types/room";
 import { apiClient } from "./apiClient";
 import { throwApiError } from "./apiError";
+
+// Prisma returns uppercase enum values. React uses lowercase values.
+// Apply the same normalization to HTTP responses and socket snapshots.
+export function normalizeRoom(room: Room): Room {
+  return {
+    ...room,
+    status: room.status.toLowerCase() as Room["status"],
+    config: {
+      ...room.config,
+      paragraphMode: room.config.paragraphMode.toLowerCase() as RoomConfig["paragraphMode"],
+      difficulty: (room.config.difficulty?.toLowerCase() ?? null) as RoomConfig["difficulty"],
+    },
+  };
+}
+
+// PATCH receives only the fields relevant to the selected paragraph mode.
+function getUpdatePayload(config: RoomConfig) {
+  const { paragraphMode, difficulty, paragraph, maxTime, maxPlayers } = config;
+  const common = { paragraphMode, maxTime, maxPlayers };
+
+  if (paragraphMode === "custom") {
+    return { ...common, paragraph };
+  }
+
+  if (!difficulty) {
+    throw new Error("Difficulty is required for random paragraph mode.");
+  }
+
+  return { ...common, difficulty };
+}
 
 /** Return the authenticated user's current room, if any. */
 export async function getActiveRoom(): Promise<{ roomId: number | null }> {
@@ -35,7 +64,7 @@ export async function createRoom(config: RoomConfig): Promise<Room> {
   if (!response.ok)
     await throwApiError(response);
 
-  return (await response.json()) as Room;
+  return normalizeRoom((await response.json()) as Room);
 }
 
 export async function getRoom(roomId: number): Promise<Room> {
@@ -44,12 +73,7 @@ export async function getRoom(roomId: number): Promise<Room> {
   if (!response.ok)
     await throwApiError(response);
 
-  const data = (await response.json()) as Room;
-
-  return {
-    ...data,
-    status: data.status.toLowerCase() as Room["status"],
-  };
+  return normalizeRoom((await response.json()) as Room);
 }
 
 export async function joinRoom(roomCode: string): Promise<Room> {
@@ -64,7 +88,7 @@ export async function joinRoom(roomCode: string): Promise<Room> {
   if (!response.ok)
     await throwApiError(response);
 
-  return (await response.json()) as Room;
+  return normalizeRoom((await response.json()) as Room);
 }
 
 export async function updateRoom(roomId: number, config: RoomConfig): Promise<Room> {
@@ -73,13 +97,13 @@ export async function updateRoom(roomId: number, config: RoomConfig): Promise<Ro
     headers: {
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(config)
+    body: JSON.stringify(getUpdatePayload(config))
   });
 
   if (!response.ok)
     await throwApiError(response);
 
-  return (await response.json()) as Room;
+  return normalizeRoom((await response.json()) as Room);
 }
 
 export async function setPlayerReady(roomId: number, isReady: boolean): Promise<ReadyResponse> {
