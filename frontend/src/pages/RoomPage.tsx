@@ -21,6 +21,7 @@ import RoomChat from "../components/private-room/RoomChat";
 import RoomConfigForm from "../components/private-room/RoomConfigForm";
 import {
   getRoom,
+  normalizeRoom,
   updateRoom,
   setPlayerReady,
   leaveRoom,
@@ -113,7 +114,7 @@ export default function RoomPage() {
   // The server sends a fresh snapshot after each successful subscription.
   useRoomSocket(room && room.roomId === Number(roomId) ? room.roomId : null, {
     onRoomState: (updatedRoom) => {
-      setRoom(updatedRoom);
+      setRoom(normalizeRoom(updatedRoom));
       setRoomSocketError(null);
     },
     onRoomClosed: (message) => {

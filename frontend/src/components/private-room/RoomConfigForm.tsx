@@ -23,16 +23,24 @@ export default function RoomConfigForm({
   saving = false,
   onSave,
 }: RoomConfigFormProps) {
-  const [paragraphMode, setParagraphMode] = useState<ParagraphMode>(
-    initialConfig?.paragraphMode ?? "random",
-  );
+  // Room snapshots may contain uppercase enums and a generated random paragraph.
+  const initialMode: ParagraphMode =
+    initialConfig?.paragraphMode.toLowerCase() === "custom" ? "custom" : "random";
+  const initialDifficulty = initialConfig?.difficulty?.toLowerCase();
+
+  const [paragraphMode, setParagraphMode] = useState<ParagraphMode>(initialMode);
 
   const [difficulty, setDifficulty] = useState<Difficulty>(
-    initialConfig?.difficulty ?? "medium",
+    initialMode === "random" &&
+      (initialDifficulty === "easy" || initialDifficulty === "medium" || initialDifficulty === "hard")
+      ? initialDifficulty
+      : "medium",
   );
 
+  // Only saved custom text belongs in the custom textarea.
+  // Keep the user's own draft when switching modes within this open form.
   const [paragraph, setParagraph] = useState(
-    initialConfig?.paragraph ?? "",
+    initialMode === "custom" ? initialConfig?.paragraph ?? "" : "",
   );
 
   const isPresetTime =
