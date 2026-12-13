@@ -1,9 +1,12 @@
 import { Transform } from 'class-transformer';
-import { Difficulty, ParagraphMode } from '../../generated/prisma/enums.js';
+import {
+  Difficulty,
+  ParagraphMode,
+} from '../../generated/prisma/enums.js';
+
 import {
   IsString,
   IsNotEmpty,
-  IsIn,
   IsNumber,
   Min,
   Max,
@@ -30,11 +33,12 @@ export class CreateRoomDto {
 
   @Transform(({ value }) =>
     typeof value === 'string'
-        ? value.trim().toUpperCase()
-        : value
-    )
-    @IsEnum(Difficulty)
-    difficulty: Difficulty;
+      ? value.trim().toUpperCase()
+      : value
+  )
+  @ValidateIf((o) => o.paragraphMode === ParagraphMode.RANDOM)
+  @IsEnum(Difficulty)
+  difficulty?: Difficulty;
 
   @IsNumber()
   @Min(1)

@@ -407,8 +407,10 @@ export class AuthService {
 
     if (user) {
       if (user.status !== 'ACTIVE') {
-        throw new ForbiddenException(
-          'This account is suspended or banned',
+        throw new AppException(
+          403,
+          'ACCOUNT_RESTRICTED',
+          'This account is suspended or banned.',
         );
       }
 
@@ -425,14 +427,16 @@ export class AuthService {
       return user;
     }
 
-    // 2. Avoid silently linking an existing password account.
+    // 2. Avoid silently linking an existing account.
     const existingEmailUser = await this.prisma.user.findUnique({
       where: { email },
     });
 
     if (existingEmailUser) {
-      throw new UnauthorizedException(
-        'Account already exists. Sign in to link Google.',
+      throw new AppException(
+        409,
+        'ACCOUNT_ALREADY_EXISTS',
+        'An account already exists with this email. Please sign in using your email and password.',
       );
     }
 
@@ -444,8 +448,6 @@ export class AuthService {
     })) {
       username = profile.displayName + `_${randomUUID().slice(0, 8)}`;
     }
-
-    console.log(`Creating new Google account with username: ${username}`);
 
     // 4. Create the verified Google account.
     return this.prisma.user.create({
@@ -551,7 +553,7 @@ export class AuthService {
     const username = dto.username.trim();
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await argon2.hash(dto.password);
-  
+
     this.emailRateLimitService.check(email, 'signup', 5, 60000,);
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -838,21 +840,36 @@ export class AuthService {
 
   async createSession(user: User) {
     if (user.status !== 'ACTIVE') {
-      throw new ForbiddenException(
-        'This account is suspended or banned',
+      throw new AppException(
+        403,
+        'ACCOUNT_RESTRICTED',
+        'This account is suspended or banned.',
       );
     }
 
     const tokens = await this.generateTokens(user);
 
     const refreshTokenHash = await argon2.hash(
-      tokens.refreshToken,
+      tokens.refreshToken, 
     );
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { refreshTokenHash },
+    const result = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        status: 'ACTIVE',
+      },
+      data: {
+        refreshTokenHash,
+      },
     });
+
+    if (result.count !== 1) {
+      throw new AppException(
+        403,
+        'ACCOUNT_RESTRICTED',
+        'Account is not active or no longer available.',
+      );
+    }
 
     return tokens;
   }
