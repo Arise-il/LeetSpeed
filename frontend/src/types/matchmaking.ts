@@ -61,6 +61,7 @@ export interface MatchmakingTimeoutEvent {
 }
 
 export interface MatchDetails {
+  players: { id: number; name: string; avatarUrl: string | null }[];
   status: string;
   startedAt: string | null;
 }
