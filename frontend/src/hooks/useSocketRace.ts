@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RaceViewState } from "../pages/RacePage";
+import { raceLanes, raceWpm } from "../services/raceLanes";
 import { raceAssets } from "../services/raceAssets";
 import { getMatchDetails } from "../services/matchmakingApi";
 import { socket } from "../services/socket";
@@ -15,10 +16,6 @@ const colors = ["#bae4b6", "#999ce7", "#eeee72", "#d8817d"];
 function raceAccuracy(input: MatchInput) {
   const attempts = input.correctAttempts + input.mistakes;
   return attempts ? input.correctAttempts / attempts * 100 : 0;
-}
-
-function raceWpm(characters: number, elapsedMs: number) {
-  return elapsedMs > 0 ? Math.round(characters * 12000 / elapsedMs) : 0;
 }
 
 function applyActions(input: MatchInput, text: string, actions: RaceAction[]): MatchInput {
@@ -303,15 +300,15 @@ export function useSocketRace(sessionId: number): RaceViewState & {
   const correct = input.typed.length - Number(blocked);
   const accuracy = raceAccuracy(input);
   const elapsed = Math.min(now, end) - start;
-  const players = (snapshot?.players ?? []).map((player, index) => {
-    const isSelf = player.id === snapshot?.selfId;
-    const skin = isSelf ? 0 : 1 + index % 3;
+  const lanes = snapshot ? raceLanes(snapshot, correct, elapsed) : [];
+  const players = lanes.map(player => {
+    const { isSelf, skin } = player;
     return {
       ...raceAssets(skin), id: String(player.id), name: player.name, color: colors[skin],
       avatarUrl: avatars.get(player.id),
       progress: isSelf && text ? correct / text.length * 100 : player.progress,
       correctCharacters: isSelf ? correct : 0, finishedAt: null,
-      wpm: isSelf ? raceWpm(correct, elapsed) : 0,
+      wpm: player.wpm,
       accuracy: isSelf ? accuracy : 0, mistakes: isSelf ? input.mistakes : 0,
     };
   });
