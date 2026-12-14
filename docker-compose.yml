@@ -173,7 +173,6 @@ services:
     environment:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Required}
       SEED_PLAYER_PASSWORD: ${SEED_PLAYER_PASSWORD:?Required}
-      SEED_ABDELLATIF_PASSWORD: ${SEED_ABDELLATIF_PASSWORD:?Required}
       DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
     depends_on:
       database:
