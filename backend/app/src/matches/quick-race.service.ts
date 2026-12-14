@@ -1,4 +1,5 @@
-import { forwardRef, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { forwardRef, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { MatchStatus, RoomStatus } from '../generated/prisma/enums.js';
 import { AppException } from '../common/app.exception.js';
@@ -8,6 +9,7 @@ import { MatchGateway } from '../socket/match.gateway.js';
 const SEARCH_DURATION_MS = 120_000;
 const COUNTDOWN_MS = 6_000;
 const QUICK_RACE_MAX_TIME_SECONDS = 60;
+const MATCHMAKING_POLL_MS = 2_000;
 
 type PlayerSummary = {
   id: number;
@@ -46,14 +48,16 @@ type QueueEntry = SearchingQueueEntry | MatchedQueueEntry | TerminalQueueEntry;
 
 @Injectable()
 export class QuickRaceService {
+  private readonly logger = new Logger(QuickRaceService.name);
   private readonly entriesByUser = new Map<number, QueueEntry>();
   private operation = Promise.resolve();
+  private isSweeping = false;
 
   constructor(
     private readonly prisma: PrismaService,
     @Inject(forwardRef(() => MatchGateway))
     private readonly matchGateway: MatchGateway,
-  ) {}
+  ) { }
 
   join(userId: number) {
     return this.withQueueLock(() => this.joinLocked(userId));
@@ -159,48 +163,15 @@ export class QuickRaceService {
       timeout: setTimeout(() => this.expire(userId, now.getTime()), SEARCH_DURATION_MS),
     };
 
-    const opponent = [...this.entriesByUser.values()]
-      .filter((candidate): candidate is SearchingQueueEntry => candidate.status === 'searching')
-      .filter((candidate) => candidate.user.id !== userId && candidate.expiresAt.getTime() > now.getTime())
-      .filter((candidate) => this.ratingsAreCompatible(entry, candidate, now))
-      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())[0];
+    const waiting = this.getWaitingEntries(now).filter((c) => c.user.id !== userId);
+    const opponent = waiting.find((candidate) => this.ratingsAreCompatible(entry, candidate, now));
 
     if (!opponent) {
       this.entriesByUser.set(userId, entry);
       return this.searchingResponse(entry);
     }
 
-    clearTimeout(entry.timeout);
-    clearTimeout(opponent.timeout);
-    let match: { id: number };
-    try {
-      match = await this.createRoomlessMatch(userId, opponent.user.id);
-    } catch (error) {
-      this.restoreSearchingEntry(entry);
-      this.restoreSearchingEntry(opponent);
-      throw error;
-    }
-    const ownMatched: MatchedQueueEntry = {
-      status: 'matched',
-      queueId: entry.queueId,
-      sessionId: match.id,
-      opponent: opponent.user,
-    };
-    const opponentMatched: MatchedQueueEntry = {
-      status: 'matched',
-      queueId: opponent.queueId,
-      sessionId: match.id,
-      opponent: user,
-    };
-    this.entriesByUser.set(userId, ownMatched);
-    this.entriesByUser.set(opponent.user.id, opponentMatched);
-
-    this.matchGateway.publishMatchFound([
-      { userId, queueId: ownMatched.queueId, opponent: ownMatched.opponent },
-      { userId: opponent.user.id, queueId: opponentMatched.queueId, opponent: opponentMatched.opponent },
-    ], match.id);
-    await this.matchGateway.publishMatchStarting(null, match.id, [userId, opponent.user.id]);
-
+    const ownMatched = await this.pairEntries(entry, opponent);
     return this.matchedResponse(ownMatched);
   }
 
@@ -313,5 +284,99 @@ export class QuickRaceService {
     const result = this.operation.then(operation);
     this.operation = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  @Interval(MATCHMAKING_POLL_MS)
+  private async matchWaitingPlayers(): Promise<void> {
+    if (this.isSweeping) return;
+    this.isSweeping = true;
+
+    try {
+      await this.withQueueLock(() => this.sweepWaitingQueue());
+    } finally {
+      this.isSweeping = false;
+    }
+  }
+
+  private async sweepWaitingQueue(): Promise<void> {
+    const now = new Date();
+    const waiting = this.getWaitingEntries(now);
+    const pairedIds = new Set<number>();
+
+    for (let i = 0; i < waiting.length; i++) {
+      const first = waiting[i];
+      if (pairedIds.has(first.user.id)) continue;
+
+      const second = waiting
+        .slice(i + 1)
+        .find((c) => !pairedIds.has(c.user.id) && this.ratingsAreCompatible(first, c, now));
+      if (!second) continue;
+
+      pairedIds.add(first.user.id);
+      pairedIds.add(second.user.id);
+
+      try {
+        await this.pairEntries(first, second);
+      } catch (error) {
+        // Background jobs bypass CatchEverythingFilter, so log locally.
+        // pairEntries() already restored both players' search entries.
+        this.logger.warn(
+          `Quick Race sweep failed for users ${first.user.id} & ${second.user.id}: ${error instanceof Error ? error.message : String(error)
+          }`,
+        );
+        break;
+      }
+    }
+  }
+
+  private getWaitingEntries(now: Date): SearchingQueueEntry[] {
+    return [...this.entriesByUser.values()]
+      .filter((entry): entry is SearchingQueueEntry => entry.status === 'searching')
+      .filter((entry) => entry.expiresAt.getTime() > now.getTime())
+      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
+  }
+
+  private async pairEntries(
+    first: SearchingQueueEntry,
+    second: SearchingQueueEntry,
+  ): Promise<MatchedQueueEntry> {
+    clearTimeout(first.timeout);
+    clearTimeout(second.timeout);
+
+    let match: { id: number };
+    try {
+      match = await this.createRoomlessMatch(first.user.id, second.user.id);
+    } catch (error) {
+      this.restoreSearchingEntry(first);
+      this.restoreSearchingEntry(second);
+      throw error;
+    }
+
+    const firstMatched: MatchedQueueEntry = {
+      status: 'matched',
+      queueId: first.queueId,
+      sessionId: match.id,
+      opponent: second.user,
+    };
+    const secondMatched: MatchedQueueEntry = {
+      status: 'matched',
+      queueId: second.queueId,
+      sessionId: match.id,
+      opponent: first.user,
+    };
+
+    this.entriesByUser.set(first.user.id, firstMatched);
+    this.entriesByUser.set(second.user.id, secondMatched);
+
+    this.matchGateway.publishMatchFound(
+      [
+        { userId: first.user.id, queueId: firstMatched.queueId, opponent: firstMatched.opponent },
+        { userId: second.user.id, queueId: secondMatched.queueId, opponent: secondMatched.opponent },
+      ],
+      match.id,
+    );
+    await this.matchGateway.publishMatchStarting(null, match.id, [first.user.id, second.user.id]);
+
+    return firstMatched;
   }
 }
