@@ -11,7 +11,6 @@ import type {
 } from "../types/matchSocket";
 
 const emptyInput: MatchInput = { typed: "", correctAttempts: 0, mistakes: 0 };
-const colors = ["#bae4b6", "#999ce7", "#eeee72", "#d8817d"];
 
 function raceAccuracy(input: MatchInput) {
   const attempts = input.correctAttempts + input.mistakes;
@@ -41,7 +40,7 @@ function applyActions(input: MatchInput, text: string, actions: RaceAction[]): M
 function matchResultPlayers(ranking: MatchRank[], selfId: number, names: Map<number, string>) {
   return [...ranking].sort((a, b) => a.placement - b.placement).map(row => ({
     ...row, id: String(row.id), name: names.get(row.id) ?? (row.id === selfId ? "You" : `Player ${row.id}`),
-    ...raceAssets(0), color: colors[0], correctCharacters: 0, finishedAt: null,
+    ...raceAssets(0), correctCharacters: 0, finishedAt: null,
   }));
 }
 
@@ -304,7 +303,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
   const players = lanes.map(player => {
     const { isSelf, skin } = player;
     return {
-      ...raceAssets(skin), id: String(player.id), name: player.name, color: colors[skin],
+      ...raceAssets(skin), id: String(player.id), name: player.name,
       avatarUrl: avatars.get(player.id),
       progress: isSelf && text ? correct / text.length * 100 : player.progress,
       correctCharacters: isSelf ? correct : 0, finishedAt: null,
