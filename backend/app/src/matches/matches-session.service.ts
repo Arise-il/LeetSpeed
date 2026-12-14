@@ -12,7 +12,6 @@ import {
 } from './race-progress.js';
 import { MatchFinalParticipantResult, MatchesService } from './matches.service.js';
 
-const ACTIONS_PER_SECOND_LIMIT_MS = 100;
 const DISCONNECT_GRACE_MS = 10_000;
 
 type RacePlayer = PlayerInputState & {
@@ -214,9 +213,6 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
     }
     if (incomingSequence !== player.lastProcessedSequence + 1) {
       return this.errorAck(sessionId, player, 'OUT_OF_ORDER_SEQUENCE', 'Send the next sequence number in order.');
-    }
-    if (player.lastBatchAt !== 0 && now - player.lastBatchAt < ACTIONS_PER_SECOND_LIMIT_MS) {
-      return this.errorAck(sessionId, player, 'RATE_LIMITED', 'Send input batches at most once every 100 milliseconds.');
     }
 
     applyRaceActions(state.passage, player, actions as RaceAction[]);
