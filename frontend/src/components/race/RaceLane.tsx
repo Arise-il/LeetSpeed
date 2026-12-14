@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { RacePlayer } from "../../types/race";
 import UserAvatar from "../ui/UserAvatar";
 
-export default function RaceLane({ player }: { player: RacePlayer }) {
+export default function RaceLane({ player, isSelf }: { player: RacePlayer; isSelf: boolean }) {
   const percentage = Math.max(0, Math.min(100, player.progress));
   return (
     <div
@@ -16,7 +16,10 @@ export default function RaceLane({ player }: { player: RacePlayer }) {
           className="size-11 border-2 border-[var(--lane-color)] bg-brand/15 font-semibold text-[var(--lane-color)] max-[580px]:size-7 max-[580px]:text-xs"
         />
         <div className="min-w-0">
-          <strong className="truncate" title={player.name}>{player.name}</strong>
+          <div className="flex items-center gap-1">
+            <strong className="truncate" title={player.name}>{player.name}</strong>
+            {isSelf && <span className="shrink-0 text-xs font-semibold text-[var(--lane-color)] max-[580px]:text-[10px]">(You)</span>}
+          </div>
           <small>{player.wpm} WPM</small>
         </div>
       </div>

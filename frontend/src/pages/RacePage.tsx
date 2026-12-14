@@ -135,7 +135,7 @@ export function RaceView({
       </header>
       <div className="flex shrink-0 flex-col gap-[10px] [@media(min-width:581px)_and_(max-height:900px)]:gap-2">
         {race.players.map((p) => (
-          <RaceLane key={p.id} player={p} />
+          <RaceLane key={p.id} player={p} isSelf={p.id === race.self?.id} />
         ))}
       </div>
       <RaceTextDisplay

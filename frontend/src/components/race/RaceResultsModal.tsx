@@ -76,7 +76,7 @@ export default function RaceResultsModal({
               >
                 <td className="px-2 py-4 font-bold">{player.placement ?? index + 1}</td>
                 <th scope="row" className="px-2 py-4 font-medium">
-                  {player.name}
+                  {player.name}{player.id === selfId && " (You)"}
                 </th>
                 <td className="px-2 py-4 tabular-nums">{player.wpm}</td>
                 <td className="px-2 py-4 tabular-nums">
