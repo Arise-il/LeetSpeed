@@ -139,8 +139,6 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       }
     }
 
-    // Shared by expiration warnings and explicit reconnects. A logout or a
-    // different login invalidates the result, even if the HTTP call completes.
     function refreshForSocket(): Promise<string | null> {
       if (socketRefresh) return socketRefresh;
       const version = sessionVersion.current;
@@ -153,7 +151,6 @@ export default function AuthProvider({ children }: AuthProviderProps) {
           if (!active || version !== sessionVersion.current || !tokenRef.current) {
             return null;
           }
-          // HTTP requests may have installed the token from this same refresh.
           const token = tokenRef.current !== previousToken
             ? tokenRef.current
             : refreshed.accessToken;
@@ -234,10 +231,8 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       if (!active || !tokenRef.current) return;
       showNotice("connection", "Live connection lost. Reconnecting…");
       if (reason === "io server disconnect") {
-        // Socket.IO will NOT reconnect automatically after this reason.
         void recoverConnection();
       }
-      // Transport failures are already retried by Socket.IO.
     }
 
     function handleRefreshFailed() {
@@ -252,7 +247,6 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       if (active && tokenRef.current) {
         showNotice("connection", "Your live connection expired. Reconnecting securely…");
       }
-      // The gateway disconnects next; the disconnect handler recovers then.
     }
 
     socket.on("connect", handleConnect);
