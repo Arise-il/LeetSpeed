@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RaceViewState } from "../pages/RacePage";
 import { raceAssets } from "../services/raceAssets";
+import { getMatchDetails } from "../services/matchmakingApi";
 import { socket } from "../services/socket";
 import { useAuth } from "../context/AuthContext";
 import type {
@@ -53,6 +54,22 @@ export function useSocketRace(sessionId: number): RaceViewState & {
   leaveRace: () => void;
 } {
   const { refreshUser } = useAuth();
+  const [avatars, setAvatars] = useState(new Map<number, string | null>());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getMatchDetails(sessionId, controller.signal)
+      .then(({ players }) => {
+        if (!controller.signal.aborted) {
+          setAvatars(new Map(players.map(player => [player.id, player.avatarUrl])));
+        }
+      })
+      .catch(() => {
+        // Keep racing with initials if match details are unavailable.
+      });
+    return () => controller.abort();
+  }, [sessionId]);
+
   const [view, setView] = useState<{
     snapshot: MatchSnapshot | null; input: MatchInput; now: number; error: string; ready: boolean;
   }>({ snapshot: null, input: emptyInput, now: 0, error: "", ready: false });
@@ -291,6 +308,7 @@ export function useSocketRace(sessionId: number): RaceViewState & {
     const skin = isSelf ? 0 : 1 + index % 3;
     return {
       ...raceAssets(skin), id: String(player.id), name: player.name, color: colors[skin],
+      avatarUrl: avatars.get(player.id),
       progress: isSelf && text ? correct / text.length * 100 : player.progress,
       correctCharacters: isSelf ? correct : 0, finishedAt: null,
       wpm: isSelf ? raceWpm(correct, elapsed) : 0,

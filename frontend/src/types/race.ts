@@ -13,6 +13,7 @@ export interface MockPlayer {
   wpm: number;
 }
 export interface RacePlayer extends MockPlayer {
+  avatarUrl?: string | null;
   progress: number;
   correctCharacters: number;
   accuracy: number;
