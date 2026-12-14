@@ -21,13 +21,10 @@ import SignUpPage from "./pages/SignUpPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
-import PlacementTestsPage from "./pages/PlacementTestsPage";
 import LeaderboardPage from "./pages/LeaderboardPage";
-import About from "./pages/AboutPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
 import ProfilePage from "./pages/ProfilePage";
-import SettingsPage from "./pages/SettingsPage";
 import PrivateRacePage from "./pages/PrivateRacePage";
 import RoomPage from "./pages/RoomPage";
 import QuickRacePage from "./pages/QuickRacePage";
@@ -55,18 +52,15 @@ const router = createBrowserRouter(
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/about" element={<About />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
         <Route path="/terms-of-service" element={<TermsOfServicePage />} />
         <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
         {/* Protected routes */}
         <Route element={<ProtectedRoutes />}>
-          <Route path="/placement-tests" element={<PlacementTestsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile/:userId" element={<ProfilePage />} />
           <Route path="/friends" element={<FriendsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/race/private/create" element={<PrivateRacePage />} />
           <Route path="/room/:roomId" element={<RoomPage />} />
           <Route path="/race/quick" element={<QuickRacePage />} />

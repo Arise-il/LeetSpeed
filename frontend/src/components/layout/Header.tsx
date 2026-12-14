@@ -102,11 +102,11 @@ export default function Header() {
   return (
     <>
       <header className="relative z-40 shrink-0 pt-4 lg:pt-[30px]">
-        <div className="mx-auto flex w-full max-w-[1470px] items-center justify-between gap-4 px-5 pb-4 lg:px-8 lg:pb-5">
+        <div className="mx-auto flex w-full max-w-[1470px] items-center justify-between gap-4 px-5 pb-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8 lg:pb-5">
           <Link
             to="/"
             onClick={closeMenus}
-            className="shrink-0 text-[26px] font-normal tracking-tight sm:text-[28px]"
+            className="shrink-0 text-[26px] font-normal tracking-tight sm:text-[28px] lg:justify-self-start"
           >
             <span className="text-foreground">Leet</span>
             <span className="text-brand">Speed</span>
@@ -116,10 +116,10 @@ export default function Header() {
             aria-label="Main navigation"
             className="hidden items-center gap-8 lg:flex"
           >
-            <NavLink to="/about" className={navigationClass}>
+            <NavLink to="/" end className={navigationClass}>
               {({ isActive }) => (
                 <>
-                  About us
+                  Home
                   {isActive && (
                     <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-primary" />
                   )}
@@ -148,7 +148,7 @@ export default function Header() {
             </div>
           </nav>
 
-          <div className="hidden items-center gap-4 lg:flex">
+          <div className="hidden min-w-0 items-center justify-end gap-4 lg:flex">
             {user ? (
               <>
                 <NotificationBell />
@@ -199,11 +199,11 @@ export default function Header() {
           >
             <div className="flex flex-col gap-1">
               <Link
-                to="/about"
+                to="/"
                 onClick={closeMenus}
                 className="rounded-xl px-3 py-3 text-foreground hover:bg-accent"
               >
-                About us
+                Home
               </Link>
 
               <Link
