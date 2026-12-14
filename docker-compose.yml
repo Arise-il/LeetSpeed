@@ -10,7 +10,7 @@ services:
     mem_limit: 256m
     cpus: 0.5
     ports:
-      - "8443:8443"
+      - "443:8443"
     volumes:
       - ./nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
