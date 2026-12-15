@@ -122,8 +122,10 @@ When the service starts, active matches left by a previous process are marked
 aborted. Room matches return to the waiting state and players can start again;
 accepted typing is not restored. The final results endpoint is participant-
 only. Quick Races use standard two-player Elo with K = 32; room matches are
-never rated. If nobody finishes and nobody forfeits, there is no winner and
-ratings do not change.
+never rated. At a Quick Race deadline, if neither player finished, the highest-
+ranked non-forfeiting player wins by accepted progress, then user ID, and Elo
+is updated. The pure no-input draw remains unrated; if both players forfeited,
+there is no winner.
 
 For input handling, a wrong character blocks typing until the player deletes;
 deletion clears the blocked character before removing accepted text. Backspace
@@ -141,8 +143,8 @@ stored paragraphs because the API proposal does not specify those settings.
 Race results follow the frontend-confirmed ranking: completed players are
 ordered by finish time, then fewer mistakes, then higher accuracy, then random
 order. Forfeits rank last. Players who reach the deadline without finishing
-are currently ordered by progress and then user ID; this tie-break still needs
-frontend confirmation.
+are ordered by accepted progress, then user ID; the Quick Race leader wins and
+receives the Elo win unless the match is a pure no-input draw.
 
 ## Try it
 

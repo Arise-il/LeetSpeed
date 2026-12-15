@@ -430,13 +430,19 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
 
   private async finalizeRaceAtDeadline(state: RaceState): Promise<void> {
     if (state.status === MatchStatus.FINISHED || state.status === MatchStatus.ABORTED) return;
-    await this.finalizeRace(state, state.endAt ?? Date.now());
+    await this.finalizeRace(
+      state,
+      state.endAt ?? Date.now(),
+      false,
+      state.roomId === null,
+    );
   }
 
   private async finalizeRace(
     state: RaceState,
     endedAt: number,
     awardWinToNonForfeitingPlayer = false,
+    awardProgressLeader = false,
   ): Promise<void> {
     if (state.finalizing || state.status === MatchStatus.FINISHED || state.status === MatchStatus.ABORTED) return;
     state.finalizing = true;
@@ -452,14 +458,17 @@ export class MatchesSessionService implements OnModuleInit, OnModuleDestroy {
         finishedAt: player.finishedAt === null ? null : new Date(player.finishedAt),
       };
     });
-    // A finisher normally wins. An explicit leave also lets the best
-    // non-forfeiting player win when nobody has finished yet.
+    // A finisher normally wins. An explicit leave or a Quick Race deadline
+    // also lets the best non-forfeiting player win when nobody has finished.
+    const rankedNonForfeitingPlayer = ranking
+      .map((row) => state.players.get(row.id)!)
+      .find((player) => !player.forfeited);
+    const shouldAwardRankedWinner = awardWinToNonForfeitingPlayer ||
+      (awardProgressLeader && ranking[0]?.outcome !== 'draw');
     const winner = ranking
       .map((row) => state.players.get(row.id)!)
       .find((player) => player.finishedAt !== null)
-      ?? (awardWinToNonForfeitingPlayer
-        ? ranking.map((row) => state.players.get(row.id)!).find((player) => !player.forfeited)
-        : undefined);
+      ?? (shouldAwardRankedWinner ? rankedNonForfeitingPlayer : undefined);
 
     try {
       const saved = await this.matchesService.finalizeMatch(
