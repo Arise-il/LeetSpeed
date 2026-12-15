@@ -13,7 +13,7 @@ export default function RaceLane({ player, isSelf }: { player: RacePlayer; isSel
         <UserAvatar
           username={player.name}
           avatarUrl={player.avatarUrl}
-          className="size-11 border-2 border-[var(--lane-color)] bg-brand/15 font-semibold text-[var(--lane-color)] max-[580px]:size-7 max-[580px]:text-xs"
+          className="size-11 border-2 border-[var(--lane-color)] bg-[var(--lane-color)]/15 font-semibold text-[var(--lane-color)] max-[580px]:size-7 max-[580px]:text-xs"
         />
         <div className="min-w-0">
           <div className="flex items-center gap-1">
