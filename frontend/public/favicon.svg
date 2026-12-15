@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>LeetSpeed</title>
+  <rect width="32" height="32" rx="8" fill="#52796f"/>
+  <rect width="32" height="29" rx="8" fill="#bae4b6"/>
+  <path fill="#14282c" d="M11 6h6l-5 13h14l-2 5H4z"/>
+  <path fill="#354f52" d="M20 8h8l-1 3h-8zm-2 5h6l-1 3h-6z"/>
+</svg>
