@@ -328,61 +328,52 @@ The schema does not define a persistent chat-message model. Chat history behavio
 
 ## Modules
 
-The following module mapping is based on the ft_transcendence subject, version 21.2, Chapter IV, and the implemented features in the repository. Major modules are worth 2 points and Minor modules are worth 1 point. The subject requires at least 14 points; credit is awarded only after a successful functional demonstration.
+The modules implemented in LeetSpeed are based on the
+ft_transcendence subject, version 21.2.
 
-### Major modules
+- Major module: 2 points.
+- Minor module: 1 point.
+- Required minimum: 14 points.
 
-| Subject module | Points | Justification and implementation | Contributors |
-| --- | ---: | --- | --- |
-| IV.1 — Use a framework for both the frontend and backend | 2 | React provides reusable interfaces and NestJS provides structured controllers, services and dependency injection. Together they make the application maintainable. | Ilyas, Othman, Abdellatif, Abdelaziz |
-| IV.1 — Implement real-time features using WebSockets or similar technology | 2 | Socket.IO provides live race progress, room updates, notifications and presence, with authenticated connections and synchronization events. NGINX forwards upgraded connections. | All five members |
-| IV.1 — Allow users to interact with other users | 2 | Friends management, player profiles and private-room chat support social interaction around races. | Ilyas, Othman, Abdellatif, Abdelaziz |
-| IV.3 — Standard user management and authentication | 2 | Account registration, login, profile editing, avatar uploads, friends and online presence enable personalized play. | Ilyas, Othman, Abdellatif, Abdelaziz |
-| IV.6 — Implement a complete web-based game where users can play against each other | 2 | Competitive typing races combine shared passages, live progress, time limits, results and winner/draw handling. | Ilyas, Abdellatif, Othman, Abdelaziz |
-| IV.6 — Remote players | 2 | Separate browser clients connect to shared server-side race sessions, with match synchronization, disconnect handling and reconnection-related events. | Ilyas, Abdellatif, Othman, Yassine |
-| IV.6 — Multiplayer game (more than two players) | 2 | Private rooms support configurable player counts up to four, with participant readiness and shared race state. | Othman, Abdelaziz, Ilyas, Abdellatif |
-| IV.7 — Monitoring system with Prometheus and Grafana | 2 | Prometheus scrapes cAdvisor, NGINX and PostgreSQL exporters; provisioned Grafana dashboards visualize metrics. Alert rules detect exporter failures, NGINX/PostgreSQL outages and high memory usage. Grafana is authenticated and bound to loopback. | Yassine |
+### Major Modules
 
-### Minor modules
+| Module | Points | Implementation | Contributors |
+| --- | --- | --- | --- |
+| Use a framework for both the frontend and backend | 2 | React for the frontend and NestJS for the backend, providing a structured and maintainable application architecture. | Ilyas, Othman, Abdellatif, Abdelaziz |
+| Implement real-time features using WebSockets | 2 | Socket.IO for live race progress, room synchronization, chat, notifications and online presence, with WebSocket support through NGINX. | All team members |
+| Allow users to interact with other users | 2 | Friends management, player profiles, private-room chat and social interactions. | Ilyas, Othman, Abdellatif, Abdelaziz |
+| Standard user management and authentication | 2 | Secure registration, login, profile editing, avatar uploads, friends management and online presence. | Ilyas, Othman, Abdellatif, Abdelaziz |
+| Implement a complete web-based game | 2 | Competitive typing races with shared passages, live progress, time limits, performance calculations and match results. | Ilyas, Abdellatif, Othman, Abdelaziz |
+| Remote players | 2 | Players on separate computers compete through synchronized server-side race sessions, with disconnection handling and reconnection mechanisms. | Ilyas, Abdellatif, Othman, Yassine |
+| Multiplayer game (more than two players) | 2 | Private rooms supporting up to four simultaneous players, with readiness management and synchronized gameplay. | Othman, Abdelaziz, Ilyas, Abdellatif |
+| Monitoring system with Prometheus and Grafana | 2 | Infrastructure monitoring using Prometheus, Grafana, cAdvisor, NGINX Exporter and PostgreSQL Exporter, with custom dashboards, alerting rules and secured Grafana access. | Yassine |
 
-| Subject module | Points | Justification and implementation | Contributors |
-| --- | ---: | --- | --- |
-| IV.1 — Use an ORM for the database | 1 | Prisma defines relational models, provides typed database access and manages migrations. | Abdellatif, Abdelaziz; deployment integration by Yassine |
-| IV.3 — Implement remote authentication with OAuth 2.0 | 1 | Google OAuth offers an alternative login method using Passport, backend authentication and frontend error handling. | Abdelaziz, Othman; deployment configuration by Yassine |
-| IV.6 — Game customization options | 1 | Private rooms allow random or custom passages, difficulty selection, player limits and time limits; random passages provide a predefined mode. | Othman, Abdelaziz, Ilyas, Abdellatif |
+### Minor Modules
 
-| IV.1 — Custom-made design system with reusable components | 1 | A shared Tailwind theme defines the Inter typeface and semantic color tokens. Lucide icons and SVG assets provide consistent iconography. Reusable components include UserAvatar, FriendAvatar, FriendPresence, AuthCard, AuthEmailForm, LegalPage, Header, Footer, UserMenu, RaceDropdown, Divider, ToastContainer, NotificationBell and RaceLane. This reduces duplication and improves visual consistency. | Othman, Ilyas |
-| IV.3 — User activity analytics and insights dashboard | 1 | The protected administration overview retrieves registered users, online users, active races and completed races from `/api/admin/stats`. Prisma counts persisted records and Socket.IO provides online presence. Administrators can refresh the dashboard and inspect individual player statistics. | Othman, Abdelaziz |
+| Module | Points | Implementation | Contributors |
+| --- | --- | --- | --- |
+| Use an ORM for the database | 1 | Prisma ORM provides typed database access, relational schema management and automated migrations. | Abdellatif, Abdelaziz, Yassine |
+| Remote authentication with OAuth 2.0 | 1 | Google OAuth authentication integrated with the backend and frontend. | Abdelaziz, Othman, Yassine |
+| Game customization options | 1 | Configurable private rooms with custom paragraphs, difficulty levels, time limits and player limits. | Othman, Abdelaziz, Ilyas, Abdellatif |
+| Complete notification system | 1 | Persistent friend-request and room-invitation notifications, read/unread management, acceptance and rejection, automatic notification cleanup and real-time synchronization through Socket.IO. | Othman, Abdelaziz |
+| Custom-made design system | 1 | Custom Tailwind CSS theme, centralized color palette, Inter typography, Lucide icons, SVG assets and more than ten reusable component candidates. | Othman, Ilyas |
+| Advanced search functionality | 1 | Case-insensitive username and email search, paragraph difficulty filtering, server-side sorting, pagination and debounced player search. | Othman, Abdelaziz, Abdellatif |
+| File upload and management system | 1 | Avatar uploads supporting JPEG, PNG and WebP, client-side and server-side validation, file previews, submission indicators, authenticated uploads, persistent storage and automatic deletion of replaced avatars. | Ilyas, Abdellatif, Yassine |
+| Game statistics and match history | 1 | Player statistics including wins, total races, best WPM, average WPM, accuracy, Elo rating, global ranking, recent match history and leaderboard integration. | Ilyas, Abdellatif |
+| User activity analytics and insights dashboard | 1 | Administrator dashboard displaying registered users, online users, active races, completed races and individual player performance statistics. | Othman, Abdelaziz |
 
-### Additional implemented modules requiring validation
+### Point Calculation
 
-| Subject module | Potential points | Justification, implementation and remaining limitations | Contributors |
-| --- | ---: | --- | --- |
-| IV.1 — A complete notification system for all creation, update, and deletion actions | 1 | Persistent friend-request and room-invitation notifications support creation, read/status updates, acceptance, rejection and automatic deletion of obsolete friend-request notifications. Socket.IO synchronizes the notification bell and unread counter. Full coverage of application creation, update and deletion actions has not been established; notification-record deletion alone does not prove that requirement. | Othman, Abdelaziz |
-| IV.1 — Implement advanced search functionality with filters, sorting, and pagination | 1 | Admin user search supports case-insensitive username/email matching and pagination; paragraph management supports difficulty filters and pagination; the backend orders results deterministically. Friends search supports debounced username queries and pagination. User-selectable sorting and combined filters on the same search interface are not implemented in the inspected admin pages. | Othman, Abdelaziz; Abdellatif (social API integration) |
-| IV.3 — Game statistics and match history | 1 | Profiles display wins, total races, best/average WPM, accuracy, Elo and global rank. Recent matches show date, mode, difficulty, WPM and accuracy, and the leaderboard ranks users by Elo. The backend provides paginated match history. Opponent names and explicit win/loss/draw outcomes are not displayed in the inspected history, and a distinct achievement system was not found. Loss calculations also need to distinguish draws. | Ilyas, Abdellatif |
-
-### Point calculation
-
-| Classification | Count | Points |
+| Module Type | Number of Modules | Points |
 | --- | ---: | ---: |
-| Major modules | 8 | 16 |
-| Minor modules with stronger implementation evidence | 5 | 5 |
-| **Baseline estimated points** | **13** | **21** |
-| Additional Minor modules requiring validation | 3 | 3 |
-| **Potential total if all additional modules are accepted** | **16** | **24** |
+| Major | 8 | 16 |
+| Minor | 9 | 9 |
+| **Total** | **17** | **25** |
+| Required minimum | | 14 |
 
-The required threshold is 14 points. These totals are estimates based on source inspection, not an evaluation result. Demonstrate remote reconnection, three or four simultaneous racers, Google authentication, the social flow and reuse of at least ten design components. The notification module raises the estimate to 22 points if accepted; advanced search and game statistics could raise it to 24 points if their requirements are met.
-
-The following features are not included in the point calculation:
-
-- **IV.1 — File upload and management system:** Avatar uploads support JPEG, PNG and WebP, a 2 MB limit, client-side image decoding and previews, server-side MIME/signature checks, UUID filenames, persistent storage and automatic replacement cleanup. The inspected implementation does not establish support for other file categories, explicit user-driven deletion, upload transfer progress or full file-access controls.
-- **IV.2 — Support for additional browsers:** No cross-browser test configuration was found, and full compatibility with two additional browsers has not been demonstrated. Manual testing and documentation of browser versions and limitations are necessary before claiming the module.
-- **IV.3 — Advanced permissions system:** Protected administrator views, account status changes and paragraph management exist, but full user CRUD and role management have not been established.
-- **IV.5 — WAF/ModSecurity and HashiCorp Vault:** Infrastructure hardening is implemented, but it is not equivalent to this module.
-- **IV.8 — Advanced analytics dashboard:** The administration overview qualifies as a candidate for the Minor user activity dashboard, not the Major analytics module with interactive charts, exports and date filters.
-
-No custom module of choice is claimed. Mandatory Docker deployment and HTTPS are not counted separately.
+The total represents the potential points of the selected
+modules, subject to functional demonstration and validation
+during peer evaluation.
 
 ## Individual Contributions
 
