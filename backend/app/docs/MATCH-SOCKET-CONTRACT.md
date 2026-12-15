@@ -301,5 +301,8 @@ Calculate each rating change as `K * (S - E)` and add it to that player's
 rating. Ratings are stored as integers, so round one player's change to the
 nearest whole point and apply the opposite change to the opponent to preserve
 the zero-sum total. An unfinished player or a player who forfeits loses to a
-player who finishes. If neither player finishes, the match has no winner and
-no Elo change is applied. Room matches never affect ratings.
+player who finishes. If neither Quick Race player finishes by the deadline,
+the highest-ranked non-forfeiting player wins according to the deadline order
+(accepted progress, then user ID), and the result updates both players' Elo.
+The pure no-input Quick Race draw remains unrated. If both players forfeited,
+there is no winner. Room matches never affect ratings.
