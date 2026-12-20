@@ -2,7 +2,7 @@
 
 LeetSpeed is a multiplayer typing game. Practice solo, join a quick race, or invite friends to a private room for up to four players. After each race, check your typing speed, accuracy, and rank.
 
-This is my personal fork of [Ykabili/transcendence](https://github.com/Ykabili/transcendence), the `ft_transcendence` project I built with four teammates at 1337. I’m continuing development here to try new features and improve the typing experience.
+This is my personal copy of [Ykabili/transcendence](https://github.com/Ykabili/transcendence), the `ft_transcendence` project I built with four teammates at 1337. I’m continuing development here to try new features and improve the typing experience.
 
 ## Changes in this fork
 
