@@ -9,19 +9,58 @@ services:
       - ALL
     mem_limit: 256m
     cpus: 0.5
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
     ports:
-      - "443:8443"
+      - "127.0.0.1:80:8081"
+      - "127.0.0.1:443:8443"
     volumes:
-      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - local_tls:/etc/nginx/tls:ro
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'wget -q --no-check-certificate --header "Host: $${SERVER_NAME}" -O /dev/null https://127.0.0.1:8443/'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - proxy-network
+
+  local-cert:
+    profiles: [local-tools]
+    build:
+      context: .
+      dockerfile: nginx/dockerfile
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    command: ["local-cert"]
+    network_mode: none
+    volumes:
+      - local_tls:/etc/nginx/tls
 
   backend:
     build:
       context: ./backend
+      dockerfile: dockerfile
       target: production
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -30,6 +69,7 @@ services:
     cpus: 1.0
     environment:
       PORT: 3000
+      TRUST_NGINX: "true"
       DB_HOST: database
       DB_PORT: 5432
       DB_NAME: transcendence
@@ -49,13 +89,14 @@ services:
       ROOM_MAX_TIME_MIN: ${ROOM_MAX_TIME_MIN}
       ROOM_MAX_TIME_MAX: ${ROOM_MAX_TIME_MAX}
       ELO_PRIVATE_MATCHES: ${ELO_PRIVATE_MATCHES}
-      SMTP_HOST: ${SMTP_HOST}
+      SMTP_LOCAL_SINK: ${SMTP_LOCAL_SINK:-false}
+      SMTP_HOST: ${SMTP_HOST:?SMTP host required}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SECURE: ${SMTP_SECURE}
       SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS}
       SMTP_FROM: ${SMTP_FROM:?Required}
-      SMTP_USER: ${SMTP_USER:?Required}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:?Required}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     depends_on:
       database:
         condition: service_healthy
@@ -67,8 +108,17 @@ services:
     volumes:
       - uploads_data:/app/uploads
 
+  mailpit:
+    profiles: [local-mail]
+    image: axllent/mailpit:v1.27.8
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - proxy-network
+
   database:
     image: postgres:18
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -169,10 +219,10 @@ services:
   migration:
     build:
       context: ./backend
+      dockerfile: dockerfile
       target: migration
+    restart: "no"
     environment:
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Required}
-      SEED_PLAYER_PASSWORD: ${SEED_PLAYER_PASSWORD:?Required}
       DATABASE_URL: "postgresql://app_user:${APP_DB_PASSWORD}@database:5432/transcendence?schema=public"
     depends_on:
       database:
@@ -201,6 +251,7 @@ services:
     cpus: 0.25
 
 volumes:
+  local_tls:
   postgres18_data:
   prometheus_data:
   grafana_data:

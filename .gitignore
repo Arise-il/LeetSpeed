@@ -67,3 +67,5 @@
 !/.env.production.example
 /nginx/ssl/*.key
 /nginx/ssl/*.pem
+/nginx/ssl/
+/.acme/

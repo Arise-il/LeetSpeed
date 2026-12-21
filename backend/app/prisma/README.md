@@ -85,35 +85,40 @@ Room → Match (one current match, many historical matches)
 
 The discontinued competition models were removed in the latest cleanup migration. Historical migration files retain their original definitions so existing development databases can upgrade safely.
 
-## Seed data
+## Production migrations and reference data
 
-The development seed is idempotent: running it again updates the same fixture records instead of adding duplicates.
-
-Reset the local database, apply all migrations, and seed it:
+The one-shot Compose migration service runs the following command from the app directory.
 
 ```bash
-npx prisma migrate reset
+npx prisma migrate deploy --config prisma7.config.ts
 ```
 
-To run only the seed after migrations are already applied:
+The backend waits for a successful exit. If a migration fails, inspect the migration
+logs and database state before retrying. Do not reset a persistent database.
 
-```bash
-npx prisma db seed
-```
+The reference migration adds nine English passages for practice and races, three per
+difficulty. It skips matching English text and preserves existing difficulty and ownership.
+Prisma applies the migration once. Later deployments leave edited or deleted passages
+alone. Startup requires no demo credentials and creates no users or friendships.
+Accounts from older installations remain in place.
 
-The seed requires `SEED_ADMIN_PASSWORD`, `SEED_PLAYER_PASSWORD`, and
-`SEED_ABDELLATIF_PASSWORD` in `.env`. Set `SEED_ABDELLATIF_PASSWORD` to the
-requested local seed password in your untracked `.env`; the password hash is
-stored in the database, not in the seed source. The seed creates these
-local-development accounts:
+## Optional local demo data
 
-| Account | Username | Password source |
-| --- | --- | --- |
-| Administrator | `seed-admin` | `SEED_ADMIN_PASSWORD` |
-| Players | `seed-player-1` through `seed-player-5` | `SEED_PLAYER_PASSWORD` |
-| Player | `abdellatif` (`user@example.com`) | `SEED_ABDELLATIF_PASSWORD` |
+Use a private development database only. Check the Docker context and Compose project
+before running these commands from the repository root.
 
-It also creates ten paragraphs, a persistent waiting room with two members, and one finished match with results for both players.
+1. Configure the local `.env` and start the stack with `make up`. Wait for migrations to finish.
+2. Set separate local passwords in `SEED_ADMIN_PASSWORD` and `SEED_PLAYER_PASSWORD`
+   in the untracked local `.env` or shell.
+3. Run `make seed-demo`. Only this temporary container receives the demo passwords.
+
+The command creates two administrators and five players with verified demo emails,
+plus ten accepted friendships between the players. It creates no rooms or matches.
+It refuses to run with `NODE_ENV=production`.
+
+If all seven usernames, emails and roles already match, the command leaves all records
+unchanged, including passwords and friendship statuses. A partial match or conflict
+stops the seed. Use a separate development database instead of overwriting accounts.
 
 ## Migration Workflow
 
@@ -124,19 +129,19 @@ Prisma Migrate manages database schema changes through migration files.
 After modifying `schema.prisma`, create a migration:
 
 ```bash
-npx prisma migrate dev --name migration_name
+npx prisma migrate dev --config prisma7.config.ts --name migration_name
 ```
 
 ### Check migration status
 
 ```bash
-npx prisma migrate status
+npx prisma migrate status --config prisma7.config.ts
 ```
 
 ### Generate Prisma Client
 
 ```bash
-npx prisma generate
+npx prisma generate --config prisma7.config.ts
 ```
 
 ### Important Rules

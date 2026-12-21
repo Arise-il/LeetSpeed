@@ -6,6 +6,8 @@
 .DEFAULT_GOAL := all
 
 COMPOSE := docker compose
+STARTUP_TIMEOUT ?= 180
+PROD_COMPOSE := docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml
 
 # Colors
 GREEN  := \033[0;32m
@@ -24,10 +26,24 @@ build:
 	@$(COMPOSE) build
 	@printf "$(GREEN)[SUCCESS] Build completed.$(RESET)\n"
 
-up:
+cert-local:
+	@$(COMPOSE) run --rm --no-deps --build -T local-cert
+
+cert-bootstrap:
+	@set -eu; \
+	trap '$(PROD_COMPOSE) stop acme-bootstrap' EXIT; \
+	$(PROD_COMPOSE) up -d --build --wait --wait-timeout 45 acme-bootstrap; \
+	$(PROD_COMPOSE) run --rm --no-deps -T certbot issue
+
+cert-renew:
+	@$(PROD_COMPOSE) run --rm --no-deps -T certbot renew
+	@$(PROD_COMPOSE) exec -T nginx nginx -t
+	@$(PROD_COMPOSE) exec -T nginx nginx -s reload
+
+up: cert-local build
 	@printf "$(BLUE)[START] Starting Transcendence...$(RESET)\n"
-	@$(COMPOSE) up -d --build
-	@printf "$(GREEN)[SUCCESS] Services started.$(RESET)\n"
+	@timeout -k 10s $(STARTUP_TIMEOUT)s $(COMPOSE) up --no-build --wait --wait-timeout $(STARTUP_TIMEOUT)
+	@printf "$(GREEN)[SUCCESS] Backend and frontend are healthy.$(RESET)\n"
 	@printf "$(CYAN)Application : https://localhost$(RESET)\n"
 	@printf "$(CYAN)Grafana     : http://localhost:3001$(RESET)\n"
 
@@ -41,7 +57,9 @@ stop:
 
 restart:
 	@printf "$(BLUE)[RESTART] Restarting services...$(RESET)\n"
-	@$(COMPOSE) restart
+	@services="$$( $(COMPOSE) config --services )" || exit 1; \
+	active="$$(printf '%s\n' "$$services" | grep -vx migration)" || exit 1; \
+	$(COMPOSE) restart --no-deps $$active
 
 re:
 	@$(MAKE) down
@@ -54,6 +72,11 @@ ps:
 
 logs:
 	@$(COMPOSE) logs -f
+
+seed-demo:
+	@$(COMPOSE) run --rm --no-deps --build -T \
+		-e NODE_ENV -e SEED_ADMIN_PASSWORD -e SEED_PLAYER_PASSWORD \
+		--entrypoint npx migration --no-install prisma db seed --config prisma7.config.ts
 
 config:
 	@$(COMPOSE) config -q
@@ -97,9 +120,14 @@ help:
 	@printf "$(GREEN)make ps       $(RESET) Container status\n"
 	@printf "$(GREEN)make logs     $(RESET) Follow service logs\n"
 	@printf "$(GREEN)make health   $(RESET) Check monitoring targets\n"
+	@printf "$(GREEN)make cert-local$(RESET) Prepare local HTTPS certificates\n"
+	@printf "$(GREEN)make cert-bootstrap$(RESET) Request the initial production certificate\n"
+	@printf "$(GREEN)make cert-renew$(RESET) Renew production TLS and reload Nginx\n"
+	@printf "$(GREEN)make seed-demo$(RESET) Add local demo accounts and friendships\n"
 	@printf "$(GREEN)make config   $(RESET) Validate configuration\n"
 	@printf "$(YELLOW)make clean    $(RESET) Remove containers and images\n"
 	@printf "$(RED)make fclean   $(RESET) Full cleanup including data\n\n"
 
-.PHONY: all build up down stop restart re ps logs \
+.PHONY: cert-local cert-bootstrap cert-renew
+.PHONY: all seed-demo build up down stop restart re ps logs \
         config health clean fclean help

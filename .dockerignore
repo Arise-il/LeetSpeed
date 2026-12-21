@@ -8,3 +8,5 @@ frontend/dist/
 **/*.key
 **/*.pem
 LeetSpeed-5-Branches/
+nginx/ssl/
+.acme/

@@ -21,13 +21,12 @@ import { AuthGuard } from './auth.guard.js';
 import { AppException } from '../common/app.exception.js';
 // import { AdminGuard } from './admin.guard.js';
 import type { AuthenticatedRequest, GoogleAuthenticatedRequest } from './types.js';
-import { AuthGuard as PassportAuthGuard } from '@nestjs/passport';
+import { GoogleOAuthGuard } from './google-oauth.guard.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { Throttle, ThrottlerGuard, } from '@nestjs/throttler';
-import { use } from 'passport';
 
 @Catch()
 class GoogleOAuthFilter implements ExceptionFilter {
@@ -84,14 +83,15 @@ export class AuthController {
 
 
   @Get('google')
-  @UseGuards(PassportAuthGuard('google'))
+  @UseFilters(GoogleOAuthFilter)
+  @UseGuards(GoogleOAuthGuard)
   @Header('Cache-Control', 'no-store')
   async googleLogin() {
   }
 
   @Get('google/callback')
   @UseFilters(GoogleOAuthFilter)
-  @UseGuards(PassportAuthGuard('google'))
+  @UseGuards(GoogleOAuthGuard)
   @Header('Cache-Control', 'no-store')
   async googleCallback(
     @Req() req: GoogleAuthenticatedRequest,
@@ -238,14 +238,18 @@ export class AuthController {
       sameSite: 'lax',
       path: '/api/',
     });
-    res.clearCookie('refresh_token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/api/auth',
-    });
+    res.clearCookie('refresh_token', this.refreshCookieOptions());
 
     return { message: 'Signed out successfully' };
+  }
+
+  private refreshCookieOptions() {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      path: '/api/auth',
+    };
   }
 
   private setCookies(
@@ -253,11 +257,8 @@ export class AuthController {
     refreshToken: string,
   ) {
     res.cookie('refresh_token', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      ...this.refreshCookieOptions(),
       maxAge: 24 * 60 * 60 * 1000,
-      path: '/api/auth',
     });
   }
 }
