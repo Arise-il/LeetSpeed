@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  backend:
+    name: backend-${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, types, build, unit, integration]
+    defaults:
+      run:
+        working-directory: backend/app
+    env:
+      # Generation and mocked unit tests require a URL. No live database is used.
+      DATABASE_URL: postgresql://fixture@127.0.0.1:1/test
+      CHECKPOINT_DISABLE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: node_modules/.bin/prisma generate --config prisma7.config.ts
+      - name: Run selected backend check
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          case "$CHECK" in
+            lint) npm run lint ;;
+            types) node_modules/.bin/tsc --noEmit ;;
+            build) npm run build ;;
+            unit) npm test ;;
+            integration) npm run test:e2e ;;
+            *) exit 1 ;;
+          esac
+
+  infrastructure:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [compose, images, recovery, smoke]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: matrix.check == 'smoke'
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run isolated infrastructure check
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          case "$CHECK" in
+            compose|images) bash scripts/ci-env.sh "$CHECK" ;;
+            recovery)
+              docker pull postgres:18
+              bash tests/recovery/run.sh ;;
+            smoke) bash tests/smoke/run.sh ;;
+            *) exit 1 ;;
+          esac
