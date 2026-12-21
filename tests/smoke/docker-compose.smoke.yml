@@ -1,0 +1,17 @@
+# Use through run.sh with the base Compose file, never the public override.
+services:
+  nginx:
+    ports: !override
+      - "127.0.0.1:${SMOKE_PORT:?}:8443"
+  mailpit:
+    ports: !override
+      - "127.0.0.1::8025"
+  backend:
+    environment:
+      SMTP_LOCAL_SINK: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_REQUIRE_TLS: "false"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""

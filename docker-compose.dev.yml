@@ -1,0 +1,57 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: nginx/dockerfile
+      target: builder
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+    environment:
+      DEV_API_ORIGIN: http://backend:3000
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/index.html:/app/index.html:ro
+    ports:
+      - "127.0.0.1:5173:5173"
+    networks: [proxy-network]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  backend:
+    # Watch mode runs the TypeScript compiler alongside Nest.
+    mem_limit: 1536m
+    build:
+      target: builder
+    environment:
+      NODE_ENV: development
+      TRUST_NGINX: "false"
+      FRONTEND_URL: http://localhost:5173
+      CORS_ORIGIN: http://localhost:5173
+      GOOGLE_CALLBACK_URL: http://localhost:5173/api/auth/google/callback
+    volumes:
+      - ./backend/app/src:/app/live:ro
+    # Keep Prisma's generated client inside the image, even on a fresh clone.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ ! -d image-src ]; then
+          mv src image-src
+          mkdir src
+        fi
+        ln -sfnT /app/image-src/generated /app/src/generated
+        for item in /app/live/*; do
+          name=$${item##*/}
+          [ "$$name" = generated ] && continue
+          ln -sfnT "$$item" "/app/src/$$name"
+        done
+        exec npm run start:dev
+  mailpit:
+    ports: !override
+      - "127.0.0.1:8026:8025"

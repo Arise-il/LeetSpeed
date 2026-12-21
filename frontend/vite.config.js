@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig(({ mode }) => {
   const { VITE_SOCKET_URL } = loadEnv(mode, process.cwd(), "VITE_SOCKET_URL");
-  const backend = "http://localhost:3000";
+  const backend = process.env.DEV_API_ORIGIN || "http://localhost:3000";
 
   return {
     plugins: [react(), tailwindcss()],

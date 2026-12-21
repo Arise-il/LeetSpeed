@@ -1,0 +1,23 @@
+# Shared by the two local modes only. Always capture mail inside the project.
+services:
+  nginx:
+    environment:
+      SERVER_NAME: localhost
+  local-cert:
+    environment:
+      SERVER_NAME: localhost
+  backend:
+    environment:
+      FRONTEND_URL: https://localhost
+      CORS_ORIGIN: https://localhost
+      GOOGLE_CALLBACK_URL: https://localhost/api/auth/google/callback
+      SMTP_LOCAL_SINK: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_REQUIRE_TLS: "false"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+    depends_on:
+      mailpit:
+        condition: service_started
