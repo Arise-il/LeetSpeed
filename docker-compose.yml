@@ -41,8 +41,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Required}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Required}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:?Required}
-      FRONTEND_URL: ${FRONTEND_URL}
-      CORS_ORIGIN: ${CORS_ORIGIN}
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL to the browser origin without a trailing slash}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN to the browser origin without a trailing slash}
       UPLOAD_DIR: /app/uploads
       ROOM_CUSTOM_PARAGRAPH_MIN: ${ROOM_CUSTOM_PARAGRAPH_MIN}
       ROOM_CUSTOM_PARAGRAPH_MAX: ${ROOM_CUSTOM_PARAGRAPH_MAX}
@@ -187,8 +187,6 @@ services:
     environment:
       DATA_SOURCE_USER: monitoring
       DATA_SOURCE_PASS: ${POSTGRES_EXPORTER_PASSWORD:?Password required}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Required}
-      SEED_PLAYER_PASSWORD: ${SEED_PLAYER_PASSWORD:?Required}
     depends_on:
       database:
         condition: service_healthy
