@@ -58,6 +58,11 @@ ps:
 logs:
 	@$(COMPOSE) logs -f
 
+seed-demo:
+	@$(COMPOSE) run --rm --no-deps --build -T \
+		-e NODE_ENV -e SEED_ADMIN_PASSWORD -e SEED_PLAYER_PASSWORD \
+		--entrypoint npx migration --no-install prisma db seed --config prisma7.config.ts
+
 config:
 	@$(COMPOSE) config -q
 	@printf "$(GREEN)[SUCCESS] Configuration is valid.$(RESET)\n"
@@ -100,9 +105,10 @@ help:
 	@printf "$(GREEN)make ps       $(RESET) Container status\n"
 	@printf "$(GREEN)make logs     $(RESET) Follow service logs\n"
 	@printf "$(GREEN)make health   $(RESET) Check monitoring targets\n"
+	@printf "$(GREEN)make seed-demo$(RESET) Add local demo accounts and friendships\n"
 	@printf "$(GREEN)make config   $(RESET) Validate configuration\n"
 	@printf "$(YELLOW)make clean    $(RESET) Remove containers and images\n"
 	@printf "$(RED)make fclean   $(RESET) Full cleanup including data\n\n"
 
-.PHONY: all build up down stop restart re ps logs \
+.PHONY: all seed-demo build up down stop restart re ps logs \
         config health clean fclean help

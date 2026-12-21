@@ -1,8 +1,4 @@
 #!/bin/sh
 set -eu
 
-npx prisma generate
-npx prisma migrate deploy
-npx prisma db seed
-
-exec "$@"
+exec ./node_modules/.bin/prisma migrate deploy --config prisma7.config.ts
