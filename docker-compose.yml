@@ -13,15 +13,37 @@ services:
       - "443:8443"
     volumes:
       - ./nginx/ssl:/etc/nginx/ssl:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1:8443/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - proxy-network
 
   backend:
     build:
       context: ./backend
+      dockerfile: dockerfile
       target: production
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -69,6 +91,7 @@ services:
 
   database:
     image: postgres:18
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -169,7 +192,9 @@ services:
   migration:
     build:
       context: ./backend
+      dockerfile: dockerfile
       target: migration
+    restart: "no"
     environment:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Required}
       SEED_PLAYER_PASSWORD: ${SEED_PLAYER_PASSWORD:?Required}

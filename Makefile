@@ -6,6 +6,7 @@
 .DEFAULT_GOAL := all
 
 COMPOSE := docker compose
+STARTUP_TIMEOUT ?= 180
 
 # Colors
 GREEN  := \033[0;32m
@@ -24,10 +25,10 @@ build:
 	@$(COMPOSE) build
 	@printf "$(GREEN)[SUCCESS] Build completed.$(RESET)\n"
 
-up:
+up: build
 	@printf "$(BLUE)[START] Starting Transcendence...$(RESET)\n"
-	@$(COMPOSE) up -d --build
-	@printf "$(GREEN)[SUCCESS] Services started.$(RESET)\n"
+	@timeout -k 10s $(STARTUP_TIMEOUT)s $(COMPOSE) up --no-build --wait --wait-timeout $(STARTUP_TIMEOUT)
+	@printf "$(GREEN)[SUCCESS] Backend and frontend are healthy.$(RESET)\n"
 	@printf "$(CYAN)Application : https://localhost$(RESET)\n"
 	@printf "$(CYAN)Grafana     : http://localhost:3001$(RESET)\n"
 
@@ -41,7 +42,9 @@ stop:
 
 restart:
 	@printf "$(BLUE)[RESTART] Restarting services...$(RESET)\n"
-	@$(COMPOSE) restart
+	@services="$$( $(COMPOSE) config --services )" || exit 1; \
+	active="$$(printf '%s\n' "$$services" | grep -vx migration)" || exit 1; \
+	$(COMPOSE) restart --no-deps $$active
 
 re:
 	@$(MAKE) down
