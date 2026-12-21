@@ -47,10 +47,26 @@ up: cert-local build
 	@printf "$(CYAN)Application : https://localhost$(RESET)\n"
 	@printf "$(CYAN)Grafana     : http://localhost:3001$(RESET)\n"
 
+# Only command-line selectors can request deployment. Ignore ambient CI variables.
+override export LS_MODE := $(if $(filter command line,$(origin MODE)),$(value MODE))
+override export LS_TARGET := $(if $(filter command line,$(origin TARGET)),$(value TARGET))
+override export LS_RELEASE := $(if $(filter command line,$(origin RELEASE)),$(value RELEASE))
+
+dev prod deploy status:
+	@bash scripts/deploy.sh $@
+
+ifneq ($(filter command line,$(origin MODE) $(origin TARGET) $(origin RELEASE)),)
+logs down:
+	@bash scripts/deploy.sh $@
+else
+logs:
+	@$(COMPOSE) logs -f
+
 down:
 	@printf "$(YELLOW)[STOP] Removing containers...$(RESET)\n"
 	@$(COMPOSE) down
 	@printf "$(GREEN)[SUCCESS] Services removed.$(RESET)\n"
+endif
 
 stop:
 	@$(COMPOSE) stop
@@ -69,9 +85,6 @@ re:
 
 ps:
 	@$(COMPOSE) ps -a
-
-logs:
-	@$(COMPOSE) logs -f
 
 seed-demo:
 	@$(COMPOSE) run --rm --no-deps --build -T \
@@ -109,6 +122,12 @@ fclean:
 
 
 help:
+	@printf '%s\n' 'make dev                         Vite and Nest watch on localhost:5173' \
+	  'make prod                        Compiled local HTTPS on localhost:443' \
+	  'make deploy MODE=dev|prod        Explicit local startup' \
+	  'make deploy MODE=prod TARGET=vps RELEASE=<full SHA>  On the configured VPS only' \
+	  'make status|logs|down MODE=dev|prod [TARGET=vps]     Inspect or stop, keeping data' \
+	  'See docs/deployment/VPS.md. Unqualified up, logs and down use the original project.'
 	@printf "\n$(CYAN)========== FT_TRANSCENDENCE ==========$(RESET)\n\n"
 	@printf "$(GREEN)make          $(RESET) Build and start services\n"
 	@printf "$(GREEN)make build    $(RESET) Build Docker images\n"
@@ -131,3 +150,5 @@ help:
 .PHONY: cert-local cert-bootstrap cert-renew
 .PHONY: all seed-demo build up down stop restart re ps logs \
         config health clean fclean help
+
+.PHONY: dev prod deploy status
