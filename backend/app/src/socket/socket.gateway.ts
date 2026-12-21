@@ -25,12 +25,7 @@ type RoomSubscriptionAck =
   | { ok: true }
   | { ok: false; code: string; message: string };
 
-@WebSocketGateway({
-  cors: {
-    origin: 'http://localhost:5173',
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class SocketGateway implements
   OnGatewayInit,
   OnGatewayConnection,

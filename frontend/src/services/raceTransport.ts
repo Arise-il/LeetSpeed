@@ -11,11 +11,14 @@ export function connectRace(options: {
   let timer: ReturnType<typeof setInterval> | undefined;
   let busy = false;
   let closed = false;
-  const base = import.meta.env.VITE_RACE_API_URL?.replace(/\/$/, "");
+  const base = import.meta.env.VITE_RACE_API_URL;
 
   async function request(path: string, body?: RaceSubmission) {
     if (!base)
-      throw new Error("Set VITE_RACE_API_URL in .env.local and restart Vite.");
+      throw new Error("Configure VITE_RACE_API_URL for the test race service.");
+    const url = new URL(base.replace(/\/$/, "") + path, window.location.origin);
+    if (import.meta.env.PROD && url.origin !== window.location.origin)
+      throw new Error("The test race service must use the site origin.");
     const pending = new AbortController();
     const cancel = () => pending.abort();
     controller.signal.addEventListener("abort", cancel, { once: true });
@@ -23,7 +26,7 @@ export function connectRace(options: {
     const timeout = setTimeout(cancel, 5000);
     const before = performance.now();
     try {
-      const response = await fetch(`${base}${path}`, {
+      const response = await fetch(url, {
         method: "POST",
         signal: pending.signal,
         headers: {
