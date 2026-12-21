@@ -69,6 +69,7 @@ services:
     cpus: 1.0
     environment:
       PORT: 3000
+      TRUST_NGINX: "true"
       DB_HOST: database
       DB_PORT: 5432
       DB_NAME: transcendence
@@ -88,13 +89,14 @@ services:
       ROOM_MAX_TIME_MIN: ${ROOM_MAX_TIME_MIN}
       ROOM_MAX_TIME_MAX: ${ROOM_MAX_TIME_MAX}
       ELO_PRIVATE_MATCHES: ${ELO_PRIVATE_MATCHES}
-      SMTP_HOST: ${SMTP_HOST}
+      SMTP_LOCAL_SINK: ${SMTP_LOCAL_SINK:-false}
+      SMTP_HOST: ${SMTP_HOST:?SMTP host required}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SECURE: ${SMTP_SECURE}
       SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS}
       SMTP_FROM: ${SMTP_FROM:?Required}
-      SMTP_USER: ${SMTP_USER:?Required}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:?Required}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     depends_on:
       database:
         condition: service_healthy
@@ -105,6 +107,14 @@ services:
     - database-network
     volumes:
       - uploads_data:/app/uploads
+
+  mailpit:
+    profiles: [local-mail]
+    image: axllent/mailpit:v1.27.8
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - proxy-network
 
   database:
     image: postgres:18

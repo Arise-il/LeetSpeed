@@ -15,12 +15,13 @@ export class GoogleStrategy extends PassportStrategy(
 ) {
   constructor(
     private readonly authService: AuthService,
-    private readonly config: ConfigService,
+    config: ConfigService,
   ) {
     super({
       clientID: config.getOrThrow<string>('GOOGLE_CLIENT_ID'),
       clientSecret: config.getOrThrow<string>('GOOGLE_CLIENT_SECRET'),
       callbackURL: config.getOrThrow<string>('GOOGLE_CALLBACK_URL'),
+      // The guard binds state to a short-lived cookie without Express sessions.
       scope: ['email', 'profile'],
     });
   }

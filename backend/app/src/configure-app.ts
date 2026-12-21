@@ -5,17 +5,21 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppException } from './common/app.exception.js';
 import { CatchEverythingFilter } from './common/filters/global-exception.filter.js';
-import express from 'express'
+import express from 'express';
 import { resolve } from 'node:path';
 
 export function configureApp(app: INestApplication) {
   app.setGlobalPrefix('api', {
-    exclude: [
-      'health',
-    ],
+    exclude: ['health'],
   });
-  const uploadDir = app.get(ConfigService).getOrThrow('UPLOAD_DIR');
-  app.use('/uploads', express.static(resolve(uploadDir)))
+  const settings = app.get(ConfigService);
+  const origin = settings.getOrThrow<string>('CORS_ORIGIN');
+  // Only the private Compose API sits behind one header-rewriting Nginx hop.
+  if (settings.get<boolean>('TRUST_NGINX')) {
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
+  const uploadDir = settings.getOrThrow('UPLOAD_DIR');
+  app.use('/uploads', express.static(resolve(uploadDir)));
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -37,9 +41,33 @@ export function configureApp(app: INestApplication) {
   );
   app.useGlobalFilters(new CatchEverythingFilter());
   app.enableCors({
-    origin: app.get(ConfigService).getOrThrow<string>('CORS_ORIGIN'),
+    origin,
     credentials: true,
   });
+  app.use(
+    '/api/auth',
+    (
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      // Top-level OAuth navigation uses its own state check. Preserve non-browser clients.
+      const supplied = req.headers.origin;
+      const site = req.headers['sec-fetch-site'];
+      if (
+        req.method === 'POST' &&
+        (supplied !== undefined
+          ? supplied !== origin
+          : site !== undefined && site !== 'same-origin')
+      ) {
+        res
+          .status(403)
+          .json({ error: { code: 'FORBIDDEN', message: 'Untrusted origin' } });
+        return;
+      }
+      next();
+    },
+  );
   const config = new DocumentBuilder()
     .setTitle('API transcendence')
     .setDescription('API documentation')

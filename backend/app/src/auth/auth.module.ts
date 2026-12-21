@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { GoogleOAuthGuard } from './google-oauth.guard.js';
 import { GoogleStrategy } from './oauth.strategy.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { AuthController } from './auth.controller.js';
@@ -36,6 +37,7 @@ import { AdminGuard } from './admin.guard.js';
     AuthGuard,
     AdminGuard,
     GoogleStrategy,
+    GoogleOAuthGuard,
     TokenService,
     AuthTokenService,
     EmailRateLimitService,
