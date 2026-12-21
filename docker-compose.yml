@@ -9,13 +9,18 @@ services:
       - ALL
     mem_limit: 256m
     cpus: 0.5
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
     ports:
-      - "443:8443"
+      - "127.0.0.1:80:8081"
+      - "127.0.0.1:443:8443"
     volumes:
-      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - local_tls:/etc/nginx/tls:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1:8443/"]
+      test:
+        - CMD-SHELL
+        - 'wget -q --no-check-certificate --header "Host: $${SERVER_NAME}" -O /dev/null https://127.0.0.1:8443/'
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,6 +30,18 @@ services:
         condition: service_healthy
     networks:
       - proxy-network
+
+  local-cert:
+    profiles: [local-tools]
+    build:
+      context: .
+      dockerfile: nginx/dockerfile
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    command: ["local-cert"]
+    network_mode: none
+    volumes:
+      - local_tls:/etc/nginx/tls
 
   backend:
     build:
@@ -224,6 +241,7 @@ services:
     cpus: 0.25
 
 volumes:
+  local_tls:
   postgres18_data:
   prometheus_data:
   grafana_data:

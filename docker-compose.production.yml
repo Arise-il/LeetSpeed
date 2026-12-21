@@ -1,0 +1,45 @@
+# Use with docker-compose.yml and --env-file .env.production (Compose >= 2.24.4).
+services:
+  nginx:
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set the production DNS name}
+      TLS_MODE: production
+    ports: !override
+      - "80:8081"
+      - "443:8443"
+    volumes: !override
+      - ./.acme/serving:/etc/nginx/tls:ro
+      - ./.acme/webroot:/var/www/acme:ro
+
+  acme-bootstrap:
+    profiles: [certificates]
+    build:
+      context: .
+      dockerfile: nginx/dockerfile
+    command: ["bootstrap"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set the production DNS name}
+      TLS_MODE: production
+    ports:
+      - "80:8081"
+    volumes:
+      - ./.acme/webroot:/var/www/acme:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+
+  certbot:
+    profiles: [certificates]
+    image: certbot/certbot:v4.0.0
+    entrypoint: ["/bin/sh", "/opt/certificates.sh"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set the production DNS name}
+      TLS_MODE: production
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./nginx/docker-entrypoint.sh:/opt/certificates.sh:ro
+      - ./.acme/state:/etc/letsencrypt
+      - ./.acme/webroot:/var/www/acme
+      - ./.acme/serving:/etc/nginx/tls
