@@ -6,6 +6,8 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import { UsersController } from '../src/users/users.controller.js';
 import { UsersService } from '../src/users/users.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TokenService } from '../src/auth/token.service.js';
 import { AuthGuard } from '../src/auth/auth.guard.js';
 import { AdminGuard } from '../src/auth/admin.guard.js';
 import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
@@ -33,12 +35,23 @@ describe('Users endpoints (e2e)', () => {
       imports: [
         JwtModule.register({
           secret: process.env.JWT_ACCESS_SECRET,
-          signOptions: { algorithm: 'HS256' },
+          signOptions: { algorithm: 'HS256', expiresIn: '5m' },
         }),
       ],
       controllers: [UsersController],
       providers: [
         AuthGuard,
+        TokenService,
+        {
+          provide: PrismaService,
+          useValue: {
+            user: {
+              findUnique: async ({ where: { id } }: { where: { id: number } }) => ({
+                id, status: 'ACTIVE', role: id === 1 ? 'ADMIN' : 'PLAYER',
+              }),
+            },
+          },
+        },
         AdminGuard,
         { provide: UsersService, useValue: usersService },
         { provide: FriendsService, useValue: friendsService },
@@ -64,12 +77,21 @@ describe('Users endpoints (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   async function token(elor: 'R' | 'N', sub = 7) {
     return jwtService.signAsync({ sub, type: 'access', elor });
   }
+
+  it('rejects a stale admin claim when the database role is player', async () => {
+    const staleToken = await token('N', 7);
+    await request(app.getHttpServer())
+      .get('/api/users')
+      .set('Authorization', `Bearer ${staleToken}`)
+      .expect(403);
+    expect(usersService.searchUsers).not.toHaveBeenCalled();
+  });
 
   it('requires admin access for the paginated user search', async () => {
     const playerToken = await token('R');
@@ -78,9 +100,9 @@ describe('Users endpoints (e2e)', () => {
       .set('Authorization', `Bearer ${playerToken}`)
       .expect(403);
 
-    const adminToken = await token('N');
+    const adminToken = await token('N', 1);
     usersService.searchUsers.mockResolvedValue({
-      data: [],
+      items: [],
       page: 2,
       limit: 5,
       total: 0,
@@ -90,7 +112,7 @@ describe('Users endpoints (e2e)', () => {
       .get('/api/users?page=2&limit=5&search=racer')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200)
-      .expect({ data: [], page: 2, limit: 5, total: 0 });
+      .expect({ items: [], page: 2, limit: 5, total: 0 });
 
     expect(usersService.searchUsers).toHaveBeenCalledWith({
       page: 2,
@@ -117,23 +139,23 @@ describe('Users endpoints (e2e)', () => {
     expect(malformed.body.error).toBeDefined();
   });
 
-  it('uses the search query name and returns the service result', async () => {
+  it('uses the username query parameter for player search', async () => {
     const playerToken = await token('R', 7);
     friendsService.searchPlayers.mockResolvedValue({
-      data: [],
+      items: [],
       page: 1,
       limit: 10,
       total: 0,
     });
 
     await request(app.getHttpServer())
-      .get('/api/users/search?search=ali&page=1&limit=10')
+      .get('/api/users/search?username=ali&page=1&limit=10')
       .set('Authorization', `Bearer ${playerToken}`)
       .expect(200)
-      .expect({ data: [], page: 1, limit: 10, total: 0 });
+      .expect({ items: [], page: 1, limit: 10, total: 0 });
     expect(friendsService.searchPlayers).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ search: 'ali', page: 1, limit: 10 }),
+      expect.objectContaining({ username: 'ali', page: 1, limit: 10 }),
     );
   });
 

@@ -6,7 +6,26 @@ This is my personal copy of [Ykabili/transcendence](https://github.com/Ykabili/t
 
 ## Changes in this copy
 
+### 2026-12-22
+
+#### B4 — Backend CI fixes
+
+- **Fixed** — TypeScript errors and backend tests that still expected older API responses.
+- **Improved** — Test coverage for authentication, friendships, player profiles, and race input validation.
+- **Removed** — Obsolete backend planning instructions.
+
+[Read how I fixed the failing backend CI checks.](#fixing-the-failing-backend-ci-checks)
+
 ### 2026-12-21
+
+#### B4 — Recovery and continuous integration
+
+- **Added** — A single command to back up PostgreSQL and uploaded files together and check their integrity.
+- **Improved** — Backup retention and restore safeguards to prevent overwriting existing player data.
+- **Added** — GitHub Actions checks for both apps, Docker builds, multiplayer races, and data recovery.
+- **Added** — A manual production release workflow that checks the selected commit and waits for CI to pass.
+
+[Read how I protected player data and automated release checks.](#protecting-player-data-and-automating-release-checks)
 
 #### B3 — Testing and deployment
 
@@ -99,3 +118,27 @@ During testing, Chrome sometimes left a page before the WebSocket connection fin
 Inside Docker, Vite tried to reach the backend through `localhost`, which pointed back to the frontend container. I switched the proxy to the backend’s Docker service name. I also raised the memory limit for development so the backend compiler could keep watching for changes.
 
 I gave `make dev` and `make prod` separate databases and upload volumes. I verified that changes reloaded during development and that player data survived production restarts. Deploying to a VPS requires an explicit target and the full commit hash. I tested the [backup, restore, and rollback steps](docs/deployment/VPS.md) locally in isolation. I haven’t deployed to a live VPS.
+
+## Protecting player data and automating release checks
+
+### Recovering player data safely
+
+PostgreSQL stores the path to each player’s avatar, while the image lives in a separate Docker volume. Restoring the database alone could bring back a profile with a missing photo.
+
+I added `make backup` to save both together while writes are paused. By default, it keeps seven days of backups. I made `make restore` check the files for corruption and require a new, isolated project. During a [recovery drill](docs/deployment/RECOVERY.md), I compared the restored player records and avatar checksum with the originals. Both matched.
+
+### Automating application checks
+
+As I added more tests, it became easy to miss a step when checking changes by hand. I moved the builds and tests into [GitHub Actions](.github/workflows/ci.yml) so each pull request to `main` gets the same checks. When three backend checks failed, I reproduced the same errors on `main` and `feat/operations`.
+
+### Preventing accidental deployments
+
+I kept [production releases](docs/deployment/CI.md) separate so merging a change can’t deploy it. A release requires a manual request for the latest commit on `main`. I tested the safeguards locally with a simulated server. Deployment is disabled by default. Before enabling it, I need to configure GitHub’s approval rules and set up restricted server access.
+
+## Fixing the failing backend CI checks
+
+The game built successfully and two players could finish a race, so I wanted to understand why GitHub Actions still reported failures. The production build excludes test files, while the TypeScript check includes them. Some tests still read lists from `data` after the API switched to `items`. Others used mock services that were missing methods the backend now calls.
+
+I updated the tests to match the current API and supplied the missing dependencies. One race test still expected the server to reject inputs sent less than 100 milliseconds apart. I checked the Git history and found that the server had dropped that rule. Without changing the game logic, I tested that the server accepts up to 50 actions per batch and rejects larger batches without changing the player’s progress.
+
+The backend type check passed locally, along with all 125 unit tests and 38 integration tests. None were skipped. The updated tests still need to run on GitHub Actions.

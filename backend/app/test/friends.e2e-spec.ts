@@ -4,6 +4,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import request from 'supertest';
 import { vi } from 'vitest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TokenService } from '../src/auth/token.service.js';
 import { AuthGuard } from '../src/auth/auth.guard.js';
 import { CatchEverythingFilter } from '../src/common/filters/global-exception.filter.js';
 import { FriendsController } from '../src/friends/friends.controller.js';
@@ -26,12 +28,23 @@ describe('Friends endpoints (e2e)', () => {
       imports: [
         JwtModule.register({
           secret: process.env.JWT_ACCESS_SECRET,
-          signOptions: { algorithm: 'HS256' },
+          signOptions: { algorithm: 'HS256', expiresIn: '5m' },
         }),
       ],
       controllers: [FriendsController],
       providers: [
         AuthGuard,
+        TokenService,
+        {
+          provide: PrismaService,
+          useValue: {
+            user: {
+              findUnique: async ({ where: { id } }: { where: { id: number } }) => ({
+                id, status: 'ACTIVE', role: 'PLAYER',
+              }),
+            },
+          },
+        },
         { provide: FriendsService, useValue: friendsService },
       ],
     }).compile();
@@ -52,7 +65,7 @@ describe('Friends endpoints (e2e)', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  afterAll(async () => app.close());
+  afterAll(async () => app?.close());
 
   async function token(sub = 7) {
     return jwtService.signAsync({ sub, type: 'access', elor: 'R' });
@@ -62,7 +75,7 @@ describe('Friends endpoints (e2e)', () => {
     await request(app.getHttpServer()).get('/api/friends').expect(401);
     const accessToken = await token();
     friendsService.listFriends.mockResolvedValue({
-      data: [{ userId: 2, username: 'friend', rating: 1100 }],
+      items: [{ userId: 2, username: 'friend', eloRating: 1100, avatarUrl: null, isOnline: true }],
       page: 1,
       limit: 5,
       total: 1,
@@ -73,7 +86,7 @@ describe('Friends endpoints (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200)
       .expect({
-        data: [{ userId: 2, username: 'friend', rating: 1100 }],
+        items: [{ userId: 2, username: 'friend', eloRating: 1100, avatarUrl: null, isOnline: true }],
         page: 1,
         limit: 5,
         total: 1,
@@ -86,7 +99,7 @@ describe('Friends endpoints (e2e)', () => {
 
   it('defaults request listing direction to incoming and accepts outgoing explicitly', async () => {
     const accessToken = await token();
-    friendsService.listRequests.mockResolvedValue({ data: [], page: 1, limit: 2, total: 0 });
+    friendsService.listRequests.mockResolvedValue({ items: [], page: 1, limit: 2, total: 0 });
 
     await request(app.getHttpServer())
       .get('/api/friends/requests?page=1&limit=2')

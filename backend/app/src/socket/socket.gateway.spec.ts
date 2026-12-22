@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io';
 import { TokenService } from '../auth/token.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { RoomLockService } from '../rooms/room-lock.service.js';
+import { RoomStateService } from '../rooms/room-state.service.js';
 import { SocketGateway } from './socket.gateway.js';
 
 describe('SocketGateway.handleConnection', () => {
@@ -21,7 +24,15 @@ describe('SocketGateway.handleConnection', () => {
       emit: vi.fn(),
       disconnect: vi.fn(),
     };
-    const gateway = new SocketGateway({} as TokenService);
+    const prisma = {
+      friendship: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+    const gateway = new SocketGateway(
+      {} as TokenService,
+      new RoomStateService(prisma),
+      new RoomLockService(),
+      prisma,
+    );
 
     await gateway.handleConnection(client as unknown as Socket);
 

@@ -124,8 +124,7 @@ constraint so opposing requests cannot create separate rows.
 
 ## Decisions / Contract concerns
 
-- Keep Plan.md routes and lifecycle, with a frontend-compatible `receiverUserId` DTO
-  and `search` query key. Internally, recipient logic uses the addressee ID.
+- Friend requests use `receiverUserId`. Internally, recipient logic uses the addressee ID.
 - Keep the shared `{ data, page, limit, total }` response. The frontend chooses smaller
   page sizes by sending `limit`.
 - Use `eloRating` in backend logic and map it to the response field `rating`.

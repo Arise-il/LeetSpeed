@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppException } from '../common/app.exception.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { SocketGateway } from '../socket/socket.gateway.js';
 import { FriendsService } from './friends.service.js';
 import { toRelationshipState } from './mappers/friend.mapper.js';
 
@@ -14,6 +16,7 @@ describe('FriendsService', () => {
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    notification: { deleteMany: vi.fn() },
     friendship: {
       findUnique: vi.fn(),
       findUniqueOrThrow: vi.fn(),
@@ -25,6 +28,12 @@ describe('FriendsService', () => {
       count: vi.fn(),
     },
     $transaction: vi.fn(),
+  };
+
+  const notifications = { createFriendRequestNotification: vi.fn() };
+  const socket = {
+    emitNotificationUpdated: vi.fn(),
+    getOnlineUserIds: vi.fn().mockResolvedValue(new Set([9])),
   };
 
   beforeEach(async () => {
@@ -41,6 +50,8 @@ describe('FriendsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FriendsService,
+        { provide: NotificationsService, useValue: notifications },
+        { provide: SocketGateway, useValue: socket },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -66,6 +77,8 @@ describe('FriendsService', () => {
 
       const result = await service.sendRequest(4, 9);
 
+      expect(notifications.createFriendRequestNotification).toHaveBeenCalledWith(4, 9, 31, prisma);
+      expect(socket.emitNotificationUpdated).toHaveBeenCalledWith(9);
       expect(prisma.friendship.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
@@ -149,13 +162,13 @@ describe('FriendsService', () => {
       });
     });
 
-    it('reopens a declined pair in the new request direction', async () => {
+    it.each(['DECLINED', 'CANCELLED'])('reopens a %s pair in the new request direction', async (status) => {
       prisma.user.findUnique.mockResolvedValue({ id: 4, role: 'PLAYER', status: 'ACTIVE' });
       prisma.friendship.findUnique.mockResolvedValue({
         id: 31,
         requesterId: 4,
         addresseeId: 9,
-        status: 'DECLINED',
+        status,
       });
       prisma.friendship.updateMany.mockResolvedValue({ count: 1 });
       prisma.friendship.findUniqueOrThrow.mockResolvedValue({
@@ -169,8 +182,14 @@ describe('FriendsService', () => {
 
       expect(prisma.friendship.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 31, status: 'DECLINED' },
-          data: expect.objectContaining({ requesterId: 9, addresseeId: 4 }),
+          where: { id: 31, status: { in: ['DECLINED', 'CANCELLED'] } },
+          data: {
+            requesterId: 9,
+            addresseeId: 4,
+            status: 'PENDING',
+            createdAt: expect.any(Date),
+            respondedAt: null,
+          },
         }),
       );
       expect(result.status).toBe('pending');
@@ -203,7 +222,7 @@ describe('FriendsService', () => {
       }),
     );
     expect(result).toMatchObject({
-      data: [{ requestId: 31, sender: { userId: 9, username: 'sender', rating: 1200 } }],
+      items: [{ requestId: 31, sender: { userId: 9, username: 'sender', eloRating: 1200 } }],
       page: 1,
       limit: 2,
       total: 1,
@@ -216,7 +235,7 @@ describe('FriendsService', () => {
 
     await expect(
       service.listRequests(4, { direction: 'incoming', page: 3, limit: 2 }),
-    ).resolves.toEqual({ data: [], page: 3, limit: 2, total: 3 });
+    ).resolves.toEqual({ items: [], page: 3, limit: 2, total: 3 });
   });
 
   it('returns zero metadata for an empty incoming request collection', async () => {
@@ -225,7 +244,7 @@ describe('FriendsService', () => {
 
     await expect(
       service.listRequests(4, { direction: 'incoming', page: 1, limit: 2 }),
-    ).resolves.toEqual({ data: [], page: 1, limit: 2, total: 0 });
+    ).resolves.toEqual({ items: [], page: 1, limit: 2, total: 0 });
   });
 
   it('applies page offsets and scopes incoming requests to the token user', async () => {
@@ -278,16 +297,16 @@ describe('FriendsService', () => {
     expect(prisma.friendship.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: 'PENDING', requesterId: 4 } }),
     );
-    expect(result.data[0]).toMatchObject({
+    expect(result.items[0]).toMatchObject({
       requestId: 31,
-      receiver: { userId: 9, username: 'receiver', rating: 1200 },
+      receiver: { userId: 9, username: 'receiver', eloRating: 1200 },
     });
   });
 
-  it('lists friends through both typed Prisma relations and maps eloRating to rating', async () => {
-    prisma.user.findMany.mockResolvedValue([
-      { id: 9, username: 'friend', eloRating: 1220 },
-    ]);
+  it('lists friends through both typed Prisma relations and includes live presence', async () => {
+    prisma.user.findMany
+      .mockResolvedValueOnce([{ id: 9, username: 'friend', eloRating: 1220 }])
+      .mockResolvedValueOnce([{ id: 4, username: 'caller', eloRating: 1180 }]);
     prisma.user.count.mockResolvedValue(1);
 
     const result = await service.listFriends(4, { page: 1, limit: 5 });
@@ -302,7 +321,7 @@ describe('FriendsService', () => {
             { receivedFriends: { some: { requesterId: 4, status: 'ACCEPTED' } } },
           ],
         },
-        select: { id: true, username: true, eloRating: true },
+        select: { id: true, username: true, eloRating: true, avatarUrl: true },
         orderBy: { username: 'asc' },
       }),
     );
@@ -326,12 +345,14 @@ describe('FriendsService', () => {
       },
     });
     expect(result).toEqual({
-      data: [{ userId: 9, username: 'friend', rating: 1220 }],
+      items: [{ userId: 9, username: 'friend', eloRating: 1220, avatarUrl: null, isOnline: true }],
       page: 1,
       limit: 5,
       total: 1,
     });
-    expect(reverseResult.data).toEqual(result.data);
+    expect(reverseResult.items).toEqual([
+      { userId: 4, username: 'caller', eloRating: 1180, avatarUrl: null, isOnline: false },
+    ]);
   });
 
   it('searches active players, excludes the caller, and returns relationship state', async () => {
@@ -341,11 +362,11 @@ describe('FriendsService', () => {
     ]);
     prisma.user.count.mockResolvedValue(2);
     prisma.friendship.findMany.mockResolvedValue([
-      { requesterId: 4, addresseeId: 9, status: 'PENDING' },
+      { id: 31, requesterId: 4, addresseeId: 9, status: 'PENDING' },
     ]);
 
     const result = await service.searchPlayers(4, {
-      search: 'ali',
+      username: 'ali',
       page: 1,
       limit: 10,
     });
@@ -358,13 +379,13 @@ describe('FriendsService', () => {
           status: 'ACTIVE',
           username: { contains: 'ali', mode: 'insensitive' },
         }),
-        select: { id: true, username: true, eloRating: true },
+        select: { id: true, username: true, eloRating: true, avatarUrl: true },
       }),
     );
     expect(result).toEqual({
-      data: [
-        { userId: 9, username: 'Alice', rating: 1200, relationship: 'outgoing_pending' },
-        { userId: 10, username: 'Alina', rating: 1100, relationship: 'none' },
+      items: [
+        { userId: 9, username: 'Alice', eloRating: 1200, avatarUrl: null, relationship: 'outgoing_pending', requestId: 31 },
+        { userId: 10, username: 'Alina', eloRating: 1100, avatarUrl: null, relationship: 'none' },
       ],
       page: 1,
       limit: 10,
@@ -374,7 +395,7 @@ describe('FriendsService', () => {
 
   it('rejects search terms shorter than two characters', async () => {
     await expect(
-      service.searchPlayers(4, { search: 'a', page: 1, limit: 10 }),
+      service.searchPlayers(4, { username: 'a', page: 1, limit: 10 }),
     ).rejects.toMatchObject({
       response: { error: { code: 'VALIDATION_ERROR' } },
     });

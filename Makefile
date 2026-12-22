@@ -52,6 +52,16 @@ override export LS_MODE := $(if $(filter command line,$(origin MODE)),$(value MO
 override export LS_TARGET := $(if $(filter command line,$(origin TARGET)),$(value TARGET))
 override export LS_RELEASE := $(if $(filter command line,$(origin RELEASE)),$(value RELEASE))
 
+# Restore selectors must be supplied on this invocation, never inherited.
+override export LS_RESTORE_PROJECT := $(if $(filter command line,$(origin RESTORE_PROJECT)),$(value RESTORE_PROJECT))
+override export LS_BACKUP := $(if $(filter command line,$(origin BACKUP)),$(value BACKUP))
+override export LS_BACKUP_DIR := $(if $(filter command line,$(origin BACKUP_DIR)),$(value BACKUP_DIR))
+override export LS_RETENTION := $(if $(filter command line,$(origin RETENTION_DAYS)),$(value RETENTION_DAYS))
+
+.PHONY: backup restore
+backup restore:
+	@bash scripts/$@.sh
+
 dev prod deploy status:
 	@bash scripts/deploy.sh $@
 
@@ -127,6 +137,9 @@ help:
 	  'make deploy MODE=dev|prod        Explicit local startup' \
 	  'make deploy MODE=prod TARGET=vps RELEASE=<full SHA>  On the configured VPS only' \
 	  'make status|logs|down MODE=dev|prod [TARGET=vps]     Inspect or stop, keeping data' \
+	  'make backup MODE=prod BACKUP_DIR=/private/path [TARGET=vps]' \
+	  'make restore MODE=prod BACKUP=/private/path/set RESTORE_PROJECT=leetspeed-recovery-<name>' \
+	  'See docs/deployment/RECOVERY.md for downtime, retention and restore safeguards.' \
 	  'See docs/deployment/VPS.md. Unqualified up, logs and down use the original project.'
 	@printf "\n$(CYAN)========== FT_TRANSCENDENCE ==========$(RESET)\n\n"
 	@printf "$(GREEN)make          $(RESET) Build and start services\n"

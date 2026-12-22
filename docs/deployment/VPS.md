@@ -142,33 +142,23 @@ checkout and monitor failures. See [certificate operations](../../nginx/README.m
 
 ## Pre-upgrade backup
 
-Schedule downtime. Stop writes and keep PostgreSQL running. Use a fresh
-private backup directory outside the checkout. Back up the database, uploads,
-settings and the full `.acme` directory together. Use appropriate privileges
-for the certificate files. Encrypt and copy the backup off-host.
+Schedule downtime and follow the [backup and recovery procedure](RECOVERY.md).
+Run these commands from the current release before changing the checkout.
+Keep PostgreSQL running and stop all writers, including any external jobs.
 
 ```bash
-set -euo pipefail
-umask 077
-backup=$(mktemp -d "$HOME/leetspeed-backup.XXXXXXXX")
-git rev-parse HEAD > "$backup/revision"
-vps_compose images > "$backup/images"
+install -d -m 700 "$HOME/leetspeed-backups"
 vps_compose stop nginx backend
-vps_compose exec -T database pg_dump -U postgres -Fc transcendence > "$backup/database.dump"
-vps_compose run --rm --no-deps -T --entrypoint tar backend \
-  -C /app/uploads -cf - . > "$backup/uploads.tar"
-tar -tf "$backup/uploads.tar" >/dev/null
-vps_compose exec -T database pg_restore --list < "$backup/database.dump" >/dev/null
+make backup MODE=prod TARGET=vps BACKUP_DIR="$HOME/leetspeed-backups"
 ```
 
-Before relying on the backup, restore it into an isolated PostgreSQL 18
-instance with the application role provisioned. With a separate Compose
-project selected, create an empty database owned by `app_user` using
-`createdb -U postgres -O app_user restore_test`. Run
-`pg_restore -U postgres --exit-on-error --no-owner --role=app_user -d restore_test`
-with the dump on stdin. Extract uploads into an empty test directory.
-Compare record counts, migration history and representative avatar files.
-Stop if the backup or recovery check fails.
+Record the running images and previous release separately. Securely back up
+the production settings and full `.acme` directory with appropriate privileges.
+Encrypt the recovery materials and verify an off-host copy. Restore the
+database and uploads into a new recovery project and compare known records,
+migration history and avatar hashes before relying on the backup. Stop the
+upgrade on any failure. If cancelling, restart the unchanged services with
+`vps_compose start backend nginx` after confirming the database is healthy.
 
 ## Start the pinned release
 

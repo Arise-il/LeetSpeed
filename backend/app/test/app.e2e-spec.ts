@@ -23,12 +23,15 @@ describe('App conventions (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
+    // Startup checks for interrupted matches inside a Prisma transaction.
+    const tx = { match: { findMany: async () => [] } };
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
       controllers: [ValidationController],
     })
       .overrideProvider(PrismaService)
       .useValue({
+        $transaction: (run: (client: typeof tx) => Promise<number>) => run(tx),
         $queryRaw: async () => [{ '?column?': 1 }],
       })
       .compile();

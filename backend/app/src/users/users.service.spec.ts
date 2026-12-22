@@ -18,6 +18,7 @@ describe('UsersService', () => {
       count: vi.fn(),
     },
     matchParticipant: {
+      aggregate: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
     },
@@ -62,18 +63,42 @@ describe('UsersService', () => {
     it('returns a public profile with correct statistics', async () => {
       prisma.user.findUnique.mockResolvedValue(user);
 
+      prisma.matchParticipant.aggregate.mockResolvedValue({
+        _avg: { wpm: 71.26, accuracy: 96.78 },
+        _max: { wpm: 85 },
+        _count: { _all: 3 },
+      });
+      prisma.matchParticipant.count.mockResolvedValue(2);
+      prisma.matchParticipant.findMany.mockResolvedValue([{
+        matchId: 22, wpm: 85, accuracy: 98,
+        match: { endedAt: user.createdAt, maxTime: 60, paragraph: null },
+      }]);
+      prisma.user.count.mockResolvedValue(4);
+      prisma.$transaction.mockImplementationOnce((queries) => Promise.all(queries));
+
       const result = await service.findPublicProfileById(1);
+      expect(prisma.matchParticipant.count).toHaveBeenCalledWith({
+        where: { userId: 1, match: { status: 'FINISHED' }, position: 1 },
+      });
 
       expect(result).toEqual({
         id: 1,
         username: 'player1',
         avatarUrl: null,
+        joinedAt: user.createdAt,
         eloRating: 1200,
+        globalRank: 5,
         stats: {
-          matchesPlayed: 3,
-          wins: 2,
-          losses: 1,
+          totalRaces: 3,
+          racesWon: 2,
+          bestWpm: 85,
+          averageWpm: 71.3,
+          averageaccuracy: 96.8,
         },
+        recentGames: [{
+          id: 22, playedAt: user.createdAt, mode: '60s', difficulty: null,
+          numbers: false, punctuation: false, wpm: 85, accuracy: 98,
+        }],
       });
 
       expect(result).not.toHaveProperty('email');
@@ -149,7 +174,7 @@ describe('UsersService', () => {
       });
 
       expect(result).toEqual({
-        data: [
+        items: [
           {
             id: 1,
             username: 'player1',
@@ -167,8 +192,8 @@ describe('UsersService', () => {
         total: 1,
       });
 
-      expect(result.data[0]).not.toHaveProperty('email');
-      expect(result.data[0]).not.toHaveProperty('passwordHash');
+      expect(result.items[0]).not.toHaveProperty('email');
+      expect(result.items[0]).not.toHaveProperty('passwordHash');
     });
   });
 
@@ -190,7 +215,7 @@ describe('UsersService', () => {
       const result = await service.getMatchHistory(7, { page: 2, limit: 5 });
 
       expect(result).toEqual({
-        data: [{
+        items: [{
           matchId: 22,
           roomId: 9,
           wpm: 85,
@@ -237,7 +262,7 @@ describe('UsersService', () => {
 
       const result = await service.getLeaderboard({ page: 2, limit: 2 });
 
-      expect(result).toEqual({ data: entries, page: 2, limit: 2, total: 12 });
+      expect(result).toEqual({ items: entries, page: 2, limit: 2, total: 12 });
       expect(prisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           select: { id: true, username: true, avatarUrl: true, eloRating: true },
@@ -246,8 +271,8 @@ describe('UsersService', () => {
           take: 2,
         }),
       );
-      expect(result.data[0]).not.toHaveProperty('email');
-      expect(result.data[0]).not.toHaveProperty('passwordHash');
+      expect(result.items[0]).not.toHaveProperty('email');
+      expect(result.items[0]).not.toHaveProperty('passwordHash');
     });
   });
 

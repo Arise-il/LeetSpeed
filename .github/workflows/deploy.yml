@@ -1,0 +1,79 @@
+name: Production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Reviewed full commit SHA at the tip of main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leetspeed-production
+  cancel-in-progress: false
+
+jobs:
+  eligibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require an enabled, protected main release
+        env:
+          ENABLED: ${{ vars.PRODUCTION_DEPLOY_ENABLED }}
+          PROTECTED: ${{ github.ref_protected }}
+          RELEASE: ${{ inputs.release }}
+        shell: bash
+        run: |
+          [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REPOSITORY == Arise-il/LeetSpeed ]]
+          [[ $GITHUB_REF == refs/heads/main && $PROTECTED == true && $ENABLED == true ]]
+          [[ $RELEASE =~ ^[0-9a-f]{40}$ && $RELEASE == "$GITHUB_SHA" ]]
+
+  # The local reusable workflow runs at the exact dispatch revision, without secrets.
+  checks:
+    needs: eligibility
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: [eligibility, checks]
+    if: >-
+      needs.eligibility.result == 'success' && needs.checks.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+    steps:
+      - name: Reject a stale revision after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ $current == "$GITHUB_SHA" ]]
+      - name: Start the pre-positioned release over pinned SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -u
+          [[ $VPS_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && $VPS_USER =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ -n $VPS_KEY && -n $HOST_KEYS && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
+          umask 077
+          private=$(mktemp -d)
+          trap 'rm -rf -- "$private"' EXIT
+          printf '%s\n' "$VPS_KEY" > "$private/key"
+          printf '%s\n' "$HOST_KEYS" > "$private/known_hosts"
+          unset VPS_KEY HOST_KEYS
+          ssh -F /dev/null -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o UserKnownHostsFile="$private/known_hosts" -i "$private/key" \
+            "$VPS_USER@$VPS_HOST" "deploy $GITHUB_SHA" >"$private/output" 2>&1 || {
+              echo 'Release failed. Review private host logs before retrying.' >&2
+              exit 1
+            }
