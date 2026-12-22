@@ -25,6 +25,27 @@ fi
 export HSTS
 
 case "${1:-serve}" in
+    lan-cert)
+        cd "$tls"
+        umask 077
+        # A numeric server name needs an IP SAN. Only the LAN project uses this volume.
+        if openssl x509 -in fullchain.pem -checkend 86400 -noout >/dev/null 2>&1 &&
+           openssl verify -CAfile fullchain.pem -verify_ip "$name" fullchain.pem >/dev/null 2>&1 &&
+           openssl pkey -in privkey.pem -pubout -out key.pub 2>/dev/null &&
+           openssl x509 -in fullchain.pem -pubkey -noout | cmp -s key.pub -; then
+            rm -f key.pub
+            exit 0
+        fi
+        rm -f key.pub
+        openssl req -x509 -newkey rsa:2048 -nodes -days 90 \
+            -subj "/CN=$name" -addext "subjectAltName=IP:$name" \
+            -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" \
+            -keyout privkey.new -out fullchain.new
+        openssl verify -CAfile fullchain.new -verify_ip "$name" fullchain.new
+        mv privkey.new privkey.pem
+        mv fullchain.new fullchain.pem
+        exit 0
+        ;;
     local-cert)
         cd "$tls"
         if [ -e privkey.pem ] || [ -e fullchain.pem ]; then

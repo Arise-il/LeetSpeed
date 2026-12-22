@@ -51,6 +51,11 @@ up: cert-local build
 override export LS_MODE := $(if $(filter command line,$(origin MODE)),$(value MODE))
 override export LS_TARGET := $(if $(filter command line,$(origin TARGET)),$(value TARGET))
 override export LS_RELEASE := $(if $(filter command line,$(origin RELEASE)),$(value RELEASE))
+override export LS_LAN_IP := $(if $(filter command line,$(origin LAN_IP)),$(or $(value LAN_IP),invalid))
+
+.PHONY: lan lan-down
+lan lan-down:
+	@bash scripts/lan.sh $@
 
 # Restore selectors must be supplied on this invocation, never inherited.
 override export LS_RESTORE_PROJECT := $(if $(filter command line,$(origin RESTORE_PROJECT)),$(value RESTORE_PROJECT))
@@ -134,6 +139,8 @@ fclean:
 help:
 	@printf '%s\n' 'make dev                         Vite and Nest watch on localhost:5173' \
 	  'make prod                        Compiled local HTTPS on localhost:443' \
+	  'make lan [LAN_IP=<private IPv4>] Share HTTPS on one LAN address (port 8443)' \
+	  'make lan-down                    Stop LAN play and keep data (docs/deployment/LAN.md)' \
 	  'make deploy MODE=dev|prod        Explicit local startup' \
 	  'make deploy MODE=prod TARGET=vps RELEASE=<full SHA>  On the configured VPS only' \
 	  'make status|logs|down MODE=dev|prod [TARGET=vps]     Inspect or stop, keeping data' \

@@ -1,0 +1,28 @@
+# Last override after docker-compose.local.yml. Only scripts/lan.sh selects it.
+services:
+  nginx:
+    restart: "no"
+    environment:
+      SERVER_NAME: ${LAN_IP:?Select a LAN IP}
+    ports: !override
+      - "${LAN_IP:?Select a LAN IP}:8443:8443"
+    volumes: !override
+      - lan_tls:/etc/nginx/tls:ro
+  local-cert:
+    environment:
+      SERVER_NAME: ${LAN_IP:?Select a LAN IP}
+    command: ["lan-cert"]
+    volumes: !override
+      - lan_tls:/etc/nginx/tls
+  backend:
+    environment:
+      FRONTEND_URL: https://${LAN_IP}:8443
+      CORS_ORIGIN: https://${LAN_IP}:8443
+      GOOGLE_CALLBACK_URL: https://${LAN_IP}:8443/api/auth/google/callback
+  mailpit:
+    ports: !override
+      - "127.0.0.1::8025"
+  grafana:
+    ports: !reset []
+volumes:
+  lan_tls:
