@@ -22,7 +22,7 @@ describe('pagination helpers', () => {
 
     expect(options).toMatchObject({ page: 1, limit: 100 });
     expect(paginated(['one'], 1, options)).toEqual({
-      data: ['one'],
+      items: ['one'],
       page: 1,
       limit: 100,
       total: 1,

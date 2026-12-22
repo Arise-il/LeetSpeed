@@ -7,6 +7,9 @@ import {
 } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MatchGateway } from '../socket/match.gateway.js';
+import { SocketGateway } from '../socket/socket.gateway.js';
+import { RoomStateService } from './room-state.service.js';
+import { RoomLockService } from './room-lock.service.js';
 import { RoomsService } from './rooms.service.js';
 
 const room = {
@@ -53,7 +56,7 @@ const prisma = {
   ),
 };
 
-const socketGateway = {};
+const socketGateway = { emitRoomState: vi.fn(), emitRoomStarted: vi.fn() };
 const matchGateway = { publishMatchStarting: vi.fn().mockResolvedValue(undefined) };
 
 describe('RoomsService.start', () => {
@@ -65,10 +68,13 @@ describe('RoomsService.start', () => {
     matchGateway.publishMatchStarting.mockImplementation(() => {
       expect(transactionCommitted).toBe(true);
     });
+    const db = prisma as unknown as PrismaService;
     service = new RoomsService(
-      prisma as unknown as PrismaService,
-      socketGateway as never,
+      db,
+      socketGateway as unknown as SocketGateway,
+      new RoomStateService(db),
       matchGateway as unknown as MatchGateway,
+      new RoomLockService(),
     );
     transaction.room.findUnique.mockResolvedValue(room);
     transaction.room.updateMany.mockResolvedValue({ count: 1 });
@@ -116,6 +122,8 @@ describe('RoomsService.start', () => {
       where: { id: 42, status: RoomStatus.WAITING },
       data: { status: RoomStatus.STARTING, currentMatchId: 500 },
     });
+    expect(socketGateway.emitRoomState).toHaveBeenCalledWith(42);
+    expect(socketGateway.emitRoomStarted).toHaveBeenCalledWith(42, 500);
     expect(matchGateway.publishMatchStarting).toHaveBeenCalledWith(42, 500, [7, 9]);
   });
 

@@ -14,6 +14,7 @@ describe('CatchEverythingFilter', () => {
     };
 
     const host = {
+      getType: () => 'http',
       switchToHttp: () => ({
         getResponse: () => response,
       }),

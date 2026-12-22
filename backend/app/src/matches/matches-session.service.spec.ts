@@ -79,7 +79,7 @@ describe('MatchesSessionService race progress', () => {
     expect(matchesService.abortInterruptedMatches).toHaveBeenCalledWith(expect.any(Date));
   });
 
-  it('does not change player state when the batch is malformed or rate-limited', async () => {
+  it('does not change player state when the batch is malformed or exceeds 50 actions', async () => {
     const malformed = await service.processRaceProgress(500, 7, 1, [
       { kind: 'type', character: 'cat' },
     ]);
@@ -88,12 +88,35 @@ describe('MatchesSessionService race progress', () => {
     const accepted = await service.processRaceProgress(500, 7, 1, [
       { kind: 'type', character: 'c' },
     ]);
-    const rateLimited = await service.processRaceProgress(500, 7, 2, [
+    expect(accepted).toMatchObject({ ok: true, typed: 'c', lastProcessedSequence: 1 });
+
+    const oversized = await service.processRaceProgress(
+      500, 7, 2, Array.from({ length: 51 }, () => ({ kind: 'type', character: 'a' })),
+    );
+    expect(oversized).toMatchObject({
+      ok: false, code: 'INVALID_ACTIONS', typed: 'c', lastProcessedSequence: 1,
+    });
+
+    const retry = await service.processRaceProgress(500, 7, 2, [
       { kind: 'type', character: 'a' },
     ]);
 
-    expect(accepted.ok).toBe(true);
-    expect(rateLimited).toMatchObject({ ok: false, code: 'RATE_LIMITED', typed: 'c', lastProcessedSequence: 1 });
+    expect(retry).toMatchObject({
+      ok: true, typed: 'ca', lastProcessedSequence: 2, correctAttempts: 2, mistakes: 0,
+    });
+  });
+
+  it('accepts consecutive ordered batches up to the 50-action limit', async () => {
+    const batch = Array.from({ length: 49 }, () => ({ kind: 'deleteCharacter' }));
+    const first = await service.processRaceProgress(500, 7, 1, [
+      ...batch, { kind: 'type', character: 'c' },
+    ]);
+    expect(first).toMatchObject({ ok: true, typed: 'c', lastProcessedSequence: 1 });
+
+    const next = await service.processRaceProgress(500, 7, 2, [
+      { kind: 'type', character: 'a' },
+    ]);
+    expect(next).toMatchObject({ ok: true, typed: 'ca', lastProcessedSequence: 2 });
   });
 
   it('refuses a finish until the server has accepted the full passage', async () => {
