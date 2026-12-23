@@ -8,6 +8,7 @@ RUN npm ci
 
 COPY frontend/ ./
 
+ARG VITE_PUBLIC_DEMO=false
 RUN npm run build && test -s dist/index.html
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
@@ -15,7 +16,7 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 USER root
 RUN apk add --no-cache openssl && ln -sf /tmp/nginx.conf /etc/nginx/nginx.conf \
     && mkdir /etc/nginx/tls && chown 101:101 /etc/nginx/tls
-COPY nginx/nginx.conf nginx/bootstrap.conf /etc/nginx/templates/
+COPY nginx/nginx.conf nginx/bootstrap.conf nginx/public.conf /etc/nginx/templates/
 COPY --chmod=755 nginx/docker-entrypoint.sh /usr/local/bin/leetspeed-nginx
 USER 101:101
 

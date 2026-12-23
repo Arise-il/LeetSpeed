@@ -53,6 +53,10 @@ override export LS_TARGET := $(if $(filter command line,$(origin TARGET)),$(valu
 override export LS_RELEASE := $(if $(filter command line,$(origin RELEASE)),$(value RELEASE))
 override export LS_LAN_IP := $(if $(filter command line,$(origin LAN_IP)),$(or $(value LAN_IP),invalid))
 
+.PHONY: public url
+public url:
+	@bash scripts/public.sh $@
+
 .PHONY: lan lan-down
 lan lan-down:
 	@bash scripts/lan.sh $@
@@ -78,8 +82,7 @@ logs:
 	@$(COMPOSE) logs -f
 
 down:
-	@printf "$(YELLOW)[STOP] Removing containers...$(RESET)\n"
-	@$(COMPOSE) down
+	@bash scripts/public.sh down-or-local $(COMPOSE) down
 	@printf "$(GREEN)[SUCCESS] Services removed.$(RESET)\n"
 endif
 
@@ -140,6 +143,7 @@ help:
 	@printf '%s\n' 'make dev                         Vite and Nest watch on localhost:5173' \
 	  'make prod                        Compiled local HTTPS on localhost:443' \
 	  'make lan [LAN_IP=<private IPv4>] Share HTTPS on one LAN address (port 8443)' \
+	  'make public | make url           Start a temporary internet demo or show its ready URL' \
 	  'make lan-down                    Stop LAN play and keep data (docs/deployment/LAN.md)' \
 	  'make deploy MODE=dev|prod        Explicit local startup' \
 	  'make deploy MODE=prod TARGET=vps RELEASE=<full SHA>  On the configured VPS only' \

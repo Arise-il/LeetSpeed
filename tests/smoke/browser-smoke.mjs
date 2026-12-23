@@ -5,7 +5,9 @@ import { resolve } from 'node:path';
 
 const host = process.env.SMOKE_HOST || 'localhost';
 if (!['localhost', '127.0.0.2', '127.0.0.3'].includes(host)) throw new Error('Loopback only');
-const site = 'https://' + host + ':' + process.env.SMOKE_PORT;
+const demoHost = process.env.SMOKE_PUBLIC_HOST;
+if (demoHost && !/^fixture-[ab]\.trycloudflare\.com$/.test(demoHost)) throw new Error('Invalid mock host');
+const site = demoHost ? 'https://' + demoHost : 'https://' + host + ':' + process.env.SMOKE_PORT;
 const mail = 'http://127.0.0.1:' + process.env.MAIL_PORT + '/api/v1/';
 const password = process.env.SMOKE_PASSWORD;
 const browsers = [];
@@ -37,7 +39,7 @@ async function launch(name) {
       '--disable-background-networking',
       '--disable-sync',
       '--no-proxy-server',
-      '--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.2, EXCLUDE 127.0.0.3, MAP * ~NOTFOUND',
+      (demoHost ? '--host-resolver-rules=MAP ' + demoHost + ' 127.0.0.1:' + process.env.SMOKE_PORT + ', ' : '--host-resolver-rules=') + 'MAP localhost 127.0.0.1, EXCLUDE 127.0.0.2, EXCLUDE 127.0.0.3, MAP * ~NOTFOUND',
       '--window-size=1440,1000',
       '--disable-dev-shm-usage',
       '--user-data-dir=' + resolve(name),
@@ -66,7 +68,10 @@ async function launch(name) {
       }
       if (event.method === 'Network.responseReceived') {
         const { url, status } = event.params.response;
-        if (url.startsWith(site + '/api/')) responses.set(new URL(url).pathname, status);
+        if (url.startsWith(site + '/api/')) {
+          responses.set(new URL(url).pathname, status);
+          if (demoHost && status >= 400 && status !== 401) console.error('Demo API status', status, step);
+        }
       }
       pending.get(event.id)?.(event);
     }
@@ -216,6 +221,7 @@ async function account(b, name, register) {
   }
   step = 'sign in';
   await b.go('/login');
+  if (demoHost) check(!(await b.evaluate(() => document.body.innerText.includes('Continue with Google'))));
   await submit();
   await b.wait(function home() {
     return location.pathname === '/';

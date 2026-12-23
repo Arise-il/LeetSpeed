@@ -85,6 +85,7 @@ case "${1:-serve}" in
         mv "$tls/privkey.pem.new" "$tls/privkey.pem"
         exit 0
         ;;
+    public) template=public.conf ;;
     serve) ;;
     *) echo "Unexpected Nginx mode" >&2; exit 1 ;;
 esac

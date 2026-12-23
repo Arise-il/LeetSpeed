@@ -54,24 +54,27 @@ export default function AuthCard({
               </Link>
             </nav>
 
-            {/* Google authentication */}
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              className="mt-5 flex h-[50px] w-full items-center justify-center gap-3 rounded-[17.5px] border border-foreground/20 bg-border px-4 text-sm font-medium text-foreground disabled:cursor-not-allowed sm:text-[18px]"
-            >
-              <span aria-hidden="true" className="font-bold text-brand">
-                G
-              </span>
-              Continue with Google
-            </button>
+            {import.meta.env.VITE_PUBLIC_DEMO !== "true" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  className="mt-5 flex h-[50px] w-full items-center justify-center gap-3 rounded-[17.5px] border border-foreground/20 bg-border px-4 text-sm font-medium text-foreground disabled:cursor-not-allowed sm:text-[18px]"
+                >
+                  <span aria-hidden="true" className="font-bold text-brand">
+                    G
+                  </span>
+                  Continue with Google
+                </button>
 
-            {/* Divider */}
-            <div className="my-5 flex items-center gap-4">
-              <span className="h-px flex-1 bg-border" />
-              <span className="text-sm text-foreground">or</span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
+                {/* Divider */}
+                <div className="my-5 flex items-center gap-4">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-sm text-foreground">or</span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+              </>
+            )}
           </>
         )}
 
