@@ -147,7 +147,8 @@ help:
 	  'make lan-down                    Stop LAN play and keep data (docs/deployment/LAN.md)' \
 	  'make deploy MODE=dev|prod        Explicit local startup' \
 	  'make deploy MODE=prod TARGET=vps RELEASE=<full SHA>  On the configured VPS only' \
-	  'make status|logs|down MODE=dev|prod [TARGET=vps]     Inspect or stop, keeping data' \
+	  'make deploy MODE=prod TARGET=home RELEASE=<full SHA> Named tunnel (docs/deployment/HOME.md)' \
+	  'make status|logs|down MODE=dev|prod [TARGET=vps|home]     Inspect or stop, keeping data' \
 	  'make backup MODE=prod BACKUP_DIR=/private/path [TARGET=vps]' \
 	  'make restore MODE=prod BACKUP=/private/path/set RESTORE_PROJECT=leetspeed-recovery-<name>' \
 	  'See docs/deployment/RECOVERY.md for downtime, retention and restore safeguards.' \

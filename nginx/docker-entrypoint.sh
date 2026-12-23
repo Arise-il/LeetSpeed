@@ -85,11 +85,12 @@ case "${1:-serve}" in
         mv "$tls/privkey.pem.new" "$tls/privkey.pem"
         exit 0
         ;;
-    public) template=public.conf ;;
+    public) template=public.conf; export BLOCK_GOOGLE='auth/google|' ;;
+    home) template=public.conf; export BLOCK_GOOGLE='' ;;
     serve) ;;
     *) echo "Unexpected Nginx mode" >&2; exit 1 ;;
 esac
 
-envsubst '${SERVER_NAME} ${HSTS}' < "/etc/nginx/templates/$template" > /tmp/nginx.conf
+envsubst '${SERVER_NAME} ${HSTS} ${BLOCK_GOOGLE}' < "/etc/nginx/templates/$template" > /tmp/nginx.conf
 nginx -t -c /tmp/nginx.conf
 exec nginx -c /tmp/nginx.conf -g 'daemon off;'
