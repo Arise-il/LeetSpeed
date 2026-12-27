@@ -6,6 +6,16 @@ This is my personal copy of [Ykabili/transcendence](https://github.com/Ykabili/t
 
 ## Changes in this copy
 
+### 2026-12-27
+
+#### B5 — Self-hosting LeetSpeed
+
+- **Added** — `make lan` for playing over HTTPS on the same network.
+- **Added** — `make public` to start a temporary internet demo and `make url` to show its ready address.
+- **Added** — A home deployment target that uses a permanent domain and a named Cloudflare Tunnel, with instructions for moving player data to a new host.
+
+[Read how I made LeetSpeed playable from another device.](#making-leetspeed-playable-from-another-device)
+
 ### 2026-12-22
 
 #### B4 — Backend CI fixes
@@ -142,3 +152,17 @@ The game built successfully and two players could finish a race, so I wanted to 
 I updated the tests to match the current API and supplied the missing dependencies. One race test still expected the server to reject inputs sent less than 100 milliseconds apart. I checked the Git history and found that the server had dropped that rule. Without changing the game logic, I tested that the server accepts up to 50 actions per batch and rejects larger batches without changing the player’s progress.
 
 The backend type check passed locally, along with all 125 unit tests and 38 integration tests. None were skipped. The updated tests still need to run on GitHub Actions.
+
+## Making LeetSpeed playable from another device
+
+### Playing on the same network
+
+On a phone, `localhost` points back to the phone. Using the host computer’s IP also meant the HTTPS certificate and multiplayer connections had to recognize that address. I made `make lan` select a private IP, issue a certificate for it, and use the same HTTPS address for login and live races. I verified chat, racing, and reconnecting from a second device. The [LAN guide](docs/deployment/LAN.md) explains how to check the certificate before signing in.
+
+### Sharing a temporary demo
+
+The first real Cloudflare URL was longer than the names I had tested. NGINX rejected it at startup, so I increased the space it reserves for hostnames. The launcher now reports the URL after the connector and application pass their readiness checks. I tested a race across two networks, then shut down the tunnel and verified that the URL stopped serving the game. The [public demo guide](docs/deployment/PUBLIC.md) covers starting and stopping a session.
+
+### Hosting on a permanent domain
+
+For a stable address and Google sign-in, I added a named tunnel that routes one configured hostname to NGINX. During testing, Compose tried to copy the routing configuration into the connector’s read-only filesystem. I fixed startup by generating the file on the host and mounting it read-only. I verified the OAuth redirect, container restart, and restoration of a database record and an avatar in isolation. Live DNS, Google sign-in, and email delivery still need verification on a configured domain. The [home hosting guide](docs/deployment/HOME.md) covers setup and migration.

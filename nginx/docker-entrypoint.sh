@@ -25,6 +25,27 @@ fi
 export HSTS
 
 case "${1:-serve}" in
+    lan-cert)
+        cd "$tls"
+        umask 077
+        # A numeric server name needs an IP SAN. Only the LAN project uses this volume.
+        if openssl x509 -in fullchain.pem -checkend 86400 -noout >/dev/null 2>&1 &&
+           openssl verify -CAfile fullchain.pem -verify_ip "$name" fullchain.pem >/dev/null 2>&1 &&
+           openssl pkey -in privkey.pem -pubout -out key.pub 2>/dev/null &&
+           openssl x509 -in fullchain.pem -pubkey -noout | cmp -s key.pub -; then
+            rm -f key.pub
+            exit 0
+        fi
+        rm -f key.pub
+        openssl req -x509 -newkey rsa:2048 -nodes -days 90 \
+            -subj "/CN=$name" -addext "subjectAltName=IP:$name" \
+            -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" \
+            -keyout privkey.new -out fullchain.new
+        openssl verify -CAfile fullchain.new -verify_ip "$name" fullchain.new
+        mv privkey.new privkey.pem
+        mv fullchain.new fullchain.pem
+        exit 0
+        ;;
     local-cert)
         cd "$tls"
         if [ -e privkey.pem ] || [ -e fullchain.pem ]; then
@@ -64,10 +85,12 @@ case "${1:-serve}" in
         mv "$tls/privkey.pem.new" "$tls/privkey.pem"
         exit 0
         ;;
+    public) template=public.conf; export BLOCK_GOOGLE='auth/google|' ;;
+    home) template=public.conf; export BLOCK_GOOGLE='' ;;
     serve) ;;
     *) echo "Unexpected Nginx mode" >&2; exit 1 ;;
 esac
 
-envsubst '${SERVER_NAME} ${HSTS}' < "/etc/nginx/templates/$template" > /tmp/nginx.conf
+envsubst '${SERVER_NAME} ${HSTS} ${BLOCK_GOOGLE}' < "/etc/nginx/templates/$template" > /tmp/nginx.conf
 nginx -t -c /tmp/nginx.conf
 exec nginx -c /tmp/nginx.conf -g 'daemon off;'

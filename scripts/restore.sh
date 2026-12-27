@@ -3,8 +3,10 @@ set -euo pipefail
 source "$(dirname "$0")/backup.sh"
 
 project_name=${LS_RESTORE_PROJECT:-}
-recovery_name "$project_name" || fail 'supply RESTORE_PROJECT=leetspeed-recovery-<unique-name>'
-[[ ${LS_TARGET:-local} == local || $LS_TARGET == vps ]] || fail 'invalid environment'
+if [[ ${LS_TARGET:-} != home || $project_name != leetspeed-home ]]; then
+  recovery_name "$project_name" || fail 'supply RESTORE_PROJECT=leetspeed-recovery-<unique-name>'
+fi
+[[ ${LS_TARGET:-local} == local || $LS_TARGET == vps || $LS_TARGET == home ]] || fail 'invalid environment'
 setup
 project=$project_name
 backup_path=$(private_dir "${LS_BACKUP:-}")
@@ -14,7 +16,9 @@ verify "$backup_path"
 
 # A named, stopped helper reserves the project across simultaneous restore attempts.
 # Never use "down" or remove any destination data, even on failure.
-reservation=$(dk create --name "ls-restore-lock-${project#leetspeed-recovery-}" --network none --pull never postgres:18 true)
+lock_name=${project#leetspeed-recovery-}
+if [[ $project == leetspeed-home ]]; then lock_name=home; fi
+reservation=$(dk create --name "ls-restore-lock-$lock_name" --network none --pull never postgres:18 true)
 trap 'dk rm -v "$reservation" >/dev/null' EXIT
 for kind in container network volume; do
   flags=(-q)

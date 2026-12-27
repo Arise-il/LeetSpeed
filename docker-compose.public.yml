@@ -1,0 +1,35 @@
+# Applied after docker-compose.local.yml for its local-only email sink.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1@sha256:89ee50efb1e9cb2ae30281a8a404fed95eb8f02f0a972617526f8c5b417acae2
+    command: [tunnel, --no-autoupdate, --metrics, "0.0.0.0:2000", --url, "http://nginx:8081"]
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [tunnel]
+    logging:
+      options: {max-size: "1m", max-file: "2"}
+  nginx:
+    build:
+      args: {VITE_PUBLIC_DEMO: "true"}
+    command: [public]
+    restart: "no"
+    ports: !reset []
+    volumes: !reset []
+    networks: [tunnel]
+    environment:
+      SERVER_NAME: ${PUBLIC_HOST:?Missing demo hostname}
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q --header "Host: $$SERVER_NAME" -O /dev/null http://127.0.0.1:8081/']
+  backend:
+    environment:
+      FRONTEND_URL: https://${PUBLIC_HOST}
+      CORS_ORIGIN: https://${PUBLIC_HOST}
+      GOOGLE_CALLBACK_URL: https://${PUBLIC_HOST}/api/auth/google/callback
+  mailpit:
+    ports: !override ["127.0.0.1::8025"]
+  grafana:
+    ports: !reset []
+networks:
+  tunnel: {}

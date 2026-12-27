@@ -14,6 +14,13 @@ setup() {
   case "$target:${LS_MODE:-}" in
     local:dev) project=leetspeed-dev; files+=(-f docker-compose.dev.yml) ;;
     local:prod) project=leetspeed-prod ;;
+    home:prod)
+      exec 8<scripts/home-tunnel.sh
+      flock -n 8 || fail 'home deployment or recovery is busy'
+      project=leetspeed-home; settings=.env.home
+      [[ -f $settings && ! -L $settings && -O $settings && $(stat -c %a "$settings") == 600 ]] ||
+        fail 'use an owner-only .env.home (mode 0600)'
+      files=(-f docker-compose.yml) ;;
     vps:prod) project=leetspeed-vps; settings=.env.production
       files=(-f docker-compose.yml -f docker-compose.production.yml) ;;
     leetspeed-recovery-*:prod) recovery_name "$target" || fail 'invalid recovery source'

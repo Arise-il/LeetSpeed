@@ -24,7 +24,9 @@ function getOAuthErrorMessage(code: string | null): string | null {
 export default function SignInPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
-  const oauthError = getOAuthErrorMessage(searchParams.get("oauthError"));
+  const oauthError = import.meta.env.VITE_PUBLIC_DEMO === "true"
+    ? null
+    : getOAuthErrorMessage(searchParams.get("oauthError"));
 
   function dismissOAuthError() {
     const next = new URLSearchParams(searchParams);
